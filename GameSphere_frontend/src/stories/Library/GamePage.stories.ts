@@ -1,0 +1,179 @@
+import type { Meta, StoryObj } from '@storybook/vue3';
+import { vueRouter } from 'storybook-vue3-router';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import GamePage from '@/features/library/GamePage.vue';
+import { setLocale } from '@/i18n';
+import api from '@/services/api';
+import { answerWith, requests, type Routes } from './apiMock';
+
+const game = {
+  id: 5, title: 'Minecraft', description: 'Blocks.', genres: ['survival'], releaseDate: '2011-11-18', cardColor: 'green', status: 'playing',
+  catalogId: 121, coverUrl: null, progress: { completed: 1, total: 4, lastSaveAt: '2026-12-01T10:00:00Z' },
+  playTime: { minutes: 7080, selectedSource: 'manual', sources: [
+    { source: 'manual', minutes: 7080, recordedAt: '2026-12-01T10:00:00Z' }, { source: 'file', minutes: 6000, recordedAt: '2026-11-01T10:00:00Z' },
+  ] },
+};
+const achievement = (id: number, metric: string, target: number, progress: number, state: string, difficulty: string, xp: number) =>
+  ({ id, metric, tier: id, target, progress, state, difficulty, xp, earnedAt: state === 'done' ? '2026-12-01T10:00:00Z' : null });
+const done = achievement(1, 'mined', 100, 100, 'done', 'easy', 50);
+const achievements = { total: 4, completed: 1, items: [
+  done, achievement(2, 'mined', 1000, 900, 'inProgress', 'medium', 100),
+  achievement(3, 'walked', 60, 12, 'inProgress', 'medium', 100), achievement(4, 'dragons', 1, 0, 'locked', 'epic', 600),
+] };
+const save = (id: number, version: number, reader: string | null) =>
+  ({ id, version, fileName: `stats-${version}.json`, sizeBytes: 51_200, uploadedAt: '2026-12-01T10:00:00Z', reader, metrics: {} });
+const loaded: Routes = {
+  'get /library/5': { data: game },
+  'get /library/5/achievements': { data: achievements },
+  'get /library/5/saves': { data: [save(12, 2, 'minecraft'), save(11, 1, 'minecraft')] },
+  'get /library/progress': { data: { xp: 150, level: 1, xpInLevel: 150, xpForNextLevel: 200, completed: 2 } },
+};
+const nothing: Routes = {
+  ...loaded,
+  'get /library/5/achievements': { data: { total: 0, completed: 0, items: [] } },
+  'get /library/5/saves': { data: [] },
+};
+
+const meta: Meta = {
+  title: 'Features/GamePage',
+  parameters: { layout: 'fullscreen' },
+  decorators: [vueRouter([
+    { path: '/', name: 'home', component: { template: '<div />' } },
+    { path: '/library', name: 'library', component: { template: '<div />' } },
+    { path: '/login', name: 'login', component: { template: '<div />' } },
+  ])],
+  beforeEach: () => {
+    const { adapter } = api.defaults;
+    setLocale('en');
+    return () => { api.defaults.adapter = adapter; };
+  },
+};
+export default meta;
+
+const page = (routes: Routes) => () => {
+  answerWith(routes);
+  return { components: { GamePage }, template: '<GamePage :id="5" />' };
+};
+// Dialogs are drawn at the end of the document.
+const dialog = async () => within(await within(document.body).findByRole('dialog'));
+
+export const Achievements: StoryObj = {
+  render: page(loaded),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: 'Minecraft', level: 1 });
+    await canvas.findByRole('heading', { name: 'Closest to done' });
+    expect(canvas.getByRole('heading', { name: /Blocks mined/ })).toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Locked 1' }));
+    expect(canvas.getByRole('heading', { name: /Ender dragons/i })).toBeInTheDocument();
+    expect(canvas.queryByRole('heading', { name: /Blocks mined/ })).toBeNull();
+  },
+};
+
+export const NoSaves: StoryObj = {
+  render: page(nothing),
+  play: async ({ canvasElement }) => { await within(canvasElement).findByRole('heading', { name: 'No saves of this game yet' }); },
+};
+
+export const MissingReader: StoryObj = {
+  render: page({ ...nothing, 'get /library/5/saves': { data: [save(12, 1, null)] } }),
+  play: async ({ canvasElement }) => { await within(canvasElement).findByRole('heading', { name: 'We cannot read this save yet' }); },
+};
+
+export const NotFound: StoryObj = {
+  render: page({ ...loaded, 'get /library/5': { status: 404, data: { code: 'game_not_found' } } }),
+  play: async ({ canvasElement }) => { await within(canvasElement).findByText(/This game is no longer in your library/); },
+};
+
+let achievementsDown = false;
+export const ProgressFailsAlone: StoryObj = {
+  render: () => {
+    achievementsDown = true;
+    return page({ ...loaded, 'get /library/5/achievements': () => (achievementsDown ? { status: 500 } : { data: achievements }) })();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: 'Minecraft', level: 1 });
+    await canvas.findByRole('alert');
+    achievementsDown = false;
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await canvas.findByRole('heading', { name: 'Closest to done' });
+  },
+};
+
+export const UploadShowsWhatWasEarned: StoryObj = {
+  render: page({ ...loaded, 'post /library/5/saves': { status: 201, data: { ...save(13, 3, 'minecraft'), unlocked: [done] } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.upload(await canvas.findByLabelText('Upload save'), new File(['{}'], 'stats.json'));
+    const result = await dialog();
+    expect(result.getByRole('heading', { name: '1 new achievement' })).toBeInTheDocument();
+    expect(result.getByText(/Blocks mined/)).toBeInTheDocument();
+    await userEvent.click(result.getByRole('button', { name: 'Close' }));
+  },
+};
+
+export const RefusedUpload: StoryObj = {
+  render: page({ ...loaded, 'post /library/5/saves': { status: 409, data: { code: 'save_other_game' } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.upload(await canvas.findByLabelText('Upload save'), new File(['{}'], 'stats.json'));
+    await canvas.findByText('This save is from another game.');
+  },
+};
+
+export const DeleteVersionAsksFirst: StoryObj = {
+  render: page({ ...loaded, 'delete /library/5/saves/11': { status: 204 } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Delete version 1' }));
+    const isDeleted = () => requests.some(({ method }) => method === 'delete');
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Cancel' }));
+    expect(isDeleted()).toBe(false);
+
+    await waitFor(() => expect(document.querySelector('[role=dialog]')).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: 'Delete version 1' }));
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Delete version' }));
+    await waitFor(() => expect(isDeleted()).toBe(true));
+  },
+};
+
+export const Hours: StoryObj = {
+  render: page({ ...loaded, 'put /library/5/hours': { data: { ...game, progress: null, playTime: { minutes: 7200, selectedSource: 'manual', sources: [] } } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Hours' }));
+    expect(canvas.getByText('100 h')).toBeInTheDocument();
+    const hours = canvas.getByRole('spinbutton', { name: 'Hours' });
+    expect(hours).toHaveValue(118);
+    await userEvent.clear(hours);
+    await userEvent.type(hours, '120');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save hours' }));
+    await waitFor(() => expect(requests.some(({ method, body }) => method === 'put' && body.minutes === 7200)).toBe(true));
+    await canvas.findByText('120 h');
+    // The answer to a change has no progress, and the page keeps the one it had.
+    expect(canvas.getByText('1 / 4')).toBeInTheDocument();
+  },
+};
+
+export const EditDetailsAndRemove: StoryObj = {
+  render: page({ ...loaded, 'put /library/5': (request) => ({ data: { ...game, ...request.body, progress: null } }), 'delete /library/5': { status: 204 } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+    const title = canvas.getByLabelText('Title');
+    await userEvent.clear(title);
+    await userEvent.click(canvas.getByRole('button', { name: 'Save details' }));
+    await canvas.findByText('Enter the title of the game.');
+    await userEvent.type(title, 'My world');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save details' }));
+    await canvas.findByRole('heading', { name: 'My world', level: 1 });
+    expect(requests.find(({ method }) => method === 'put')?.body).toMatchObject({ title: 'My world', catalogId: 121, status: 'playing' });
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove game' }));
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Remove game' }));
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ method: 'delete', url: '/library/5' }));
+  },
+};

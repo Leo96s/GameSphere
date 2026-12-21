@@ -5,25 +5,7 @@ import AddGamePage from '@/features/library/AddGamePage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
 import { setLocale } from '@/i18n';
 import api from '@/services/api';
-
-type Answer = { status?: number; data?: unknown };
-type Request = { method: string; url: string; body: any; params: any };
-const requests: Request[] = [];
-
-/** Answers the API calls of a story. A missing route behaves like a server error. */
-const answerWith = (routes: Record<string, Answer | ((request: Request) => Answer | Promise<Answer>)>) => {
-  requests.length = 0;
-  api.defaults.adapter = async (config) => {
-    const isForm = config.data instanceof FormData;
-    const request = { method: config.method!, url: config.url!, params: config.params, body: config.data && !isForm ? JSON.parse(config.data) : config.data };
-    requests.push(request);
-    const route = routes[`${request.method} ${request.url}`];
-    const { status = 200, data } = (typeof route === 'function' ? await route(request) : route) ?? { status: 500 };
-    const response = { status, data, statusText: '', headers: {}, config };
-    if (status >= 400) throw Object.assign(new Error('failed'), { response });
-    return response as any;
-  };
-};
+import { answerWith, requests, type Routes } from './apiMock';
 
 const game = (id: number, title: string, cardColor: string, completed: number, total: number) => ({
   id, title, cardColor, status: 'playing', coverUrl: null, playTime: { minutes: 2868 },
@@ -36,6 +18,7 @@ const library = { 'get /library/progress': player, 'get /library': { data: { ite
 const routes = [
   { path: '/', name: 'home', component: { template: '<div />' } },
   { path: '/library', name: 'library', component: { template: '<div />' } },
+  { path: '/library/:id(\\d+)', name: 'game', component: { template: '<div />' } },
   { path: '/library/add', name: 'addGame', component: { template: '<div />' } },
   { path: '/login', name: 'login', component: { template: '<div />' } },
 ];
@@ -52,7 +35,7 @@ const meta: Meta = {
 };
 export default meta;
 
-const page = (component: any, routesOfApi: Parameters<typeof answerWith>[0]) => () => {
+const page = (component: any, routesOfApi: Routes) => () => {
   answerWith(routesOfApi);
   return { components: { Page: component }, template: '<Page />' };
 };
@@ -64,6 +47,7 @@ export const WithGames: StoryObj = {
     await canvas.findByText('78/93');
     expect(canvas.getByText('3 games, 161 achievements')).toBeInTheDocument();
     expect(canvas.getByText('not read yet')).toBeInTheDocument();
+    expect(canvas.getByRole('link', { name: 'Dave the Diver' })).toHaveAttribute('href', expect.stringContaining('/library/1'));
 
     await userEvent.type(canvas.getByLabelText('Find a game'), 'mine');
     await waitFor(() => expect(requests.at(-1)?.params).toMatchObject({ search: 'mine', page: 1 }));

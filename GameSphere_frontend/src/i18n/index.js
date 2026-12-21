@@ -49,6 +49,9 @@ export const formatDate = (value) =>
 
 export const formatHours = (minutes) => `${formatNumber((minutes ?? 0) / 60, 1)} h`;
 
+export const formatBytes = (bytes) =>
+  bytes < 1024 * 1024 ? `${formatNumber(Math.max(1, bytes / 1024))} KB` : `${formatNumber(bytes / 1024 / 1024, 1)} MB`;
+
 /** "today", "3 days ago", or the date when it is more than a month old. */
 export const formatAge = (value) => {
   const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();

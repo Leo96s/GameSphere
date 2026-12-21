@@ -18,7 +18,28 @@ export const listGames = async (filters, signal) => {
 export const getPlayerProgress = async (signal) =>
   (await api.get('/library/progress', { signal, timeout: LIBRARY_TIMEOUT })).data;
 
+export const getGame = async (gameId, signal) =>
+  (await api.get(`/library/${gameId}`, { signal, timeout: LIBRARY_TIMEOUT })).data;
+
+export const getAchievements = async (gameId, signal) =>
+  (await api.get(`/library/${gameId}/achievements`, { signal, timeout: LIBRARY_TIMEOUT })).data;
+
+export const listSaves = async (gameId, signal) =>
+  (await api.get(`/library/${gameId}/saves`, { signal, timeout: LIBRARY_TIMEOUT })).data;
+
 export const createGame = async (game) => (await api.post('/library', game, { timeout: LIBRARY_TIMEOUT })).data;
+
+export const updateGame = async (gameId, game) =>
+  (await api.put(`/library/${gameId}`, game, { timeout: LIBRARY_TIMEOUT })).data;
+
+export const deleteGame = (gameId) => api.delete(`/library/${gameId}`, { timeout: LIBRARY_TIMEOUT });
+
+export const deleteSave = (gameId, saveId) =>
+  api.delete(`/library/${gameId}/saves/${saveId}`, { timeout: LIBRARY_TIMEOUT });
+
+/** The content of a save, as a Blob. */
+export const downloadSave = async (gameId, saveId) =>
+  (await api.get(`/library/${gameId}/saves/${saveId}/content`, { responseType: 'blob', timeout: UPLOAD_TIMEOUT })).data;
 
 export const setHours = async (gameId, minutes) =>
   (await api.put(`/library/${gameId}/hours`, { minutes }, { timeout: LIBRARY_TIMEOUT })).data;
@@ -41,6 +62,8 @@ const sendFile = async (url, file, { signal, onProgress } = {}) => {
 export const identifySave = (file, options) => sendFile('/library/identify-save', file, options);
 
 export const uploadSave = (gameId, file, options) => sendFile(`/library/${gameId}/saves`, file, options);
+
+export const importHours = (gameId, file) => sendFile(`/library/${gameId}/hours/import`, file);
 
 export const errorCode = (error) => error?.response?.data?.code ?? null;
 

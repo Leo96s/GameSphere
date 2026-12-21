@@ -1,0 +1,24 @@
+import { hasText, t } from '@/i18n';
+
+/** A metric that the interface does not know yet still shows, with its own key. */
+export const metricName = (metric) => (hasText(`metrics.${metric}`) ? t(`metrics.${metric}`) : metric);
+
+export const groupByMetric = (items) => {
+  const groups = new Map();
+  for (const item of items) {
+    if (!groups.has(item.metric)) groups.set(item.metric, { metric: item.metric, name: metricName(item.metric), completed: 0, items: [] });
+    const group = groups.get(item.metric);
+    group.items.push(item);
+    if (item.state === 'done') group.completed += 1;
+  }
+  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+};
+
+/** The next steps, one for each metric so that the same counter does not fill the list. */
+export const closestToDone = (items, count = 3) => {
+  const seen = new Set();
+  return items.filter((item) => item.state === 'inProgress')
+    .sort((a, b) => b.progress / b.target - a.progress / a.target)
+    .filter(({ metric }) => !seen.has(metric) && seen.add(metric))
+    .slice(0, count);
+};

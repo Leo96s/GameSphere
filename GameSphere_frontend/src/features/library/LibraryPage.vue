@@ -147,13 +147,15 @@ const isEmpty = computed(() => games.data.value && !items.value.length && !isFil
         <ul v-else-if="items.length" class="rack" :aria-busy="games.isSlow.value">
           <li v-for="game in items" :key="game.id" class="grid min-w-0 content-start gap-3">
             <div class="hole p-[7%]">
-              <MemoryCard
-                :title="game.title"
-                :color="game.cardColor"
-                :cover-url="game.coverUrl"
-                :completed="game.progress.completed"
-                :total="game.progress.total"
-              />
+              <RouterLink :to="`/library/${game.id}`" class="block rounded-lg outline-offset-4 transition-transform hover:-translate-y-1 motion-reduce:transition-none">
+                <MemoryCard
+                  :title="game.title"
+                  :color="game.cardColor"
+                  :cover-url="game.coverUrl"
+                  :completed="game.progress.completed"
+                  :total="game.progress.total"
+                />
+              </RouterLink>
             </div>
             <dl class="facts">
               <div><dt>{{ t('library.status') }}</dt><dd>{{ t(`status.${game.status}`) }}</dd></div>

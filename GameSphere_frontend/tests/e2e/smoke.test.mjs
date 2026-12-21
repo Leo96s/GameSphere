@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
@@ -102,7 +103,7 @@ test('save larger than the default proxy limit is stored and downloaded intact',
   }
 });
 
-test('user adds a game by hand and finds it in the library', async () => {
+test('user adds a game, updates its save and removes it', async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ locale: 'en-GB' });
   const email = `e2e-library-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`;
@@ -130,6 +131,31 @@ test('user adds a game by hand and finds it in the library', async () => {
     await page.waitForURL('**/library');
     await page.getByText('12 h').waitFor();
     await page.getByText(/^[1-9]\d*\/\d+$/).waitFor();
+
+    await page.getByRole('link', { name: 'Minecraft', exact: true }).click();
+    await page.getByRole('heading', { name: 'Closest to done' }).waitFor();
+
+    const newer = JSON.stringify({ stats: { 'minecraft:custom': { 'minecraft:jump': 90000 } }, DataVersion: 3955 });
+    await page.getByLabel('Upload save').setInputFiles({ name: 'newer.json', mimeType: 'application/json', buffer: Buffer.from(newer) });
+    await page.getByRole('heading', { name: /new achievement/ }).waitFor();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await page.getByRole('tab', { name: 'Saves' }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download version 2' }).click(),
+    ]);
+    assert.equal(download.suggestedFilename(), 'newer.json');
+    assert.equal(await readFile(await download.path(), 'utf8'), newer);
+    await page.getByRole('button', { name: 'Delete version 1' }).click();
+    await page.getByRole('button', { name: 'Delete version', exact: true }).click();
+    await page.getByText('v1', { exact: true }).waitFor({ state: 'detached' });
+
+    await page.getByRole('tab', { name: 'Details' }).click();
+    await page.getByRole('button', { name: 'Remove game' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove game' }).click();
+    await page.waitForURL('**/library');
+    await page.getByRole('link', { name: 'Add your first game' }).waitFor();
 
     await page.getByRole('button', { name: 'PT', exact: true }).click();
     await page.getByRole('heading', { name: 'Biblioteca' }).waitFor();

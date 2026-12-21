@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref } from "vue"
+import { nextTick, onUnmounted, ref } from "vue"
 import { RouterLink, useRouter } from "vue-router"
 import { toast } from "vue-sonner"
 import MemoryCard from "@/components/game/MemoryCard.vue"
@@ -14,17 +14,21 @@ import { t, tn } from "@/i18n"
 import {
   MAX_SAVE_BYTES, createGame, errorCode, errorMessage, identifySave, searchCatalog, setHours, uploadSave,
 } from "@/services/libraryService"
-import { CARD_COLORS, GENRES, STATUSES } from "./options"
+import GameFields from "./GameFields.vue"
+import HoursFields from "./HoursFields.vue"
 
 const router = useRouter()
 const query = ref("")
 const save = ref<File | null>(null)
 const saveError = ref("")
-const form = reactive({
+const form = ref({
   title: "", releaseDate: "", description: "", genres: [] as string[], cardColor: "slate", status: "playing",
-  hours: "", minutes: "", catalogId: null as number | null, coverUrl: null as string | null,
+  catalogId: null as number | null, coverUrl: null as string | null,
 })
-const errors = reactive({ title: "", releaseDate: "", hours: "" })
+const hours = ref<string | number>("")
+const minutes = ref<string | number>("")
+const fields = ref<InstanceType<typeof GameFields> | null>(null)
+const hoursFields = ref<InstanceType<typeof HoursFields> | null>(null)
 
 /* The save: read once to find out the game, stored only at the end. */
 const identity = useRequest((file: File, signal: AbortSignal) => identifySave(file, { signal }))
@@ -43,9 +47,9 @@ const chooseSave = async (file: File) => {
     return
   }
   const title = identity.data.value?.gameTitle
-  if (title && !form.title) {
+  if (title && !form.value.title) {
     query.value = title
-    form.title = title
+    form.value.title = title
     await find()
   }
 }
@@ -63,32 +67,20 @@ const find = async () => {
 }
 
 const choose = (game: any) => {
-  Object.assign(form, {
+  Object.assign(form.value, {
     title: game.title, description: game.description, genres: [...game.genres],
     releaseDate: game.releaseDate ?? "", catalogId: game.id, coverUrl: game.coverUrl,
   })
-  errors.title = ""
-}
-
-const minutes = computed(() => Number(form.hours || 0) * 60 + Number(form.minutes || 0))
-
-const validate = () => {
-  const hours = Number(form.hours || 0)
-  const extra = Number(form.minutes || 0)
-  const areHoursValid = [hours, extra].every((value) => Number.isInteger(value) && value >= 0) && extra < 60 && minutes.value <= 6_000_000
-  errors.title = form.title.trim() ? "" : t("add.titleRequired")
-  errors.hours = areHoursValid ? "" : t("add.hoursInvalid")
-  errors.releaseDate = dateInput.value?.validity.badInput ? t("add.dateInvalid") : ""
-  return !errors.title && !errors.hours && !errors.releaseDate
+  fields.value?.setTitleError("")
 }
 
 /* Saving has up to three steps. A failure keeps the finished ones, so trying again never repeats them. */
 const createdId = ref<number | null>(null)
+const playedMinutes = ref(0)
 const areHoursSaved = ref(false)
 const isSaving = ref(false)
 const uploaded = ref<number | null>(null)
 const failure = ref("")
-const dateInput = ref<HTMLInputElement | null>(null)
 let upload: AbortController | null = null
 
 const focusFirstError = async () => {
@@ -98,17 +90,23 @@ const focusFirstError = async () => {
 
 const submit = async () => {
   if (isSaving.value) return
-  if (createdId.value === null && !validate()) return focusFirstError()
+  if (createdId.value === null) {
+    // Both run, so that every error shows at once.
+    const areFieldsValid = fields.value?.validate()
+    const total = hoursFields.value?.read() ?? null
+    if (!areFieldsValid || total === null) return focusFirstError()
+    playedMinutes.value = total
+  }
   isSaving.value = true
   failure.value = ""
   try {
     if (createdId.value === null) {
-      const { title, description, genres, cardColor, status, catalogId } = form
-      const game = await createGame({ title, description, genres, cardColor, status, catalogId, releaseDate: form.releaseDate || null })
+      const { title, description, genres, cardColor, status, catalogId } = form.value
+      const game = await createGame({ title, description, genres, cardColor, status, catalogId, releaseDate: form.value.releaseDate || null })
       createdId.value = game.id
     }
-    if (minutes.value && !areHoursSaved.value) {
-      await setHours(createdId.value, minutes.value)
+    if (playedMinutes.value && !areHoursSaved.value) {
+      await setHours(createdId.value, playedMinutes.value)
       areHoursSaved.value = true
     }
     let unlocked = 0
@@ -120,11 +118,11 @@ const submit = async () => {
       })
       unlocked = stored.unlocked.length
     }
-    toast.success(t("add.done", { game: form.title.trim() }), { description: unlocked ? tn("add.unlocked", unlocked) : undefined })
+    toast.success(t("add.done", { game: form.value.title.trim() }), { description: unlocked ? tn("add.unlocked", unlocked) : undefined })
     await router.push({ name: "library" })
   } catch (error) {
     if (errorCode(error) === "title_taken") {
-      errors.title = errorMessage(error)
+      fields.value?.setTitleError(errorMessage(error))
       await focusFirstError()
     } else {
       failure.value = errorMessage(error)
@@ -203,60 +201,8 @@ onUnmounted(() => {
             <MemoryCard :title="form.title.trim() || t('add.untitled')" :color="form.cardColor" :cover-url="form.coverUrl" />
           </div>
           <fieldset class="grid min-w-0 gap-5" :disabled="isSaving || createdId !== null">
-            <div class="grid gap-1.5">
-              <Label for="add-title">{{ t('add.name') }}</Label>
-              <Input id="add-title" v-model="form.title" maxlength="200" class="h-11 bg-card" :aria-invalid="Boolean(errors.title)" aria-describedby="add-title-error" @update:model-value="errors.title = ''" />
-              <p v-if="errors.title" id="add-title-error" role="alert" class="text-sm font-semibold text-destructive">{{ errors.title }}</p>
-            </div>
-            <div class="grid gap-5 sm:grid-cols-2">
-              <div class="grid gap-1.5">
-                <Label for="add-date">{{ t('add.date') }}</Label>
-                <input id="add-date" ref="dateInput" v-model="form.releaseDate" type="date" max="9999-12-31" class="h-11 rounded-md border border-input bg-card px-3 text-sm" :aria-invalid="Boolean(errors.releaseDate)" aria-describedby="add-date-error">
-                <p v-if="errors.releaseDate" id="add-date-error" role="alert" class="text-sm font-semibold text-destructive">{{ errors.releaseDate }}</p>
-              </div>
-              <div class="grid gap-1.5">
-                <Label for="add-status">{{ t('add.status') }}</Label>
-                <select id="add-status" v-model="form.status" class="h-11 rounded-md border border-input bg-card px-3 text-sm">
-                  <option v-for="status in STATUSES" :key="status" :value="status">{{ t(`status.${status}`) }}</option>
-                </select>
-              </div>
-            </div>
-            <fieldset>
-              <legend class="mb-1.5 text-sm font-medium">{{ t('add.genres') }}</legend>
-              <div class="flex flex-wrap gap-2">
-                <label v-for="genre in GENRES" :key="genre" class="chip">
-                  <input v-model="form.genres" type="checkbox" :value="genre" class="sr-only">{{ t(`genres.${genre}`) }}
-                </label>
-              </div>
-            </fieldset>
-            <div class="grid gap-1.5">
-              <Label for="add-about">{{ t('add.about') }}</Label>
-              <textarea id="add-about" v-model="form.description" rows="4" maxlength="4000" class="rounded-md border border-input bg-card px-3 py-2 text-sm" />
-            </div>
-            <fieldset>
-              <legend class="mb-1.5 text-sm font-medium">{{ t('add.color') }}</legend>
-              <div class="flex flex-wrap gap-3">
-                <label v-for="color in CARD_COLORS" :key="color" class="swatch" :style="{ '--swatch': `var(--card-${color})` }" :title="t(`colors.${color}`)">
-                  <input v-model="form.cardColor" type="radio" name="card-color" :value="color" class="sr-only"><span class="sr-only">{{ t(`colors.${color}`) }}</span>
-                </label>
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend class="mb-1.5 text-sm font-medium">{{ t('add.hoursTitle') }}</legend>
-              <div class="flex flex-wrap gap-4">
-                <div class="grid gap-1.5">
-                  <Label for="add-hours">{{ t('add.hours') }}</Label>
-                  <Input id="add-hours" v-model="form.hours" type="number" min="0" max="100000" inputmode="numeric" class="h-11 w-32 bg-card" :aria-invalid="Boolean(errors.hours)" aria-describedby="add-hours-hint" />
-                </div>
-                <div class="grid gap-1.5">
-                  <Label for="add-minutes">{{ t('add.minutes') }}</Label>
-                  <Input id="add-minutes" v-model="form.minutes" type="number" min="0" max="59" inputmode="numeric" class="h-11 w-32 bg-card" :aria-invalid="Boolean(errors.hours)" aria-describedby="add-hours-hint" />
-                </div>
-              </div>
-              <p id="add-hours-hint" class="mt-1.5 text-sm" :class="errors.hours ? 'font-semibold text-destructive' : 'text-muted-foreground'" :role="errors.hours ? 'alert' : undefined">
-                {{ errors.hours || t('add.hoursHint') }}
-              </p>
-            </fieldset>
+            <GameFields ref="fields" v-model="form" />
+            <HoursFields ref="hoursFields" v-model:hours="hours" v-model:minutes="minutes" :hint="t('add.hoursHint')" />
           </fieldset>
         </div>
 
@@ -278,9 +224,4 @@ onUnmounted(() => {
 
 <style scoped>
 .results { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
-.chip { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 14px; border: 1.5px solid var(--input); border-radius: 7px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.chip:has(input:checked) { border-color: var(--foreground); background: var(--foreground); color: var(--background); }
-.swatch { width: 44px; height: 44px; border-radius: 7px; background: var(--swatch); cursor: pointer; }
-.swatch:has(input:checked) { box-shadow: 0 0 0 3px var(--background), 0 0 0 6px var(--foreground); }
-.chip:has(input:focus-visible), .swatch:has(input:focus-visible) { outline: 3px solid var(--ring); outline-offset: 3px; }
 </style>

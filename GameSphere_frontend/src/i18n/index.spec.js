@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import en from './en';
 import pt from './pt';
-import { formatDate, formatHours, setLocale, t, tn } from './index';
+import { formatBytes, formatDate, formatHours, setLocale, t, tn } from './index';
 
 const paths = (value, prefix = '') => Object.entries(value).flatMap(([key, child]) =>
   typeof child === 'object' ? paths(child, `${prefix}${key}.`) : [`${prefix}${key}`]);
@@ -36,6 +36,12 @@ describe('i18n', () => {
   it('ignora uma língua que não existe', () => {
     setLocale('xx');
     expect(t('library.title')).toBe('Biblioteca');
+  });
+
+  it('formata tamanhos', () => {
+    expect(formatBytes(200)).toBe('1 KB');
+    expect(formatBytes(51200)).toBe('50 KB');
+    expect(formatBytes(2.5 * 1024 * 1024)).toBe('2,5 MB');
   });
 
   it('formata datas e horas', () => {
