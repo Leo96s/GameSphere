@@ -1,30 +1,30 @@
 <template>
-  <section class="min-h-screen bg-gray-50 px-4 py-12">
+  <section class="min-h-screen bg-background px-4 py-12">
     <div class="mx-auto max-w-2xl">
       <Card class="p-6 shadow-lg">
         <div class="mb-8">
-          <p class="text-sm font-semibold uppercase tracking-wide text-purple-600">Account</p>
-          <h1 class="mt-1 text-3xl font-bold text-gray-900">My profile</h1>
-          <p class="mt-2 text-gray-500">Keep your personal information up to date.</p>
+          <p class="text-sm font-semibold uppercase tracking-wide text-primary">Account</p>
+          <h1 class="mt-1 text-3xl font-bold text-foreground">My profile</h1>
+          <p class="mt-2 text-muted-foreground">Keep your personal information up to date.</p>
         </div>
 
-        <div v-if="isLoading" class="py-8 text-center text-gray-500">Loading profile...</div>
+        <div v-if="isLoading" class="py-8 text-center text-muted-foreground">Loading profile...</div>
 
         <form v-else class="space-y-5" @submit.prevent="saveProfile">
           <div class="grid gap-5 sm:grid-cols-2">
             <div>
-              <label for="first-name" class="mb-2 block text-sm font-medium text-gray-700">First name</label>
+              <label for="first-name" class="mb-2 block text-sm font-medium text-foreground">First name</label>
               <Input id="first-name" v-model="form.firstName" autocomplete="given-name" />
             </div>
 
             <div>
-              <label for="last-name" class="mb-2 block text-sm font-medium text-gray-700">Last name</label>
+              <label for="last-name" class="mb-2 block text-sm font-medium text-foreground">Last name</label>
               <Input id="last-name" v-model="form.lastName" autocomplete="family-name" />
             </div>
           </div>
 
           <div>
-            <label for="gender" class="mb-2 block text-sm font-medium text-gray-700">Gender</label>
+            <label for="gender" class="mb-2 block text-sm font-medium text-foreground">Gender</label>
             <select
               id="gender"
               v-model.number="form.gender"
@@ -39,7 +39,7 @@
           <p v-if="formError" class="text-sm text-red-600" role="alert">{{ formError }}</p>
 
           <div class="flex flex-col gap-3 border-t pt-6 sm:flex-row sm:justify-between">
-            <Button type="submit" :disabled="isSaving" class="bg-purple-600 text-white hover:bg-purple-700">
+            <Button type="submit" :disabled="isSaving" class="bg-primary text-white hover:bg-primary/90">
               {{ isSaving ? 'Saving...' : 'Save changes' }}
             </Button>
             <Button type="button" variant="destructive" :disabled="isDeactivating" @click="deactivateAccount">
@@ -48,82 +48,82 @@
           </div>
         </form>
 
-        <p v-if="user" class="mt-6 border-t pt-4 text-sm text-gray-500">
+        <p v-if="user" class="mt-6 border-t pt-4 text-sm text-muted-foreground">
           Member {{ timeSinceRegistration }}.
         </p>
       </Card>
 
       <Card v-if="user" class="mt-6 p-6 shadow-lg">
-        <h2 class="text-lg font-semibold text-gray-900">Change password</h2>
-        <p class="mt-1 text-sm text-gray-500">Confirm your current password to set a new one.</p>
+        <h2 class="text-lg font-semibold text-foreground">Change password</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Confirm your current password to set a new one.</p>
 
         <form class="mt-5 space-y-4" @submit.prevent="submitPasswordChange">
           <div>
-            <label for="current-password" class="mb-2 block text-sm font-medium text-gray-700">Current password</label>
+            <label for="current-password" class="mb-2 block text-sm font-medium text-foreground">Current password</label>
             <PasswordInput id="current-password" v-model="passwordForm.currentPassword" autocomplete="current-password" />
           </div>
 
           <div>
-            <label for="new-password" class="mb-2 block text-sm font-medium text-gray-700">New password</label>
+            <label for="new-password" class="mb-2 block text-sm font-medium text-foreground">New password</label>
             <PasswordInput id="new-password" v-model="passwordForm.newPassword" autocomplete="new-password" />
           </div>
 
           <p v-if="passwordError" class="text-sm text-red-600" role="alert">{{ passwordError }}</p>
 
-          <Button type="submit" :disabled="isChangingPassword" class="bg-purple-600 text-white hover:bg-purple-700">
+          <Button type="submit" :disabled="isChangingPassword" class="bg-primary text-white hover:bg-primary/90">
             {{ isChangingPassword ? 'Updating...' : 'Update password' }}
           </Button>
         </form>
       </Card>
 
       <Card v-if="user" class="mt-6 p-6 shadow-lg">
-        <h2 class="text-lg font-semibold text-gray-900">Change email</h2>
-        <p class="mt-1 text-sm text-gray-500">
+        <h2 class="text-lg font-semibold text-foreground">Change email</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
           We will send a confirmation code to the new address before applying the change.
         </p>
 
         <form v-if="!emailChangePending" class="mt-5 space-y-4" @submit.prevent="submitEmailChangeRequest">
           <div>
-            <label for="new-email" class="mb-2 block text-sm font-medium text-gray-700">New email</label>
+            <label for="new-email" class="mb-2 block text-sm font-medium text-foreground">New email</label>
             <Input id="new-email" v-model="emailForm.newEmail" type="email" autocomplete="email" />
           </div>
 
           <div>
-            <label for="email-current-password" class="mb-2 block text-sm font-medium text-gray-700">Current password</label>
+            <label for="email-current-password" class="mb-2 block text-sm font-medium text-foreground">Current password</label>
             <PasswordInput id="email-current-password" v-model="emailForm.currentPassword" autocomplete="current-password" />
           </div>
 
           <p v-if="emailError" class="text-sm text-red-600" role="alert">{{ emailError }}</p>
 
-          <Button type="submit" :disabled="isRequestingEmailChange" class="bg-purple-600 text-white hover:bg-purple-700">
+          <Button type="submit" :disabled="isRequestingEmailChange" class="bg-primary text-white hover:bg-primary/90">
             {{ isRequestingEmailChange ? 'Sending code...' : 'Send confirmation code' }}
           </Button>
         </form>
 
         <form v-else class="mt-5 space-y-4" @submit.prevent="submitEmailChangeConfirmation">
           <div>
-            <label for="email-code" class="mb-2 block text-sm font-medium text-gray-700">Confirmation code</label>
+            <label for="email-code" class="mb-2 block text-sm font-medium text-foreground">Confirmation code</label>
             <Input id="email-code" v-model="emailForm.code" autocomplete="one-time-code" />
           </div>
 
           <p v-if="emailError" class="text-sm text-red-600" role="alert">{{ emailError }}</p>
 
-          <Button type="submit" :disabled="isConfirmingEmailChange" class="bg-purple-600 text-white hover:bg-purple-700">
+          <Button type="submit" :disabled="isConfirmingEmailChange" class="bg-primary text-white hover:bg-primary/90">
             {{ isConfirmingEmailChange ? 'Confirming...' : 'Confirm new email' }}
           </Button>
         </form>
       </Card>
 
       <Card v-if="user" class="mt-6 p-6 shadow-lg">
-        <h2 class="text-lg font-semibold text-gray-900">Linked accounts</h2>
-        <p class="mt-1 text-sm text-gray-500">
+        <h2 class="text-lg font-semibold text-foreground">Linked accounts</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
           Connect additional sign-in methods so you can log in with either one.
         </p>
 
         <p v-if="linkedAccountsError" class="mt-4 text-sm text-red-600" role="alert">{{ linkedAccountsError }}</p>
 
         <div v-if="!identityVerified" class="mt-5 space-y-3">
-          <p class="text-sm text-gray-500">Confirm your identity to manage linked accounts.</p>
+          <p class="text-sm text-muted-foreground">Confirm your identity to manage linked accounts.</p>
           <div class="flex flex-wrap gap-3">
             <Button
               type="button"
@@ -150,7 +150,7 @@
             :key="provider.id"
             class="flex items-center justify-between border-b pb-3 last:border-b-0 last:pb-0"
           >
-            <span class="text-sm font-medium text-gray-700">{{ provider.label }}</span>
+            <span class="text-sm font-medium text-foreground">{{ provider.label }}</span>
             <span v-if="linkedProviderIds.includes(provider.id)" class="text-sm text-green-600">Connected</span>
             <Button
               v-else

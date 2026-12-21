@@ -95,6 +95,8 @@ export default defineConfig({
         'src/router.js',
         'src/models/User.js',
         'src/services/*.js',
+        'src/i18n/*.js',
+        'src/composables/useRequest.js',
         'src/utils/passwordStrength.ts',
         'src/utils/socialAuthFeedback.js',
       ],

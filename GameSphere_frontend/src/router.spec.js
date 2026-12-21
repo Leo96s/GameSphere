@@ -42,4 +42,8 @@ describe('profile route', () => {
 
     expect(profileRoute).toMatchObject({ path: '/profile', meta: { requiresAuth: true } });
   });
+
+  it.each(['library', 'addGame'])('%s também exige autenticação', (name) => {
+    expect(routes.find((route) => route.name === name)?.meta).toEqual({ requiresAuth: true });
+  });
 });

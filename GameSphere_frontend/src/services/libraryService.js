@@ -1,0 +1,60 @@
+import { hasText, t } from '@/i18n';
+import api from './api';
+
+const LIBRARY_TIMEOUT = 12_000;
+// The API gives up on the catalogue after 8 seconds, so its own answer arrives first.
+const CATALOG_TIMEOUT = 10_000;
+const UPLOAD_TIMEOUT = 60_000;
+const PAGE_SIZE = 48;
+
+export const MAX_SAVE_BYTES = 50 * 1024 * 1024;
+
+export const listGames = async (filters, signal) => {
+  const params = Object.fromEntries(Object.entries({ ...filters, search: filters.search?.trim(), pageSize: PAGE_SIZE })
+    .filter(([, value]) => value && value !== 'all'));
+  return (await api.get('/library', { params, signal, timeout: LIBRARY_TIMEOUT })).data;
+};
+
+export const getPlayerProgress = async (signal) =>
+  (await api.get('/library/progress', { signal, timeout: LIBRARY_TIMEOUT })).data;
+
+export const createGame = async (game) => (await api.post('/library', game, { timeout: LIBRARY_TIMEOUT })).data;
+
+export const setHours = async (gameId, minutes) =>
+  (await api.put(`/library/${gameId}/hours`, { minutes }, { timeout: LIBRARY_TIMEOUT })).data;
+
+export const searchCatalog = async (title, signal) =>
+  (await api.get('/catalog/games', { params: { title }, signal, timeout: CATALOG_TIMEOUT })).data;
+
+const sendFile = async (url, file, { signal, onProgress } = {}) => {
+  const body = new FormData();
+  body.append('file', file);
+  const response = await api.post(url, body, {
+    signal,
+    timeout: UPLOAD_TIMEOUT,
+    onUploadProgress: (event) => event.total && onProgress?.(event.loaded / event.total),
+  });
+  return response.data;
+};
+
+/** Reads a save without storing it, to find out which game it is from. */
+export const identifySave = (file, options) => sendFile('/library/identify-save', file, options);
+
+export const uploadSave = (gameId, file, options) => sendFile(`/library/${gameId}/saves`, file, options);
+
+export const errorCode = (error) => error?.response?.data?.code ?? null;
+
+/** Text for the user. Unknown errors never show technical details. */
+export const errorMessage = (error) => {
+  const code = errorCode(error);
+  if (code && hasText(`errors.${code}`)) return t(`errors.${code}`);
+  switch (error?.response?.status) {
+    case 400: return t('errors.invalid');
+    case 401: return t('errors.session');
+    case 413: return t('errors.save_too_large');
+    case 429: return t('errors.tooMany');
+    default:
+  }
+  if (error?.code === 'ECONNABORTED') return t('errors.timeout');
+  return error?.code === 'ERR_NETWORK' ? t('errors.network') : t('errors.generic');
+};

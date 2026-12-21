@@ -2,10 +2,10 @@
   <div class="landing-page">
 
     <!-- Hero Section -->
-    <section class="hero-section text-center py-24 bg-gray-100">
+    <section class="hero-section text-center py-24 bg-background">
       <div class="container mx-auto px-4">
-        <h1 class="text-5xl font-bold mb-4 text-gray-800">Your games. Your saves. Your progress.</h1>
-        <p class="text-xl text-gray-600 mb-8">One place for the games you play and what you achieve in them.</p>
+        <h1 class="text-5xl font-bold mb-4 text-foreground">Your games. Your saves. Your progress.</h1>
+        <p class="text-xl text-muted-foreground mb-8">One place for the games you play and what you achieve in them.</p>
         <Button asChild>
           <router-link to="/register" class="px-8 py-3 text-lg">
             Get Started
@@ -22,23 +22,23 @@
 
           <!-- Feature 1 -->
           <div class="feature-box p-6 border rounded-lg hover:shadow-lg transition">
-            <BookOpenIcon class="w-16 h-16 text-purple-600 mx-auto mb-4"/>
+            <BookOpenIcon class="w-16 h-16 text-primary mx-auto mb-4"/>
             <h4 class="text-xl font-bold mb-2">Game library</h4>
-            <p class="text-gray-600">Keep your saves and hours played together, for every game.</p>
+            <p class="text-muted-foreground">Keep your saves and hours played together, for every game.</p>
           </div>
 
           <!-- Feature 2 -->
           <div class="feature-box p-6 border rounded-lg hover:shadow-lg transition">
-            <TrophyIcon class="w-16 h-16 text-purple-600 mx-auto mb-4"/>
+            <TrophyIcon class="w-16 h-16 text-primary mx-auto mb-4"/>
             <h4 class="text-xl font-bold mb-2">Achievements</h4>
-            <p class="text-gray-600">Challenges for each game, with progress read from your save.</p>
+            <p class="text-muted-foreground">Challenges for each game, with progress read from your save.</p>
           </div>
 
           <!-- Feature 3 -->
           <div class="feature-box p-6 border rounded-lg hover:shadow-lg transition">
-            <SparklesIcon class="w-16 h-16 text-purple-600 mx-auto mb-4"/>
+            <SparklesIcon class="w-16 h-16 text-primary mx-auto mb-4"/>
             <h4 class="text-xl font-bold mb-2">Levels and medals</h4>
-            <p class="text-gray-600">Earn XP and level up as you complete challenges.</p>
+            <p class="text-muted-foreground">Earn XP and level up as you complete challenges.</p>
           </div>
 
         </div>
@@ -46,7 +46,7 @@
     </section>
 
     <!-- Call to Action Section -->
-    <section class="cta-section bg-purple-600 text-white py-24 text-center">
+    <section class="cta-section bg-primary text-white py-24 text-center">
       <div class="container mx-auto px-4">
         <h2 class="text-4xl font-bold mb-4">Ready to start?</h2>
         <p class="text-xl mb-8">Create your account and set up your profile.</p>

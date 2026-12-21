@@ -4,6 +4,9 @@ public sealed record PlayTimeSourceDto(PlayTimeSource Source, int Minutes, DateT
 
 public sealed record PlayTimeDto(int? Minutes, PlayTimeSource? SelectedSource, IReadOnlyList<PlayTimeSourceDto> Sources);
 
+/// <summary>What a card of the library shows about the saves and achievements of its game.</summary>
+public sealed record GameProgressDto(int Completed, int Total, DateTime? LastSaveAt);
+
 public sealed record LibraryEntryDto(
     int Id,
     string Title,
@@ -18,6 +21,9 @@ public sealed record LibraryEntryDto(
     DateTime UpdatedAt,
     PlayTimeDto PlayTime)
 {
+    /// <summary>Only filled when the library is read. Null in the answers to changes.</summary>
+    public GameProgressDto? Progress { get; init; }
+
     public static LibraryEntryDto From(LibraryEntry entry) => new(
         entry.Id,
         entry.Title,

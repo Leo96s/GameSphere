@@ -1,10 +1,10 @@
 <template>
-  <section class="min-h-screen flex items-center justify-center bg-gray-50 py-12">
+  <section class="min-h-screen flex items-center justify-center bg-background py-12">
     <div class="w-full max-w-md">
       <Card class="overflow-hidden shadow-lg">
 
         <div class="px-6 py-8 text-center">
-          <p class="text-gray-500 mb-4">Register with</p>
+          <p class="text-muted-foreground mb-4">Register with</p>
           <div class="flex justify-center space-x-4 mb-6">
             <Button variant="outline" size="icon" @click="registerWithGoogle">
               <img src="@/assets/logos/google.png" class="w-6 h-6" alt="google" />
@@ -13,7 +13,7 @@
               <img src="@/assets/logos/github.png" class="w-6 h-6" alt="github" />
             </Button>
           </div>
-          <p class="text-gray-400">Or create an account manually</p>
+          <p class="text-muted-foreground">Or create an account manually</p>
         </div>
 
         <div class="px-6 pb-8">
@@ -63,7 +63,7 @@
                 <FormMessage />
               </FormItem>
 
-              <div v-if="value" class="w-full h-1.5 bg-gray-200 rounded mb-4">
+              <div v-if="value" class="w-full h-1.5 bg-muted rounded mb-4">
                 <div
                   class="h-1.5 rounded transition-all duration-300"
                   :class="{
@@ -111,7 +111,7 @@
 
             <Button
               type="submit"
-              class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded"
+              class="w-full "
               :disabled="isSubmitting"
             >
               <span v-if="isSubmitting">Processing...</span>
@@ -121,8 +121,8 @@
         </div>
       </Card>
 
-      <div class="flex justify-center mt-4 text-sm text-gray-500">
-        <RouterLink to="/login" class="hover:text-purple-600 transition-colors">
+      <div class="flex justify-center mt-4 text-sm text-muted-foreground">
+        <RouterLink to="/login" class="hover:text-primary transition-colors">
           Already have an account? Log in
         </RouterLink>
       </div>

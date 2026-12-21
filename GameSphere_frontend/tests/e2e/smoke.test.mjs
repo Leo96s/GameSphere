@@ -101,3 +101,41 @@ test('save larger than the default proxy limit is stored and downloaded intact',
     await browser.close();
   }
 });
+
+test('user adds a game by hand and finds it in the library', async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ locale: 'en-GB' });
+  const email = `e2e-library-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`;
+  const password = 'E2e-password-123';
+
+  try {
+    await expectJson(await context.request.post(`${baseUrl}/api/User`, {
+      data: { firstName: 'E2E', lastName: 'Collector', email, password, gender: 2 },
+    }), 201);
+    const page = await context.newPage();
+    await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' });
+    await page.getByPlaceholder('Enter your email').fill(email);
+    await page.getByPlaceholder('Enter your password').fill(password);
+    await page.getByRole('button', { name: 'Log In', exact: true }).click();
+    await page.waitForURL('**/profile');
+
+    await page.getByRole('link', { name: 'Library' }).click();
+    await page.getByRole('link', { name: 'Add your first game' }).click();
+    const stats = JSON.stringify({ stats: { 'minecraft:custom': { 'minecraft:jump': 5000 } }, DataVersion: 3955 });
+    await page.getByLabel('Choose file').setInputFiles({ name: 'stats.json', mimeType: 'application/json', buffer: Buffer.from(stats) });
+    await page.getByText('This save is from Minecraft').waitFor();
+    await page.getByLabel('Hours', { exact: true }).fill('12');
+    await page.getByRole('button', { name: 'Save to library' }).click();
+
+    await page.waitForURL('**/library');
+    await page.getByText('12 h').waitFor();
+    await page.getByText(/^[1-9]\d*\/\d+$/).waitFor();
+
+    await page.getByRole('button', { name: 'PT', exact: true }).click();
+    await page.getByRole('heading', { name: 'Biblioteca' }).waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'pt-PT');
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+});

@@ -1,175 +1,86 @@
 <template>
-  <header class="bg-purple-600 text-white shadow-md relative z-50">
-    <div class="w-full flex items-center justify-between py-3 px-10 h-16">
+  <header class="border-b bg-card">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:bg-card focus:px-4 focus:py-3">{{ t('nav.skip') }}</a>
+    <div class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-8">
+      <router-link :to="user ? '/library' : '/'" class="flex min-h-11 items-center gap-2 text-lg font-black [font-stretch:125%]">
+        <svg viewBox="0 0 24 30" class="h-[30px] w-6" aria-hidden="true">
+          <path fill="var(--primary)" d="M3 1h14l5 5v21a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" />
+          <path fill="var(--primary-edge)" d="M5 11h14v9H5zM6 1h8v5H6z" />
+          <path fill="white" d="M5 23h3v3H5zM10 23h3v3h-3zM15 23h3v3h-3z" />
+        </svg>
+        GameSphere
+      </router-link>
 
-      <div class="flex items-center gap-8">
-        <router-link to="/" class="text-xl font-bold tracking-wide hover:text-purple-100 transition-colors shrink-0">
-          GameSphere
-        </router-link>
+      <nav v-if="user" :aria-label="t('nav.main')">
+        <router-link
+          to="/library"
+          class="flex min-h-11 items-center rounded-t-md px-3 font-semibold hover:bg-muted aria-[current=page]:shadow-[inset_0_-4px_0_var(--primary)]"
+        >{{ t('nav.library') }}</router-link>
+      </nav>
 
-        <nav class="hidden lg:flex items-center space-x-6">
+      <div class="ml-auto flex items-center gap-1 sm:gap-2">
+        <div role="group" :aria-label="t('nav.language')" class="flex">
+          <button
+            v-for="language in ['pt', 'en']" :key="language" type="button" :aria-pressed="locale === language"
+            class="min-h-11 min-w-9 text-sm font-semibold text-muted-foreground aria-pressed:text-foreground aria-pressed:underline aria-pressed:decoration-3 aria-pressed:underline-offset-6"
+            @click="setLocale(language)"
+          >{{ language.toUpperCase() }}</button>
+        </div>
+        <Button variant="ghost" size="icon" class="size-11" :aria-label="themeLabel" :title="themeLabel" @click="toggleTheme">
+          <SunIcon v-if="isDark" aria-hidden="true" /><MoonIcon v-else aria-hidden="true" />
+        </Button>
 
-          <template v-if="!user">
-            <router-link to="/login" class="hover:text-purple-200 font-medium transition-colors text-sm">Sign-in</router-link>
-            <router-link to="/register" class="bg-white text-purple-600 px-4 py-1.5 rounded-full font-medium text-sm hover:bg-gray-100 transition-colors">
-              Register
+        <template v-if="user">
+          <Button as-child class="h-11 max-sm:w-11">
+            <router-link to="/library/add" :aria-label="t('nav.addGame')">
+              <PlusIcon aria-hidden="true" /><span class="max-sm:hidden">{{ t('nav.addGame') }}</span>
             </router-link>
-          </template>
-        </nav>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger class="flex min-h-11 items-center gap-1 rounded-md p-1 hover:bg-muted" :aria-label="t('nav.account')">
+              <span class="grid size-9 place-items-center rounded-md bg-primary text-sm font-extrabold text-primary-foreground uppercase" aria-hidden="true">
+                {{ user.firstName?.charAt(0) }}{{ user.lastName?.charAt(0) }}
+              </span>
+              <ChevronDownIcon class="size-4 max-sm:hidden" aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="min-w-48">
+              <DropdownMenuItem class="min-h-11" @select="router.push('/profile')"><UserIcon aria-hidden="true" />{{ t('nav.profile') }}</DropdownMenuItem>
+              <DropdownMenuItem class="min-h-11" @select="handleLogout"><LogOutIcon aria-hidden="true" />{{ t('nav.signOut') }}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </template>
+        <template v-else>
+          <Button as-child variant="ghost" class="h-11"><router-link to="/login">{{ t('nav.signIn') }}</router-link></Button>
+          <Button as-child variant="outline" class="h-11 max-sm:hidden"><router-link to="/register">{{ t('nav.signUp') }}</router-link></Button>
+        </template>
       </div>
-
-      <div class="flex items-center gap-3 shrink-0">
-
-        <DropdownMenu>
-          <DropdownMenuTrigger class="flex items-center gap-1 hover:bg-purple-700 px-2 py-1.5 rounded-md transition-colors outline-none text-sm font-medium">
-            <span>EN</span>
-            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-70"><path d="m6 9 6 6 6-6"/></svg>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem class="justify-center cursor-pointer">EN</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem class="justify-center cursor-pointer">PT</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <DropdownMenu v-if="user">
-          <DropdownMenuTrigger class="flex items-center gap-2 hover:bg-purple-700 pl-1 pr-2 py-1 rounded-full transition-colors outline-none border border-transparent hover:border-purple-500/30">
-            <div class="w-8 h-8 bg-purple-200 text-purple-800 rounded-full flex items-center justify-center font-bold text-xs shadow-sm ring-2 ring-purple-500">
-              {{ user.firstName?.charAt(0) }}{{ user.lastName?.charAt(0) }}
-            </div>
-            <span class="font-medium text-sm hidden xl:block max-w-[100px] truncate">
-              {{ user.firstName }}
-            </span>
-          </DropdownMenuTrigger>
-
-          <DropdownMenuContent align="end" class="w-48 mt-1">
-            <div class="px-2 py-1.5 text-xs text-gray-500 font-semibold uppercase">
-              My Account
-            </div>
-            <DropdownMenuItem class="cursor-pointer" @click="router.push('/profile')">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              Profile
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem @click="handleLogout" class="text-red-600 focus:text-red-600 focus:bg-red-50 cursor-pointer">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-              Sign Out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <button @click="isOpen = !isOpen" class="lg:hidden p-2 rounded-md hover:bg-purple-700 focus:outline-none">
-           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
-        </button>
-      </div>
-
     </div>
-
-    <transition
-      enter-active-class="transition duration-200 ease-out"
-      enter-from-class="transform -translate-y-2 opacity-0"
-      enter-to-class="transform translate-y-0 opacity-100"
-      leave-active-class="transition duration-150 ease-in"
-      leave-from-class="transform translate-y-0 opacity-100"
-      leave-to-class="transform -translate-y-2 opacity-0"
-    >
-      <div v-if="isOpen" class="lg:hidden bg-purple-800 text-white px-4 py-4 shadow-inner border-t border-purple-700">
-        <nav class="flex flex-col space-y-2">
-
-          <template v-if="!user">
-             <router-link to="/login" class="block py-2 hover:text-purple-300">Sign-in</router-link>
-             <router-link to="/register" class="block py-2 hover:text-purple-300">Register</router-link>
-          </template>
-
-          <template v-if="user">
-             <div class="border-t border-purple-600 my-2 pt-2">
-               <div class="text-xs uppercase text-purple-400 font-semibold mb-2">Account</div>
-               <router-link to="/profile" class="flex items-center py-2 hover:text-purple-300">
-                 <span class="w-6 h-6 bg-purple-500 rounded-full flex items-center justify-center mr-2 text-xs text-white">
-                    {{ user.firstName?.charAt(0) }}
-                 </span>
-                 Profile
-               </router-link>
-               <button @click="handleLogout" class="w-full text-left py-2 text-red-300 hover:text-red-100 flex items-center">
-                 Sign Out
-               </button>
-             </div>
-          </template>
-        </nav>
-      </div>
-    </transition>
   </header>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from "vue";
-import { useRouter } from "vue-router";
-import { getCurrentUser, logout } from "@/services/authService";
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { ChevronDownIcon, LogOutIcon, MoonIcon, PlusIcon, SunIcon, UserIcon } from 'lucide-vue-next';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useTheme } from '@/composables/useTheme';
+import { locale, setLocale, t } from '@/i18n';
+import { getCurrentUser, logout } from '@/services/authService';
 
-// ChadCN UI Components
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator
-} from "@/components/ui/dropdown-menu";
-
-/**
- * Vue Router instance for programmatic navigation.
- */
 const router = useRouter();
+const { isDark, toggleTheme } = useTheme();
+const themeLabel = computed(() => t(isDark.value ? 'nav.toLight' : 'nav.toDark'));
 
-/**
- * Reactive user object synchronized with localStorage.
- * @type {import('vue').Ref<Object|null>}
- */
 const user = ref(getCurrentUser());
+const refreshUser = () => { user.value = getCurrentUser(); };
+// "storage" covers sign in and sign out in another tab.
+const events = ['user-logged-in', 'user-updated', 'user-logged-out', 'storage'];
+onMounted(() => events.forEach((name) => window.addEventListener(name, refreshUser)));
+onUnmounted(() => events.forEach((name) => window.removeEventListener(name, refreshUser)));
 
-/**
- * Controls the visibility of the mobile navigation menu.
- * @type {import('vue').Ref<boolean>}
- */
-const isOpen = ref(false);
-
-/**
- * Validates and retrieves the user data from localStorage.
- * Handles edge cases like "undefined" or "null" strings.
- */
-const checkUser = () => {
-  user.value = getCurrentUser();
-};
-
-/**
- * Handler for storage and custom login events to trigger user state refresh.
- */
-const handleStorageUpdate = () => checkUser();
-
-onMounted(() => {
-  checkUser();
-  // Listen for the custom manual login event
-  window.addEventListener('user-logged-in', handleStorageUpdate);
-  window.addEventListener('user-updated', handleStorageUpdate);
-  window.addEventListener('user-logged-out', handleStorageUpdate);
-  // Listen for storage changes from other tabs
-  window.addEventListener('storage', handleStorageUpdate);
-});
-
-onUnmounted(() => {
-  // Cleanup listeners to prevent memory leaks and HMR issues
-  window.removeEventListener('user-logged-in', handleStorageUpdate);
-  window.removeEventListener('user-updated', handleStorageUpdate);
-  window.removeEventListener('user-logged-out', handleStorageUpdate);
-  window.removeEventListener('storage', handleStorageUpdate);
-});
-
-/**
- * Clears user session and redirects to the login page.
- */
 const handleLogout = () => {
   logout();
-  user.value = null;
-  isOpen.value = false;
-  router.push("/login");
+  router.push('/login');
 };
 </script>

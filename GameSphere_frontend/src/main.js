@@ -5,6 +5,9 @@ import router from "./router";
 
 
 import '@fortawesome/fontawesome-free/css/all.css'
+import { startTheme } from "@/composables/useTheme";
+
+startTheme();
 // Criando a aplicação Vue
 const app = createApp(App);
 

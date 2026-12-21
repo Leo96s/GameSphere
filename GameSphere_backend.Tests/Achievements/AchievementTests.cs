@@ -47,6 +47,37 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task Library_shows_the_progress_of_each_game()
+    {
+        var (owner, other) = await StartAsync();
+        var game = await CreateGameAsync(owner, "Minecraft");
+        var untouched = await CreateGameAsync(other, "minecraft");
+        await UploadAsync(owner, game, Minecraft(jumps: 5000));
+        var achievements = await AchievementsAsync(owner, game);
+
+        var listed = await ProgressOfAsync(owner, "/api/library", isList: true);
+        var read = await ProgressOfAsync(owner, $"/api/library/{game}", isList: false);
+        var fresh = await ProgressOfAsync(other, $"/api/library/{untouched}", isList: false);
+
+        Assert.All(new[] { listed, read }, progress =>
+        {
+            Assert.Equal(achievements.GetProperty("completed").GetInt32(), progress.GetProperty("completed").GetInt32());
+            Assert.Equal(achievements.GetProperty("total").GetInt32(), progress.GetProperty("total").GetInt32());
+            Assert.Equal(JsonValueKind.String, progress.GetProperty("lastSaveAt").ValueKind);
+        });
+        Assert.Equal(0, fresh.GetProperty("completed").GetInt32());
+        Assert.Equal(achievements.GetProperty("total").GetInt32(), fresh.GetProperty("total").GetInt32());
+        Assert.Equal(JsonValueKind.Null, fresh.GetProperty("lastSaveAt").ValueKind);
+    }
+
+    private async Task<JsonElement> ProgressOfAsync(User user, string uri, bool isList)
+    {
+        using var request = CreateAuthorizedRequest(HttpMethod.Get, uri, user);
+        var body = await (await Client.SendAsync(request, Token)).Content.ReadFromJsonAsync<JsonElement>(Token);
+        return (isList ? body.GetProperty("items")[0] : body).GetProperty("progress");
+    }
+
+    [Fact]
     public async Task New_information_adds_achievements_without_changing_the_old_ones()
     {
         var (first, second) = await StartAsync();

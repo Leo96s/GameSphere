@@ -9,6 +9,8 @@ import SentCodePage from '@/views/Login/SentCodePage.vue';
 import ResetPassword from '@/views/Login/ResetPassword.vue';
 import AccountRecoverySentCodePage from '@/views/Login/AccountRecoverySentCodePage.vue';
 import AccountRecoveryPage from '@/views/Login/AccountRecoveryPage.vue';
+import AddGamePage from '@/features/library/AddGamePage.vue';
+import LibraryPage from '@/features/library/LibraryPage.vue';
 import { getCurrentRole, getCurrentUser } from '@/services/authService';
 
 const getToken = () => getCurrentUser();
@@ -59,6 +61,18 @@ export const routes = [
       default: RegisterPage,
       footer: AppFooter,
     },
+  },
+  {
+    path: '/library',
+    name: 'library',
+    component: LibraryPage,
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/library/add',
+    name: 'addGame',
+    component: AddGamePage,
+    meta: { requiresAuth: true },
   },
   {
     path: '/profile',
