@@ -49,7 +49,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 ### Conquistas e nível
 
-13. Quando um jogo entra na biblioteca, o sistema deve sortear conquistas fáceis, médias, difíceis e épicas, só com dados que consegue medir.
+13. Quando um jogo entra na biblioteca, o sistema deve sortear até 15 conquistas (6 fáceis, 5 médias, 3 difíceis e 1 épica), só com dados que consegue medir. Com poucos dados, sorteia menos.
 14. O sistema deve manter o mesmo sorteio nas leituras seguintes.
 15. Quando um save é lido, o sistema deve atualizar o progresso e o estado: bloqueada, em curso ou concluída.
 16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade.
@@ -57,18 +57,34 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 18. O sistema deve atribuir medalhas por géneros, número de jogos, horas e conquistas.
 19. O perfil deve mostrar nível, XP, medalhas e conquistas recentes.
 
+## Regras aprovadas
+
+- XP por conquista: fácil 50, média 100, difícil 250, épica 600.
+- Passar do nível `n` ao seguinte custa `200 + 50 × (n − 1)` XP. Toda a gente começa no nível 1.
+- As medalhas mostram prestígio e não dão XP.
+- Um jogo sem leitor não recebe conquistas só pelas horas: espera pelo leitor.
+- Ao desativar a conta, os dados mantêm-se durante os 30 dias de recuperação. Depois, os saves e a biblioteca são apagados e a conta fica anónima.
+
+## Entregas da fase 1
+
+1. Biblioteca, saves, horas por formulário e ficheiro, leitores de Dave the Diver e Minecraft, conquistas, XP e nível.
+2. Steam, escolha entre horas divergentes, medalhas e Red Dead Redemption 2 (capítulo e percentagem primeiro).
+
 ## Métricas de sucesso
 
 | Métrica | Valor actual | Alvo |
 |---|---|---|
 | Jogos com leitor próprio | 0 | 3 |
-| Conquistas por jogo com leitor | 0 | 15 ou mais |
+| Conquistas por jogo com leitor | 0 | 15, ou menos quando os dados não chegam |
 | Progresso igual ao do jogo, nos saves de teste | n/d | 100% |
 
 ## Pressupostos aprovados
 
 - O registo continua aberto e tudo é privado por omissão.
 - O limite é 50 MB por save, com as últimas 10 versões guardadas.
+- Cada conta tem 1 GB, um valor guardado por conta que pode ser aumentado.
+- No site envia-se só o save leve. No Minecraft é o ficheiro `.json` da pasta `stats`; os mundos completos ficam na app para Windows.
+- A interface existe em português e inglês desde o início.
 - A base de dados começa vazia, sem migrar contas da versão anterior.
 - A tecnologia mantém-se: .NET, PostgreSQL e Vue.
 
@@ -85,8 +101,8 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 ## Perguntas em aberto
 
 - Catálogo externo: IGDB é a proposta. Falta confirmar os termos de uso comercial e das capas antes de integrar.
-- Valores de XP por dificuldade e curva de níveis: a definir no plano de implementação.
 
 ## Alterações
 
 - 21/12/2026: versão inicial aprovada.
+- 21/12/2026: com a aprovação do design, ficaram definidos o XP, a curva de níveis, a quota, as línguas, a divisão em entregas e o tratamento de saves pesados. O critério 13 passou a ter um máximo de 15 conquistas.

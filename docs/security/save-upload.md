@@ -1,0 +1,56 @@
+# Modelação de ameaças: biblioteca e envio de saves
+
+- Data: 21/12/2026
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md)
+- Estado: aprovada
+
+## O que estamos a construir
+
+Cada pessoa envia saves de jogos, que o servidor guarda e lê para calcular progresso, conquistas e XP.
+
+```mermaid
+flowchart LR
+  user[Browser] -->|HTTPS, cookie de sessão| nginx[Nginx]
+  nginx --> api[API]
+  api --> reader[Leitor de saves]
+  api --> files[(Volume de saves)]
+  api --> db[(PostgreSQL)]
+  api -->|chave só no servidor| igdb[IGDB]
+```
+
+Fronteiras de confiança: browser e servidor; ficheiro enviado e leitor; servidor e IGDB; um utilizador e outro.
+
+Activos: saves, histórico de jogo, XP, espaço em disco, disponibilidade da API, credenciais do IGDB.
+
+## Ameaças
+
+| ID | Fluxo ou componente | STRIDE | Ameaça | Probabilidade | Impacto | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|---|---|
+| T1 | Pedidos à API | I, T | Ver, alterar ou apagar dados de outra pessoa trocando o identificador | Alta | Alto | Mitigar | Todas as consultas filtram pelo utilizador da sessão; dados alheios respondem 404 | Teste com dois utilizadores em cada rota |
+| T2 | Envio | D | Ficheiro enorme ou muitos envios esgotam disco ou memória | Alta | Alto | Mitigar | 50 MB no Nginx e na API, quota de 1 GB por conta, 10 versões, limite de envios por minuto | Testes de 413, quota cheia e 429 |
+| T3 | Leitor | D | JSON muito profundo ou lento bloqueia a API | Média | Alto | Mitigar | Profundidade e tempo máximos; sem ZIP nesta entrega | Teste com ficheiro hostil |
+| T4 | Nome do ficheiro | T, E | `../` ou nome especial escreve fora da pasta | Média | Alto | Mitigar | Nome gerado pelo servidor, fora da pasta pública; o original serve só para mostrar | Teste com nomes perigosos |
+| T5 | Leitor | E | O conteúdo do save executa código | Baixa | Alto | Mitigar | Nunca desserializar tipos nem executar conteúdo; só números com nome saem do leitor | Revisão e testes dos leitores |
+| T6 | Descarregar | T | O browser interpreta o ficheiro como página | Média | Médio | Mitigar | `Content-Disposition: attachment`, `application/octet-stream` e `nosniff` | Teste dos cabeçalhos |
+| T7 | XP | T, S | O cliente envia progresso ou recebe XP duas vezes | Média | Médio | Mitigar | Cálculo só no servidor; índice único por conquista | Teste de reenvio e de pedidos simultâneos |
+| T8 | IGDB | I, D | Fuga da chave, destino alterado ou serviço parado | Média | Médio | Mitigar | Chave no gestor de segredos, destino fixo, tempo limite e preenchimento manual | Teste com catálogo em falha |
+| T9 | Ficheiro de horas | T, D | CSV ou JSON gigante ou com valores absurdos | Média | Baixo | Mitigar | 256 KB, 5000 linhas, horas entre 0 e 100 000 | Testes do leitor de horas |
+
+## Privacidade
+
+| Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? | Logs/analytics? | Exportar/apagar |
+|---|---|---|---|---|---|---|---|
+| Saves (podem ter IDs de conta ou nome do computador) | Guardar e ler progresso | Contrato | Só o dono | Até apagar, ou 30 dias após desativar a conta | Não | Não, nem o nome do ficheiro | Descarregar e apagar por versão |
+| Biblioteca, horas e conquistas | Mostrar o histórico de jogo | Contrato | Só o dono | Até 30 dias após desativar a conta | Só o título pesquisado vai para o IGDB, sem identificar a pessoa | Só identificadores internos | Exportação de dados da conta |
+
+DPIA necessária: não, porque não há dados especiais, decisões com efeito significativo nem monitorização em grande escala. Rever com os perfis públicos e o chat.
+
+## Riscos aceites
+
+- Um save pode ser editado para ganhar conquistas. Aceite por Leonardo Silva em 21/12/2026, porque tudo é privado. Rever antes dos perfis públicos.
+
+## Revisão
+
+- [x] Todas as fronteiras de confiança percorridas.
+- [x] Riscos altos com mitigação verificável.
+- [x] Dados pessoais com finalidade, fundamento e retenção.

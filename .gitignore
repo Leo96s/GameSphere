@@ -29,3 +29,6 @@ GameSphere_backend/.env.*
 # Local HTTPS certificates (mkcert)
 certs/
 *.pem
+
+# Design previews
+.design/previews/
