@@ -33,16 +33,16 @@ Activos: saves, histórico de jogo, XP, espaço em disco, disponibilidade da API
 | T5 | Leitor | E | O conteúdo do save executa código | Baixa | Alto | Mitigar | Nunca desserializar tipos nem executar conteúdo; só números com nome saem do leitor | Revisão e testes dos leitores |
 | T6 | Descarregar | T | O browser interpreta o ficheiro como página | Média | Médio | Mitigar | `Content-Disposition: attachment`, `application/octet-stream` e `nosniff` | Teste dos cabeçalhos |
 | T7 | XP | T, S | O cliente envia progresso ou recebe XP duas vezes | Média | Médio | Mitigar | Cálculo só no servidor; índice único por conquista | Teste de reenvio e de pedidos simultâneos |
-| T8 | IGDB | I, D | Fuga da chave, destino alterado ou serviço parado | Média | Médio | Mitigar | Chave em variáveis de ambiente e nunca no endereço; destino fixo, sem redirecionamentos; 8 s de limite; título sem caracteres que alterem a pesquisa; identificador da capa validado; 4 pedidos por segundo no total e 60 por minuto e por conta; preenchimento manual | Testes com catálogo em falha, título hostil e capa hostil |
+| T8 | IGDB | I, D | Fuga da chave, destino alterado ou serviço parado | Média | Médio | Mitigar | Chave em variáveis de ambiente e nunca no endereço; destino fixo, sem redirecionamentos; 8 s de limite; título sem caracteres que alterem a pesquisa; identificador da capa validado; 4 pedidos por segundo no total e 60 por minuto e por conta; preenchimento manual. O pedido `game_time_to_beats` leva só números de jogos do catálogo, usa o mesmo limite de 4 por segundo e, ao adicionar um jogo, tem ainda um limite próprio de 5 s | Testes com catálogo em falha, título hostil e capa hostil |
 | T9 | Ficheiro de horas | T, D | CSV ou JSON gigante ou com valores absurdos | Média | Baixo | Mitigar | 256 KB, 5000 linhas, horas entre 0 e 100 000 | Testes do leitor de horas |
-| T10 | Conquistas partilhadas | T, I | Um save editado estraga as conquistas de todos, ou o título privado de alguém fica visível | Média | Médio | Mitigar | Objetivos de escalas fixas; o conjunto só cresce; jogos sem leitor próprio usam um hash do título | Testes do gerador, do conjunto partilhado e da chave |
+| T10 | Conquistas partilhadas | T, I | Um save editado estraga as conquistas de todos, ou o título privado de alguém fica visível | Média | Médio | Mitigar | Objetivos de escalas fixas; o conjunto só cresce; jogos sem leitor próprio usam um hash do título; as metas de horas dos jogos do catálogo são identificadas pelo número do IGDB | Testes do gerador, do conjunto partilhado e da chave |
 
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? | Logs/analytics? | Exportar/apagar |
 |---|---|---|---|---|---|---|---|
 | Saves (podem ter IDs de conta ou nome do computador) | Guardar e ler progresso | Contrato | Só o dono | Até apagar, ou 30 dias após desativar a conta | Não | Não, nem o nome do ficheiro | Descarregar e apagar por versão |
-| Biblioteca, horas e conquistas | Mostrar o histórico de jogo | Contrato | Só o dono | Até 30 dias após desativar a conta | Só o título pesquisado vai para o IGDB, sem identificar a pessoa. O browser pede as capas a images.igdb.com, que recebe o endereço IP | Só identificadores internos | Exportação de dados da conta |
+| Biblioteca, horas e conquistas | Mostrar o histórico de jogo | Contrato | Só o dono | Até 30 dias após desativar a conta | Só o título pesquisado e números de jogos do catálogo (para os tempos de jogo) vão para o IGDB, sem identificar a pessoa. O browser pede as capas a images.igdb.com, que recebe o endereço IP | Só identificadores internos | Exportação de dados da conta |
 
 O conjunto de conquistas de cada jogo não tem dados pessoais e mantém-se quando uma conta é apagada.
 

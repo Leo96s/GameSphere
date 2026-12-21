@@ -9,7 +9,7 @@ using Npgsql;
 namespace GameSphere_backend.Features.Library;
 
 /// <summary>Creates, lists and edits the games of one user.</summary>
-public sealed class LibraryService(AppDbContext context, CatalogService catalog, GameKeys gameKeys, TimeProvider clock)
+public sealed class LibraryService(AppDbContext context, CatalogService catalog, GameKeys gameKeys, HourAchievements hourAchievements, TimeProvider clock)
 {
     public async Task<PagedResponse<LibraryEntryDto>> ListAsync(int userId, LibraryQuery query, CancellationToken cancellationToken)
     {
@@ -67,14 +67,21 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
     internal static ServiceResponse<LibraryEntryDto> NotFound() =>
         FeatureResponse.Fail<LibraryEntryDto>("NotFound", "game_not_found");
 
-    /// <summary>Reads the progress of all the given games with three queries, however many games there are.</summary>
+    /// <summary>Reads the progress of all the given games with four queries, however many games there are.</summary>
     private async Task<List<LibraryEntryDto>> WithProgressAsync(List<LibraryEntry> entries, CancellationToken cancellationToken)
     {
         var ids = entries.Select(entry => entry.Id).ToList();
         var keys = entries.ToDictionary(entry => entry.Id, entry => entry.GameKey ?? gameKeys.FromTitle(entry.Title));
+        var hourKeys = entries.ToDictionary(entry => entry.Id, entry => hourAchievements.KeyOf(entry.CatalogGameId, entry.Title));
         var usedKeys = keys.Values.Distinct().ToList();
+        var usedHourKeys = hourKeys.Values.Distinct().ToList();
+        var hourTotals = await context.GameAchievements
+            .Where(achievement => usedHourKeys.Contains(achievement.GameKey) && achievement.Metric == HourLadder.Metric)
+            .GroupBy(achievement => achievement.GameKey)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
         var totals = await context.GameAchievements
-            .Where(achievement => usedKeys.Contains(achievement.GameKey))
+            .Where(achievement => usedKeys.Contains(achievement.GameKey) && achievement.Metric != HourLadder.Metric)
             .GroupBy(achievement => achievement.GameKey)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
@@ -93,7 +100,7 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
         {
             Progress = new GameProgressDto(
                 completed.GetValueOrDefault(entry.Id),
-                totals.GetValueOrDefault(keys[entry.Id]),
+                totals.GetValueOrDefault(keys[entry.Id]) + hourTotals.GetValueOrDefault(hourKeys[entry.Id]),
                 lastSaves.TryGetValue(entry.Id, out var at) ? at : null),
         }).ToList();
     }
@@ -166,7 +173,11 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
     {
         try
         {
+            // After the link, so that no call to IGDB runs while the user is locked.
+            await using var transaction = await context.LockUserAsync(entry.UserId, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
+            await hourAchievements.SyncAsync(entry.Id, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return FeatureResponse.Ok(LibraryEntryDto.From(entry));
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })

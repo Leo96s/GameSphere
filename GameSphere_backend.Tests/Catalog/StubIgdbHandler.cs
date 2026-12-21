@@ -20,11 +20,14 @@ public sealed class StubIgdbHandler : HttpMessageHandler
 
     public string Games { get; set; } = "[]";
 
+    /// <summary>The play lengths, which are asked for apart from the games.</summary>
+    public string Times { get; set; } = "[]";
+
     public Func<HttpResponseMessage>? NextGamesResponse { get; set; }
 
     public int TokenRequests => _tokens;
 
-    public string[] Queries => Requests.Where(request => request.Uri.Host == "api.igdb.com").Select(request => request.Body).ToArray();
+    public string[] Queries => Requests.Where(request => request.Uri.Host == "api.igdb.com" && !IsTimes(request.Uri)).Select(request => request.Body).ToArray();
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -36,10 +39,17 @@ public sealed class StubIgdbHandler : HttpMessageHandler
             return Json($$"""{"access_token":"token-{{number}}","expires_in":5000000,"token_type":"bearer"}""");
         }
 
+        if (IsTimes(request.RequestUri))
+        {
+            return Json(Times);
+        }
+
         var next = NextGamesResponse;
         NextGamesResponse = null;
         return next?.Invoke() ?? Json(Games);
     }
+
+    private static bool IsTimes(Uri address) => address.AbsolutePath.EndsWith("/game_time_to_beats", StringComparison.Ordinal);
 
     public static HttpResponseMessage Json(string content, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(content, Encoding.UTF8, "application/json") };

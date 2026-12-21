@@ -45,9 +45,10 @@ const reader = computed(() => saves.value?.find((save: { reader: string | null }
 const partError = computed(() => achievementsRequest.error.value ?? savesRequest.error.value)
 const isGone = computed(() => gameRequest.error.value?.response?.status === 404)
 
-/** The answer to a change does not count progress, so the page keeps what it had. */
+/** The answer to a change does not count progress, so the page keeps what it had. Hours can earn achievements. */
 const update = (answer: any) => {
   gameRequest.data.value = { ...answer, progress: answer.progress ?? game.value.progress }
+  achievementsRequest.run()
 }
 
 const uploaded = ref<number | null>(null)
@@ -174,7 +175,10 @@ onUnmounted(() => {
             <template #action><Button variant="outline" @click="load">{{ t('actions.retry') }}</Button></template>
           </Notice>
           <template v-if="achievements && saves">
-            <AchievementsTab v-if="part === 'achievements' && achievements.total" :items="achievements.items" :reader="reader" />
+            <template v-if="part === 'achievements' && achievements.total">
+              <Notice v-if="!reader" class="mb-5">{{ t(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</Notice>
+              <AchievementsTab :items="achievements.items" :reader="reader" />
+            </template>
             <SavesTab v-else-if="part === 'saves' && saves.length" :game-id="id" :saves="saves" @changed="load" />
             <div v-else class="grid max-w-2xl gap-3">
               <h2 class="text-2xl font-extrabold">{{ saves.length ? t('game.missingTitle') : t('game.emptyTitle') }}</h2>

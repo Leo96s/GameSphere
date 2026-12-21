@@ -1,11 +1,12 @@
 using GameSphere_backend.Data;
+using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Shared;
 using GameSphere_backend.ServicesResponses;
 
 namespace GameSphere_backend.Features.Library;
 
 /// <summary>Records the played hours of a game, one value for each source.</summary>
-public sealed class PlayTimeService(AppDbContext context, LibraryService library, TimeProvider clock)
+public sealed class PlayTimeService(AppDbContext context, LibraryService library, HourAchievements hourAchievements, TimeProvider clock)
 {
     public const int MaxFileBytes = 256 * 1024;
 
@@ -65,7 +66,10 @@ public sealed class PlayTimeService(AppDbContext context, LibraryService library
 
         entry.SelectedPlayTimeSource = source;
         entry.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        await using var transaction = await context.LockUserAsync(entry.UserId, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
+        await hourAchievements.SyncAsync(entry.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return FeatureResponse.Ok(LibraryEntryDto.From(entry));
     }
 
@@ -77,7 +81,10 @@ public sealed class PlayTimeService(AppDbContext context, LibraryService library
         entry.SetPlayTime(source, minutes, now);
         entry.SelectedPlayTimeSource = source;
         entry.UpdatedAt = now;
+        await using var transaction = await context.LockUserAsync(entry.UserId, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
+        await hourAchievements.SyncAsync(entry.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return FeatureResponse.Ok(LibraryEntryDto.From(entry));
     }
 }

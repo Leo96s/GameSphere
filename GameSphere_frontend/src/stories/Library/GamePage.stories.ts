@@ -192,6 +192,36 @@ export const ChooseWhichHoursCount: StoryObj = {
   },
 };
 
+export const HoursEarnAchievements: StoryObj = {
+  render: () => {
+    let reads = 0;
+    const hours = achievement(9, 'hours', 10, 0, 'locked', 'easy', 50);
+    const length = { storyMinutes: 1350, normalMinutes: 1680, completeMinutes: 2880, isEndless: false, addOns: [{ name: 'In the Jungle', minutes: 60 }] };
+    const answer = (item: any) => ({ data: { total: 1, completed: item.state === 'done' ? 1 : 0, items: [item] } });
+    return page({
+      ...loaded,
+      'get /library/5': { data: { ...game, length } },
+      'get /library/5/saves': { data: [] },
+      'get /library/5/achievements': () => answer(++reads === 1 ? hours : { ...hours, progress: 10, state: 'done' }),
+      'put /library/5/hours': { data: { ...game, length, progress: null } },
+    })();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: /Hours played/ });
+    // Without a save the page still says what one would bring.
+    expect(canvas.getByText(/Upload the first save|first save/)).toBeInTheDocument();
+    expect(canvas.getByText('0 / 1', { selector: 'dd' })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('tab', { name: 'Hours' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save hours' }));
+    await canvas.findByText('1 / 1', { selector: 'dd' });
+    await userEvent.click(canvas.getByRole('tab', { name: 'Details' }));
+    const length = within(await canvas.findByRole('region', { name: 'How long it takes' }));
+    length.getByText('48 h');
+    length.getByText('In the Jungle');
+  },
+};
+
 export const ChooseSteamGame: StoryObj = {
   render: page({
     ...loaded,

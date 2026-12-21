@@ -5,11 +5,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GameSphere_backend.Features.Achievements;
 
-/// <summary>The achievements, XP and level of the authenticated user. Only saves can change them.</summary>
+/// <summary>The achievements, XP and level of the authenticated user. Only saves and hours can change them.</summary>
 [ApiController]
 [Route("api/library")]
 [Authorize(Policy = ActiveUserRequirement.PolicyName)]
-public sealed class AchievementsController(AchievementService achievements) : FeatureController
+public sealed class AchievementsController(AchievementService achievements, GeneralAchievements general) : FeatureController
 {
     [HttpGet("{gameId:int}/achievements")]
     public async Task<IActionResult> List(int gameId, CancellationToken cancellationToken) =>
@@ -18,6 +18,9 @@ public sealed class AchievementsController(AchievementService achievements) : Fe
     [HttpGet("achievements/recent")]
     public async Task<IActionResult> Recent(CancellationToken cancellationToken) =>
         Ok(await achievements.ListRecentAsync(CurrentUserId, cancellationToken));
+
+    [HttpGet("achievements/general")]
+    public async Task<IActionResult> General(CancellationToken cancellationToken) => Ok(await general.ListAsync(CurrentUserId, cancellationToken));
 
     [HttpGet("progress")]
     public async Task<IActionResult> Progress(CancellationToken cancellationToken) =>

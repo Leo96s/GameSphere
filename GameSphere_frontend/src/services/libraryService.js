@@ -5,6 +5,8 @@ const LIBRARY_TIMEOUT = 12_000;
 // The API gives up on the catalogue after 8 seconds, so its own answer arrives first.
 const CATALOG_TIMEOUT = 10_000;
 const UPLOAD_TIMEOUT = 60_000;
+// A game from the catalogue also waits for its details and its length.
+const SAVE_GAME_TIMEOUT = 16_000;
 const PAGE_SIZE = 48;
 
 export const MAX_SAVE_BYTES = 50 * 1024 * 1024;
@@ -22,6 +24,10 @@ export const getPlayerProgress = async (signal) =>
 export const getRecentAchievements = async (signal) =>
   (await api.get('/library/achievements/recent', { signal, timeout: LIBRARY_TIMEOUT })).data;
 
+/** The achievements for the whole library, which give XP. */
+export const getGeneralAchievements = async (signal) =>
+  (await api.get('/library/achievements/general', { signal, timeout: LIBRARY_TIMEOUT })).data;
+
 export const getMedals = async (signal) =>
   (await api.get('/library/medals', { signal, timeout: LIBRARY_TIMEOUT })).data;
 
@@ -37,10 +43,10 @@ export const getAchievements = async (gameId, signal) =>
 export const listSaves = async (gameId, signal) =>
   (await api.get(`/library/${gameId}/saves`, { signal, timeout: LIBRARY_TIMEOUT })).data;
 
-export const createGame = async (game) => (await api.post('/library', game, { timeout: LIBRARY_TIMEOUT })).data;
+export const createGame = async (game) => (await api.post('/library', game, { timeout: SAVE_GAME_TIMEOUT })).data;
 
 export const updateGame = async (gameId, game) =>
-  (await api.put(`/library/${gameId}`, game, { timeout: LIBRARY_TIMEOUT })).data;
+  (await api.put(`/library/${gameId}`, game, { timeout: SAVE_GAME_TIMEOUT })).data;
 
 export const deleteGame = (gameId) => api.delete(`/library/${gameId}`, { timeout: LIBRARY_TIMEOUT });
 

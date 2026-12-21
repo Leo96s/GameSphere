@@ -86,12 +86,33 @@ namespace GameSphere_backend.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
+                    b.Property<string>("AddOns")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<int?>("CompleteMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<string>("CoverImageId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<bool>("IsEndless")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LengthReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("NormalMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("RefreshedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("StoryMinutes")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

@@ -10,7 +10,7 @@ O que construir está em [docs/specs/game-library.md](docs/specs/game-library.md
 |---|---|
 | Conta: registo, login, login social, recuperação de password e de conta | Disponível |
 | Perfil: edição, mudança de email e password, desativação | Disponível |
-| Biblioteca, saves, conquistas, medalhas e XP | Por implementar |
+| Biblioteca, saves, conquistas, medalhas e XP | Disponível |
 | Aplicação de secretária, app móvel, perfis públicos e chat | Fases seguintes |
 
 ## Tecnologia

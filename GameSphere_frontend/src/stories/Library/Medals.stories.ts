@@ -26,8 +26,13 @@ const meta: Meta = {
 };
 export default meta;
 
+const goal = (id: number, metric: string, target: number, value: number) => ({
+  id, metric, tier: id, target, progress: Math.min(value, target), state: value >= target ? 'done' : 'inProgress', difficulty: 'easy', xp: 50, earnedAt: null,
+});
+const general = { data: [goal(1, 'games', 5, 16), goal(2, 'games', 25, 16), goal(3, 'totalHours', 50, 1200)] };
+
 const page = (routes: Routes) => () => {
-  answerWith(routes);
+  answerWith({ 'get /library/achievements/general': general, ...routes });
   return { components: { MedalsPage }, template: '<MedalsPage />' };
 };
 
@@ -41,6 +46,9 @@ export const Earned: StoryObj = {
     await canvas.findByText('Next: gold, at 40');
     await canvas.findByText('Not earned. 2 hard or epic achievements');
     expect(canvas.getByRole('heading', { name: 'Survival' })).toBeInTheDocument();
+    const achievements = within(canvas.getByRole('region', { name: 'General achievements' }));
+    await achievements.findByRole('heading', { name: /Games played\s*1 \/ 2/ });
+    achievements.getByText('16 / 25');
   },
 };
 

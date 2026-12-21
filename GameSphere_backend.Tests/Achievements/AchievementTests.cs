@@ -212,12 +212,12 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
         var (user, _) = await StartAsync();
         var game = await CreateGameAsync(user, "Indie game");
         await UploadAsync(user, game, Json("""{"deaths":300}"""));
-        var before = (await AchievementsAsync(user, game)).GetRawText();
+        var before = Items(await AchievementsAsync(user, game)).Select(item => item.GetRawText()).ToList();
         using var request = CreateAuthorizedRequest(HttpMethod.Put, $"/api/library/{game}", user);
         request.Content = JsonContent.Create(new { title = "Another name" });
         Assert.Equal(HttpStatusCode.OK, (await Client.SendAsync(request, Token)).StatusCode);
 
-        Assert.Equal(before, (await AchievementsAsync(user, game)).GetRawText());
+        Assert.Equal(before, Items(await AchievementsAsync(user, game)).Select(item => item.GetRawText()));
     }
 
     [Fact]
@@ -262,6 +262,32 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
         Assert.Contains(Items(await AchievementsAsync(user, game)), item => Text(item, "state") == "done");
     }
 
+    [Fact]
+    public async Task Reading_a_save_again_keeps_the_hour_achievements_and_their_xp()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Mine");
+        await UploadAsync(user, game, SaveSamples.DaveTheDiver);
+        using (var request = CreateAuthorizedRequest(HttpMethod.Put, $"/api/library/{game}/hours", user))
+        {
+            request.Content = JsonContent.Create(new { minutes = 600 });
+            Assert.Equal(HttpStatusCode.OK, (await Client.SendAsync(request, Token)).StatusCode);
+        }
+
+        var xp = (await ProgressAsync(user)).GetProperty("xp").GetInt64();
+        await using var context = CreateContext();
+        Assert.Equal(1, await context.EarnedAchievements.CountAsync(earned => earned.GameAchievement!.Metric == "hours", Token));
+        // Stored with the key of an unknown game, before the reader of the game existed.
+        await context.LibraryEntries.Where(entry => entry.Id == game).ExecuteUpdateAsync(set => set.SetProperty(entry => entry.GameKey, "title:old"), Token);
+        await context.SaveFiles.ExecuteUpdateAsync(set => set.SetProperty(save => save.ReadRevision, 0), Token);
+
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<SaveRereader>().RereadOutdatedAsync(Token);
+
+        Assert.Equal(1, await context.EarnedAchievements.CountAsync(earned => earned.GameAchievement!.Metric == "hours", Token));
+        Assert.True((await ProgressAsync(user)).GetProperty("xp").GetInt64() >= xp);
+    }
+
     // Sets are shared by every user, so each test starts without them.
     private async Task<(User First, User Second)> StartAsync()
     {
@@ -275,7 +301,9 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
     private static byte[] Minecraft(int jumps) =>
         Json("""{"stats":{"minecraft:custom":{"minecraft:jump":JUMPS}},"DataVersion":3955}""".Replace("JUMPS", jumps.ToString()));
 
-    private static List<JsonElement> Items(JsonElement achievements) => achievements.GetProperty("items").EnumerateArray().ToList();
+    /// <summary>What came from saves. HourAchievementTests covers the achievements that every game has for its hours.</summary>
+    private static List<JsonElement> Items(JsonElement achievements) =>
+        achievements.GetProperty("items").EnumerateArray().Where(item => Text(item, "metric") != "hours").ToList();
 
     private static string Text(JsonElement element, string name) => element.GetProperty(name).GetString()!;
 

@@ -5,7 +5,8 @@ namespace GameSphere_backend.Features.Catalog;
 
 /// <summary>The fields read from the IGDB answer. Everything can be missing.</summary>
 internal sealed partial record IgdbGame(
-    int Id, string? Name, string? Summary, long? FirstReleaseDate, List<IgdbName>? Genres, List<IgdbName>? Themes, IgdbCover? Cover)
+    int Id, string? Name, string? Summary, long? FirstReleaseDate, List<IgdbName>? Genres, List<IgdbName>? Themes, IgdbCover? Cover,
+    List<IgdbMode>? GameModes, List<IgdbAddOn>? Dlcs, List<IgdbAddOn>? Expansions)
 {
     /// <summary>IGDB has action and survival as themes, not genres.</summary>
     private static readonly Dictionary<string, string> KnownGenres = new(StringComparer.OrdinalIgnoreCase)
@@ -37,7 +38,11 @@ internal sealed partial record IgdbGame(
                     .Select(genre => KnownGenres.GetValueOrDefault(genre.Name ?? string.Empty))
                     .OfType<string>().Distinct().Order(StringComparer.Ordinal).ToList(),
                 ToDate(FirstReleaseDate),
-                Cover?.ImageId is { } image && ImageId().IsMatch(image) ? image : null);
+                Cover?.ImageId is { } image && ImageId().IsMatch(image) ? image : null,
+                EndlessGames.Ids.Contains(Id) || (GameModes ?? []).Any(mode => mode.Slug?.StartsWith("massively", StringComparison.Ordinal) == true),
+                (Expansions ?? []).Concat(Dlcs ?? [])
+                    .Select(addOn => new CatalogAddOnDetails(addOn.Id, Clean(addOn.Name, LibraryEntry.MaxTitleLength)))
+                    .Where(addOn => addOn.Id > 0 && addOn.Name.Length > 0).DistinctBy(addOn => addOn.Id).ToList());
     }
 
     private static string Clean(string? text, int maxLength)
@@ -63,5 +68,9 @@ internal sealed partial record IgdbGame(
 }
 
 internal sealed record IgdbName(string? Name);
+
+internal sealed record IgdbMode(string? Slug);
+
+internal sealed record IgdbAddOn(int Id, string? Name);
 
 internal sealed record IgdbCover(string? ImageId);

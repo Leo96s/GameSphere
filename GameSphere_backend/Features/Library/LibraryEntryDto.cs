@@ -1,3 +1,5 @@
+using GameSphere_backend.Features.Catalog;
+
 namespace GameSphere_backend.Features.Library;
 
 public sealed record PlayTimeSourceDto(PlayTimeSource Source, int Minutes, DateTime RecordedAt);
@@ -19,7 +21,8 @@ public sealed record LibraryEntryDto(
     string? CoverUrl,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    PlayTimeDto PlayTime)
+    PlayTimeDto PlayTime,
+    GameLengthDto? Length)
 {
     /// <summary>Only filled when the library is read. Null in the answers to changes.</summary>
     public GameProgressDto? Progress { get; init; }
@@ -42,5 +45,6 @@ public sealed record LibraryEntryDto(
             entry.PlayTimes
                 .OrderBy(record => record.Source)
                 .Select(record => new PlayTimeSourceDto(record.Source, record.Minutes, record.RecordedAt))
-                .ToList()));
+                .ToList()),
+        GameLengthDto.From(entry.CatalogGame));
 }

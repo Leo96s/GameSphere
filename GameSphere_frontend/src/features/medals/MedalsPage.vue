@@ -7,13 +7,21 @@ import { Notice } from "@/components/ui/notice"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useRequest } from "@/composables/useRequest"
 import { formatNumber, t } from "@/i18n"
-import { errorMessage, getMedals } from "@/services/libraryService"
+import AchievementRow, { type Achievement } from "@/features/library/AchievementRow.vue"
+import { groupByMetric } from "@/features/library/achievements"
+import { errorMessage, getGeneralAchievements, getMedals } from "@/services/libraryService"
 import MedalChip from "./MedalChip.vue"
 import { groupMedals, medalName, medalValue, tierName, TOP_TIER, type Medal } from "./medals"
 
 const request = useRequest((signal: AbortSignal) => getMedals(signal))
+const general = useRequest((signal: AbortSignal) => getGeneralAchievements(signal))
 request.run()
-onUnmounted(request.cancel)
+general.run()
+onUnmounted(() => {
+  request.cancel()
+  general.cancel()
+})
+const generalGroups = computed(() => groupByMetric((general.data.value ?? []) as Achievement[]))
 
 const medals = computed<Medal[] | null>(() => request.data.value)
 const earned = computed(() => medals.value?.filter(({ tier }) => tier > 0).length ?? 0)
@@ -65,5 +73,24 @@ const goalOf = ({ tier, goals }: Medal) => goals[Math.min(tier, goals.length - 1
       <p class="sr-only" role="status">{{ t('common.loading') }}</p>
       <Skeleton v-for="slot in 6" :key="slot" class="h-32" />
     </div>
+
+    <section class="mt-12" aria-labelledby="general">
+      <h2 id="general" class="text-2xl font-extrabold">{{ t('medals.general') }}</h2>
+      <p class="mt-1 text-muted-foreground">{{ t('medals.generalHint') }}</p>
+      <Notice v-if="general.error.value" variant="error" class="mt-4">
+        {{ errorMessage(general.error.value) }}
+        <template #action><Button variant="outline" @click="general.run()">{{ t('actions.retry') }}</Button></template>
+      </Notice>
+      <div v-if="generalGroups.length" class="mt-4 grid items-start gap-5 md:grid-cols-2">
+        <section v-for="group in generalGroups" :key="group.metric" class="rounded-lg border bg-card px-5 py-4">
+          <h3 class="flex items-baseline justify-between gap-3 text-lg font-extrabold">{{ group.name }}<span class="text-sm font-semibold whitespace-nowrap">{{ group.completed }} / {{ group.items.length }}</span></h3>
+          <ul class="divide-y"><AchievementRow v-for="item in group.items" :key="item.id" :achievement="item" /></ul>
+        </section>
+      </div>
+      <div v-else-if="general.isSlow.value" class="mt-4" aria-busy="true">
+        <p class="sr-only" role="status">{{ t('common.loading') }}</p>
+        <Skeleton class="h-60" />
+      </div>
+    </section>
   </section>
 </template>

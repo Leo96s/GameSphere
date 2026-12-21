@@ -19,10 +19,11 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
     private const int SearchResults = 10;
     // IGDB can put bundles and expansions before the game itself, so more results are read than shown.
     private const int SearchCandidates = 50;
-    private const string Fields = "fields name,summary,first_release_date,genres.name,themes.name,cover.image_id;";
+    private const string Fields = "fields name,summary,first_release_date,genres.name,themes.name,cover.image_id,game_modes.slug,dlcs.name,expansions.name;";
     private static readonly Uri TokenAddress = new("https://id.twitch.tv/oauth2/token");
     private static readonly Uri GamesAddress = new("https://api.igdb.com/v4/games");
     private static readonly Uri ExternalGamesAddress = new("https://api.igdb.com/v4/external_games");
+    private static readonly Uri TimesAddress = new("https://api.igdb.com/v4/game_time_to_beats");
     private const int SteamSource = 1;
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan TokenMargin = TimeSpan.FromHours(1);
@@ -72,6 +73,22 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
         }
 
         return games;
+    }
+
+    /// <summary>How long games take. The ones without this information are missing from the answer.</summary>
+    public async Task<IReadOnlyDictionary<int, GameTimes>> FindTimesAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    {
+        var times = new Dictionary<int, GameTimes>();
+        foreach (var part in ids.Chunk(MaxGamesPerRequest))
+        {
+            var query = $"fields game_id,hastily,normally,completely; where game_id = ({string.Join(',', part)}); limit {MaxGamesPerRequest};";
+            foreach (var item in await QueryAsync<IgdbTimes>(TimesAddress, query, cancellationToken))
+            {
+                times.TryAdd(item.GameId, GameTimes.From(item.Hastily, item.Normally, item.Completely));
+            }
+        }
+
+        return times;
     }
 
     public void Dispose()
@@ -166,6 +183,8 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
             _tokenLock.Release();
         }
     }
+
+    private sealed record IgdbTimes(int GameId, long? Hastily, long? Normally, long? Completely);
 
     private sealed record IgdbExternalGame(string? Uid, IgdbGame? Game);
 
