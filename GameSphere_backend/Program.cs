@@ -1,4 +1,5 @@
 using GameSphere_backend.Data;
+using GameSphere_backend.Features.Library;
 using GameSphere_backend.Http;
 using GameSphere_backend.Authorization;
 using GameSphere_backend.Interfaces;
@@ -99,6 +100,8 @@ builder.Services.AddScoped<InitialAdminBootstrapper>();
 builder.Services.AddScoped<IAuthorizationHandler, ActiveAdminAuthorizationHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, ActiveUserAuthorizationHandler>();
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddLibraryFeature();
 
 builder.Services.AddRateLimiter(options =>
 {

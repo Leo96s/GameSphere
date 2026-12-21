@@ -1,0 +1,40 @@
+using GameSphere_backend.Models.BackendModels;
+
+namespace GameSphere_backend.Features.Library;
+
+/// <summary>
+/// A game in one user's library. The details live here, and not in a shared game record,
+/// because each user can edit them.
+/// </summary>
+public sealed class LibraryEntry
+{
+    public const int MaxTitleLength = 200;
+    public const int MaxDescriptionLength = 4000;
+
+    public int Id { get; set; }
+
+    public int UserId { get; set; }
+
+    public User? User { get; set; }
+
+    public required string Title { get; set; }
+
+    public string Description { get; set; } = string.Empty;
+
+    public List<string> Genres { get; set; } = [];
+
+    public DateOnly? ReleaseDate { get; set; }
+
+    public CardColor CardColor { get; set; }
+
+    public GameStatus Status { get; set; }
+
+    /// <summary>The source whose hours count. Sources are never added together.</summary>
+    public PlayTimeSource? SelectedPlayTimeSource { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime UpdatedAt { get; set; }
+
+    public List<PlayTimeRecord> PlayTimes { get; set; } = [];
+}

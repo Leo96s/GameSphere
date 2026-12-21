@@ -1,3 +1,4 @@
+using GameSphere_backend.Features.Library;
 using GameSphere_backend.Models.BackendModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,4 +12,11 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
     public DbSet<User> Users { get; set; }
+
+    public DbSet<LibraryEntry> LibraryEntries { get; set; }
+
+    public DbSet<PlayTimeRecord> PlayTimeRecords { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 }
