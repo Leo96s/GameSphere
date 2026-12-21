@@ -15,16 +15,19 @@ internal static class SaveSamples
           "AchieveUserData": { "AchieveKeyToCount": {
             "KillFish_2010001": 12, "KillFish_2010002": 5, "Kill": 99, "Kill_Jungle_1": 3,
             "MissionClear_10010001": 1, "MissionClear_10010002": 2, "MissionClear_10010003": 0,
-            "ResearchRecipeCnt": 7, "EnhancedRecipeCnt": 20, "PhotoZoneClearCount": 4 } }
+            "ResearchRecipeCnt": 7, "EnhancedRecipeCnt": 20, "PhotoZoneClearCount": 4,
+            "KillingCountByHarpoon_1": 9, "UnlockWeapons": 3, "RootingItem_1011001": 6 } }
         }
         """);
 
     public static readonly byte[] Minecraft = Encoding.UTF8.GetBytes("""
         {
           "stats": {
-            "minecraft:mined": { "minecraft:stone": 1000, "minecraft:dirt": 500, "minecraft:ancient_debris": 3 },
+            "minecraft:mined": { "minecraft:stone": 1000, "minecraft:dirt": 500, "minecraft:deepslate_diamond_ore": 5, "minecraft:ancient_debris": 3 },
             "minecraft:crafted": { "minecraft:stick": 40, "minecraft:torch": 60 },
-            "minecraft:custom": { "minecraft:walk_one_cm": 250000, "minecraft:sprint_one_cm": 100000, "minecraft:crouch_one_cm": 49999,
+            "minecraft:killed": { "minecraft:zombie": 14, "minecraft:ender_dragon": 1 },
+            "minecraft:picked_up": { "minecraft:stone": 70 },
+            "minecraft:custom": { "minecraft:swim_one_cm": 400000, "minecraft:damage_dealt": 600, "minecraft:traded_with_villager": 8, "minecraft:walk_one_cm": 250000, "minecraft:sprint_one_cm": 100000, "minecraft:crouch_one_cm": 49999,
               "minecraft:mob_kills": 15, "minecraft:jump": 122, "minecraft:deaths": 2, "minecraft:play_time": 180000 }
           },
           "DataVersion": 3955

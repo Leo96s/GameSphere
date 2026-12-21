@@ -9,6 +9,9 @@ public sealed record SaveReading(string ReaderId, string? GameTitle, IReadOnlyDi
 /// <summary>Reads one save format. The content comes from the user and is never executed.</summary>
 public interface ISaveReader
 {
+    /// <summary>The stable identifier of the only game this reader knows, or null for a general format.</summary>
+    string? GameId { get; }
+
     /// <returns>The reading, or null when the content is not of this format.</returns>
     SaveReading? Read(ReadOnlyMemory<byte> content);
 }

@@ -50,8 +50,10 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 ### Conquistas e nível
 
-13. Quando um jogo entra na biblioteca, o sistema deve sortear até 15 conquistas (6 fáceis, 5 médias, 3 difíceis e 1 épica), só com dados que consegue medir. Com poucos dados, sorteia menos.
-14. O sistema deve manter o mesmo sorteio nas leituras seguintes.
+13. Quando chega o primeiro save legível de um jogo que ninguém tinha, o sistema deve sortear várias conquistas por cada dado que consegue medir, de fáceis a épicas. Quanto mais informação o jogo tiver, mais conquistas recebe, sem número máximo.
+14. O sistema deve guardar esse conjunto e usá-lo para todas as pessoas que adicionarem o jogo, sem o voltar a sortear.
+21. Quando um save traz um dado nunca visto nesse jogo, o sistema deve acrescentar as conquistas desse dado, sem mudar as existentes.
+22. Se o save for de um jogo diferente do da ficha, então o sistema deve recusá-lo com o motivo.
 15. Quando um save é lido, o sistema deve atualizar o progresso e o estado: bloqueada, em curso ou concluída.
 16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade.
 17. Se um save mais antigo for enviado, então o sistema deve manter as conquistas já ganhas.
@@ -62,6 +64,8 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 - XP por conquista: fácil 50, média 100, difícil 250, épica 600.
 - Passar do nível `n` ao seguinte custa `200 + 50 × (n − 1)` XP. Toda a gente começa no nível 1.
+- A mesma conquista conta uma vez para o XP, mesmo com o jogo repetido na biblioteca. Remover o jogo retira o XP dele.
+- Os objetivos vêm de escalas fixas, nunca dos valores do save de alguém.
 - As medalhas mostram prestígio e não dão XP.
 - Um jogo sem leitor não recebe conquistas só pelas horas: espera pelo leitor.
 - Ao desativar a conta, os dados mantêm-se durante os 30 dias de recuperação. Depois, os saves e a biblioteca são apagados e a conta fica anónima.
@@ -76,7 +80,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 | Métrica | Valor actual | Alvo |
 |---|---|---|
 | Jogos com leitor próprio | 0 | 3 |
-| Conquistas por jogo com leitor | 0 | 15, ou menos quando os dados não chegam |
+| Conquistas por jogo com leitor próprio | 0 | Pelo menos 50 |
 | Progresso igual ao do jogo, nos saves de teste | n/d | 100% |
 
 ## Pressupostos aprovados
@@ -109,3 +113,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 21/12/2026: com a aprovação do design, ficaram definidos o XP, a curva de níveis, a quota, as línguas, a divisão em entregas e o tratamento de saves pesados. O critério 13 passou a ter um máximo de 15 conquistas.
 - 21/12/2026: acrescentado o critério 20 (remover um jogo) e o requisito, para as fases seguintes, de descarregar no telemóvel os saves guardados no PC enquanto este estiver ligado.
 - 21/12/2026: definido o que cada leitor mede. Dave the Diver: peixes caçados, espécies, profundidade, melhor mergulho, missões, receitas, melhorias de receitas e zonas de fotografia; o ouro fica de fora, porque o save só tem o saldo atual. Minecraft: blocos, detritos antigos, fabrico, distância a pé, criaturas, saltos, mortes e tempo de jogo. JSON de jogos desconhecidos: só mortes, criaturas e saltos, quando o nome é claro e único. O formato Unreal do critério 10 fica por fazer até haver um jogo que precise dele.
+- 21/12/2026: a pedido do dono, deixa de haver o máximo de 15 conquistas. O número depende da informação do jogo, e o conjunto é criado uma vez e partilhado por todos (critérios 13, 14, 21 e 22). Os leitores passaram a medir mais dados: 13 no Dave the Diver e 29 no Minecraft.

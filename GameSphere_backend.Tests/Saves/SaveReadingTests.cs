@@ -82,7 +82,7 @@ public sealed class SaveReadingTests : UserAccountTestBase, IClassFixture<Postgr
         Assert.Equal("minecraft", upload.GetProperty("reader").GetString());
         var listed = Assert.Single((await ListAsync(owner, game)).EnumerateArray());
         Assert.Equal("minecraft", listed.GetProperty("reader").GetString());
-        Assert.Equal(1503, listed.GetProperty("metrics").GetProperty("mined").GetInt64());
+        Assert.Equal(1508, listed.GetProperty("metrics").GetProperty("mined").GetInt64());
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class SaveReadingTests : UserAccountTestBase, IClassFixture<Postgr
 
         var list = await ListAsync(owner, game);
         Assert.Equal("minecraft", list[0].GetProperty("reader").GetString());
-        Assert.Equal(1503, list[0].GetProperty("metrics").GetProperty("mined").GetInt64());
+        Assert.Equal(1508, list[0].GetProperty("metrics").GetProperty("mined").GetInt64());
         Assert.Equal(JsonValueKind.Null, list[1].GetProperty("reader").ValueKind);
         Assert.All(await saves.Select(save => save.ReadRevision).ToListAsync(Token), revision => Assert.Equal(SaveReaderCatalog.Revision, revision));
     }
@@ -124,8 +124,8 @@ public sealed class SaveReadingTests : UserAccountTestBase, IClassFixture<Postgr
         await RereadAsync();
 
         var list = await ListAsync(owner, game);
-        Assert.Equal(1503, list[0].GetProperty("metrics").GetProperty("mined").GetInt64());
-        Assert.Equal(1503, list[1].GetProperty("metrics").GetProperty("mined").GetInt64());
+        Assert.Equal(1508, list[0].GetProperty("metrics").GetProperty("mined").GetInt64());
+        Assert.Equal(1508, list[1].GetProperty("metrics").GetProperty("mined").GetInt64());
     }
 
     private async Task RereadAsync()

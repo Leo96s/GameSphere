@@ -24,6 +24,7 @@ public sealed class SaveReaderTests
         {
             ["fish"] = 17, ["species"] = 2, ["depth"] = 236, ["haul"] = 31, ["missions"] = 2,
             ["recipes"] = 7, ["recipeUpgrades"] = 20, ["photos"] = 4,
+            ["harpoon"] = 9, ["weaponHunts"] = 0, ["melee"] = 0, ["weapons"] = 3, ["collected"] = 6,
         });
     }
 
@@ -32,7 +33,8 @@ public sealed class SaveReaderTests
     {
         var reading = Catalog.Read(SaveSamples.Dave("""{"PlayerInfo":{},"AchieveUserData":{"AchieveKeyToCount":{}}}"""))!;
 
-        AssertMetrics(reading, new() { ["fish"] = 0, ["missions"] = 0, ["recipes"] = 0, ["recipeUpgrades"] = 0, ["photos"] = 0 });
+        AssertMetrics(reading, new() { ["fish"] = 0, ["missions"] = 0, ["recipes"] = 0, ["recipeUpgrades"] = 0, ["photos"] = 0,
+            ["harpoon"] = 0, ["weaponHunts"] = 0, ["melee"] = 0, ["weapons"] = 0, ["collected"] = 0 });
     }
 
     [Fact]
@@ -44,8 +46,11 @@ public sealed class SaveReaderTests
         Assert.Equal("Minecraft", reading.GameTitle);
         AssertMetrics(reading, new()
         {
-            ["mined"] = 1503, ["debris"] = 3, ["crafted"] = 100, ["walked"] = 3, ["mobs"] = 15,
+            ["mined"] = 1508, ["debris"] = 3, ["crafted"] = 100, ["walked"] = 3, ["mobs"] = 15,
             ["jumps"] = 122, ["deaths"] = 2, ["playtime"] = 2,
+            ["blockKinds"] = 4, ["diamonds"] = 5, ["craftedKinds"] = 2, ["mobKinds"] = 2, ["dragons"] = 1, ["withers"] = 0,
+            ["pickedUp"] = 70, ["toolsBroken"] = 0, ["swum"] = 4, ["sailed"] = 0, ["ridden"] = 0, ["glided"] = 0, ["climbed"] = 0,
+            ["damage"] = 30, ["sleeps"] = 0, ["trades"] = 8, ["bred"] = 0, ["fished"] = 0, ["chests"] = 0, ["enchanted"] = 0, ["raids"] = 0,
         });
     }
 

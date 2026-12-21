@@ -1,0 +1,21 @@
+using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Shared;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace GameSphere_backend.Features.Achievements;
+
+/// <summary>The achievements, XP and level of the authenticated user. Only saves can change them.</summary>
+[ApiController]
+[Route("api/library")]
+[Authorize(Policy = ActiveUserRequirement.PolicyName)]
+public sealed class AchievementsController(AchievementService achievements) : FeatureController
+{
+    [HttpGet("{gameId:int}/achievements")]
+    public async Task<IActionResult> List(int gameId, CancellationToken cancellationToken) =>
+        ToActionResult(await achievements.ListAsync(CurrentUserId, gameId, cancellationToken));
+
+    [HttpGet("progress")]
+    public async Task<IActionResult> Progress(CancellationToken cancellationToken) =>
+        Ok(await achievements.GetProgressAsync(CurrentUserId, cancellationToken));
+}

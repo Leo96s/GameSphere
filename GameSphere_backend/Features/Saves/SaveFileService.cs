@@ -1,4 +1,5 @@
 using GameSphere_backend.Data;
+using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Saves.Readers;
 using GameSphere_backend.Features.Shared;
 using GameSphere_backend.ServicesResponses;
@@ -15,6 +16,7 @@ public sealed class SaveFileService(
     AppDbContext context,
     ISaveStorage storage,
     SaveReaderCatalog readers,
+    AchievementService achievements,
     IOptions<SaveOptions> options,
     TimeProvider clock,
     ILogger<SaveFileService> logger)
@@ -41,14 +43,14 @@ public sealed class SaveFileService(
         await FindProblemAsync<SaveIdentityDto>(file, cancellationToken)
         ?? FeatureResponse.Ok(SaveIdentityDto.From(await ReadAsync(file, cancellationToken)));
 
-    public async Task<ServiceResponse<SaveFileDto>> UploadAsync(int userId, int gameId, IFormFile file, CancellationToken cancellationToken)
+    public async Task<ServiceResponse<UploadedSaveDto>> UploadAsync(int userId, int gameId, IFormFile file, CancellationToken cancellationToken)
     {
         if (!await OwnsGameAsync(userId, gameId, cancellationToken))
         {
-            return GameNotFound<SaveFileDto>();
+            return GameNotFound<UploadedSaveDto>();
         }
 
-        if (await FindProblemAsync<SaveFileDto>(file, cancellationToken) is { } problem)
+        if (await FindProblemAsync<UploadedSaveDto>(file, cancellationToken) is { } problem)
         {
             return problem;
         }
@@ -95,7 +97,7 @@ public sealed class SaveFileService(
 
     public async Task<ServiceResponse<bool>> DeleteAsync(int userId, int gameId, int saveId, CancellationToken cancellationToken)
     {
-        await using var transaction = await LockUserAsync(userId, cancellationToken);
+        await using var transaction = await context.LockUserAsync(userId, cancellationToken);
         var save = await OwnedSaves(userId, gameId).SingleOrDefaultAsync(candidate => candidate.Id == saveId, cancellationToken);
         if (save is null)
         {
@@ -113,7 +115,7 @@ public sealed class SaveFileService(
     /// <summary>Removes a game with its saves and hours.</summary>
     public async Task<ServiceResponse<bool>> DeleteGameAsync(int userId, int gameId, CancellationToken cancellationToken)
     {
-        await using var transaction = await LockUserAsync(userId, cancellationToken);
+        await using var transaction = await context.LockUserAsync(userId, cancellationToken);
         if (!await OwnsGameAsync(userId, gameId, cancellationToken))
         {
             return GameNotFound<bool>();
@@ -141,14 +143,19 @@ public sealed class SaveFileService(
             games.Select(game => new GameStorageDto(game.LibraryEntryId, game.Title, game.Bytes)).ToList());
     }
 
-    private async Task<ServiceResponse<SaveFileDto>> RegisterAsync(
+    private async Task<ServiceResponse<UploadedSaveDto>> RegisterAsync(
         int userId, int gameId, IFormFile file, Guid key, SaveReading? reading, CancellationToken cancellationToken)
     {
-        await using var transaction = await LockUserAsync(userId, cancellationToken);
+        await using var transaction = await context.LockUserAsync(userId, cancellationToken);
         var entry = await context.LibraryEntries.SingleOrDefaultAsync(candidate => candidate.Id == gameId && candidate.UserId == userId, cancellationToken);
         if (entry is null)
         {
-            return GameNotFound<SaveFileDto>();
+            return GameNotFound<UploadedSaveDto>();
+        }
+
+        if (achievements.IsOtherGame(entry, reading))
+        {
+            return FeatureResponse.Fail<UploadedSaveDto>("Conflict", "save_other_game");
         }
 
         var replaced = await context.SaveFiles
@@ -159,7 +166,7 @@ public sealed class SaveFileService(
         var used = await context.SaveFiles.Where(save => save.LibraryEntry!.UserId == userId).SumAsync(save => save.SizeBytes, cancellationToken);
         if (used - replaced.Sum(save => save.SizeBytes) + file.Length > await GetQuotaAsync(userId, cancellationToken))
         {
-            return FeatureResponse.Fail<SaveFileDto>("Conflict", "storage_full");
+            return FeatureResponse.Fail<UploadedSaveDto>("Conflict", "storage_full");
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -180,9 +187,10 @@ public sealed class SaveFileService(
         context.SaveFiles.RemoveRange(replaced);
         context.SaveFiles.Add(save);
         await context.SaveChangesAsync(cancellationToken);
+        var unlocked = await achievements.ApplyAsync(entry, reading, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         DeleteReplaced(replaced);
-        return FeatureResponse.Ok(SaveFileDto.From(save));
+        return FeatureResponse.Ok(new UploadedSaveDto(SaveFileDto.From(save), unlocked));
     }
 
     /// <returns>Why the file cannot be accepted, or null when it can.</returns>
@@ -221,13 +229,6 @@ public sealed class SaveFileService(
                 logger.LogError(exception, "The file {StorageKey} of a replaced save could not be deleted.", save.StorageKey);
             }
         }
-    }
-
-    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockUserAsync(int userId, CancellationToken cancellationToken)
-    {
-        var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        await context.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR UPDATE""", cancellationToken);
-        return transaction;
     }
 
     private async Task<long> GetQuotaAsync(int userId, CancellationToken cancellationToken) =>

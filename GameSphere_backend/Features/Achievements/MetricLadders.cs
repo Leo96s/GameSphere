@@ -1,0 +1,70 @@
+using GameSphere_backend.Features.Saves.Readers;
+
+namespace GameSphere_backend.Features.Achievements;
+
+/// <summary>The highest targets that can be drawn for one metric, by difficulty.</summary>
+public sealed record MetricLadder(long[] Easy, long[] Medium, long[] Hard, long[] Epic)
+{
+    public IEnumerable<(AchievementDifficulty Difficulty, long Target)> Steps =>
+        Easy.Select(target => (AchievementDifficulty.Easy, target))
+            .Concat(Medium.Select(target => (AchievementDifficulty.Medium, target)))
+            .Concat(Hard.Select(target => (AchievementDifficulty.Hard, target)))
+            .Concat(Epic.Select(target => (AchievementDifficulty.Epic, target)));
+}
+
+/// <summary>
+/// The scale of each metric. The targets never come from the save of a user, so an edited save
+/// cannot make the achievements of everybody impossible. Where a game has a limited amount of
+/// something, such as photo spots, the last target is an amount that is known to exist.
+/// </summary>
+public static class MetricLadders
+{
+    public static readonly IReadOnlyDictionary<string, MetricLadder> All = new Dictionary<string, MetricLadder>
+    {
+        // Dave the Diver
+        [SaveMetricKeys.Fish] = new([10, 50, 120], [250, 500, 800], [1500, 2500], [5000]),
+        [SaveMetricKeys.Species] = new([10, 30], [60, 90], [120, 140], [160]),
+        [SaveMetricKeys.Depth] = new([50, 100, 150], [220, 300], [400, 540], [700]),
+        [SaveMetricKeys.Haul] = new([10, 18], [26, 35], [45, 55], [65]),
+        [SaveMetricKeys.Missions] = new([5, 15, 30], [55, 80, 110], [140, 170], [200]),
+        [SaveMetricKeys.Recipes] = new([3, 8], [13, 18], [22], [26]),
+        [SaveMetricKeys.RecipeUpgrades] = new([10, 25], [45, 65], [85], [105]),
+        [SaveMetricKeys.Photos] = new([2, 4], [7, 10], [13], [16]),
+        [SaveMetricKeys.Harpoon] = new([20, 60], [120, 200], [350, 600], [1000]),
+        [SaveMetricKeys.WeaponHunts] = new([10, 40, 80], [150, 300], [500, 800], [1500]),
+        [SaveMetricKeys.Melee] = new([3, 10], [20, 35], [60, 100], [200]),
+        [SaveMetricKeys.Weapons] = new([1, 3], [5], [6], [7]),
+        [SaveMetricKeys.Collected] = new([50, 150, 400], [800, 1500], [2500, 4000], [8000]),
+
+        // Minecraft
+        [SaveMetricKeys.Mined] = new([100, 1000, 3000], [8000, 15_000, 25_000], [50_000, 100_000], [250_000, 500_000]),
+        [SaveMetricKeys.BlockKinds] = new([10, 25, 45], [70, 100], [140, 180], [230]),
+        [SaveMetricKeys.Diamonds] = new([1, 5, 15], [30, 64], [128, 256], [640]),
+        [SaveMetricKeys.Debris] = new([1, 4], [8, 16], [32, 64], [144]),
+        [SaveMetricKeys.Crafted] = new([50, 250, 700], [1500, 4000, 8000], [15_000, 30_000], [75_000]),
+        [SaveMetricKeys.CraftedKinds] = new([10, 25, 45], [70, 100], [150, 200], [280]),
+        [SaveMetricKeys.PickedUp] = new([200, 1000, 4000], [10_000, 25_000], [50_000, 100_000], [300_000]),
+        [SaveMetricKeys.ToolsBroken] = new([1, 5, 12], [25, 50], [100, 175], [300]),
+        [SaveMetricKeys.Walked] = new([2, 10, 30], [60, 120, 200], [400, 750], [1500]),
+        [SaveMetricKeys.Swum] = new([1, 3], [8, 15], [30, 60], [120]),
+        [SaveMetricKeys.Sailed] = new([1, 5], [15, 35], [70, 140], [300]),
+        [SaveMetricKeys.Ridden] = new([1, 5], [15, 35], [70, 140], [300]),
+        [SaveMetricKeys.Glided] = new([1, 10], [40, 100], [250, 500], [1500]),
+        [SaveMetricKeys.Climbed] = new([50, 200], [500, 1200], [2500, 5000], [8849]),
+        [SaveMetricKeys.Mobs] = new([10, 50, 120], [250, 500, 1000], [2000, 5000], [15_000]),
+        [SaveMetricKeys.MobKinds] = new([3, 8, 14], [20, 28], [36, 44], [55]),
+        [SaveMetricKeys.Dragons] = new([], [1], [3], [10]),
+        [SaveMetricKeys.Withers] = new([], [1], [3, 6], [15]),
+        [SaveMetricKeys.Raids] = new([], [1, 3], [8], [20]),
+        [SaveMetricKeys.Damage] = new([100, 500, 1500], [4000, 10_000], [25_000, 60_000], [150_000]),
+        [SaveMetricKeys.Jumps] = new([100, 1000, 3000], [8000, 20_000], [50_000, 100_000], [250_000]),
+        [SaveMetricKeys.Deaths] = new([1, 5, 12], [25, 50], [100, 175], [300]),
+        [SaveMetricKeys.Sleeps] = new([1, 10, 30], [60, 100], [200, 365], [1000]),
+        [SaveMetricKeys.Trades] = new([1, 10, 30], [80, 200], [500, 1000], [3000]),
+        [SaveMetricKeys.Bred] = new([2, 10, 30], [75, 150], [300, 600], [1500]),
+        [SaveMetricKeys.Fished] = new([1, 10, 30], [75, 150], [300, 600], [1500]),
+        [SaveMetricKeys.Chests] = new([10, 50, 150], [400, 1000], [2500, 5000], [12_000]),
+        [SaveMetricKeys.Enchanted] = new([1, 5, 12], [25, 50], [100, 200], [400]),
+        [SaveMetricKeys.PlayTime] = new([1, 5, 15], [30, 60, 100], [200, 350], [500, 1000]),
+    };
+}

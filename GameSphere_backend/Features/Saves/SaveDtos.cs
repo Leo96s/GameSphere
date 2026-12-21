@@ -1,9 +1,10 @@
+using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Saves.Readers;
 
 namespace GameSphere_backend.Features.Saves;
 
 /// <summary>The reader says where the metrics came from. Null means that there is no reader for this save yet.</summary>
-public sealed record SaveFileDto(
+public record SaveFileDto(
     int Id,
     int Version,
     string FileName,
@@ -20,6 +21,14 @@ public sealed record SaveFileDto(
         save.UploadedAt,
         save.ReaderId,
         save.Metrics.ToDictionary(metric => metric.Key, metric => metric.Value));
+}
+
+/// <summary>A new save and the achievements that it completed.</summary>
+public sealed record UploadedSaveDto : SaveFileDto
+{
+    public UploadedSaveDto(SaveFileDto save, IReadOnlyList<AchievementDto> unlocked) : base(save) => Unlocked = unlocked;
+
+    public IReadOnlyList<AchievementDto> Unlocked { get; }
 }
 
 /// <summary>The game title is null when the user has to choose the game.</summary>

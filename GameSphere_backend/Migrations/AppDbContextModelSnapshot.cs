@@ -23,6 +23,64 @@ namespace GameSphere_backend.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("GameSphere_backend.Features.Achievements.EarnedAchievement", b =>
+                {
+                    b.Property<int>("LibraryEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GameAchievementId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EarnedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("LibraryEntryId", "GameAchievementId");
+
+                    b.HasIndex("GameAchievementId");
+
+                    b.ToTable("EarnedAchievements");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Achievements.GameAchievement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Difficulty")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("GameKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Metric")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("Target")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Tier")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameKey", "Metric", "Tier")
+                        .IsUnique();
+
+                    b.ToTable("GameAchievements", t =>
+                        {
+                            t.HasCheckConstraint("CK_GameAchievements_Target", "\"Target\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -43,6 +101,10 @@ namespace GameSphere_backend.Migrations
                         .IsRequired()
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("GameKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.PrimitiveCollection<List<string>>("Genres")
                         .IsRequired()
@@ -290,6 +352,25 @@ namespace GameSphere_backend.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Achievements.EarnedAchievement", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Achievements.GameAchievement", "GameAchievement")
+                        .WithMany()
+                        .HasForeignKey("GameAchievementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GameSphere_backend.Features.Library.LibraryEntry", "LibraryEntry")
+                        .WithMany()
+                        .HasForeignKey("LibraryEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GameAchievement");
+
+                    b.Navigation("LibraryEntry");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>

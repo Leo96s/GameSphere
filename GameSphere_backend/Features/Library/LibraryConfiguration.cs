@@ -1,3 +1,4 @@
+using GameSphere_backend.Features.Achievements;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,6 +12,7 @@ public sealed class LibraryConfiguration : IEntityTypeConfiguration<LibraryEntry
     {
         builder.Property(entry => entry.Title).HasMaxLength(LibraryEntry.MaxTitleLength);
         builder.Property(entry => entry.Description).HasMaxLength(LibraryEntry.MaxDescriptionLength);
+        builder.Property(entry => entry.GameKey).HasMaxLength(GameKeys.MaxLength);
         builder.Property(entry => entry.CardColor).HasConversion<string>().HasMaxLength(EnumLength);
         builder.Property(entry => entry.Status).HasConversion<string>().HasMaxLength(EnumLength);
         builder.Property(entry => entry.SelectedPlayTimeSource).HasConversion<string>().HasMaxLength(EnumLength);
