@@ -1,0 +1,31 @@
+/GameSphere_backend/.idea
+/GameSphere_backend/obj
+/GameSphere_backend.Tests/bin
+/GameSphere_backend.Tests/obj
+/GameSphere_frontend/.fleet
+GameSphere_backend/appsettings.json
+GameSphere_backend/appsettings.*.json
+!GameSphere_backend/appsettings.example.json
+/GameSphere_backend/bin
+GameSphere_backend/.env
+GameSphere_backend/.env.*
+!GameSphere_backend/.env.example
+/GameSphere_backend/.vs
+/.history
+
+# Docker Compose local environment
+/.env
+/.env.*
+!/.env.example
+
+# Frontend local environment files
+/GameSphere_frontend/.env
+/GameSphere_frontend/.env.*
+!/GameSphere_frontend/.env.example
+
+# Local orchestration artifacts
+.superpowers/
+
+# Local HTTPS certificates (mkcert)
+certs/
+*.pem

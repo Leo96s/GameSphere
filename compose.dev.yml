@@ -1,0 +1,66 @@
+services:
+  api-dev:
+    build:
+      context: ./GameSphere_backend
+      target: development
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      Cors__AllowedOrigins__0: https://localhost:5173
+      Cors__AllowedOrigins__1: https://127.0.0.1:5173
+      ConnectionStrings__GameSphereDB: ${DATABASE_CONNECTION_STRING:?DATABASE_CONNECTION_STRING is required}
+      JwtSettings__SecretKey: ${JWT_SECRET:?JWT_SECRET is required}
+      JwtSettings__Issuer: ${JWT_ISSUER:?JWT_ISSUER is required}
+      JwtSettings__Audience: ${JWT_AUDIENCE:?JWT_AUDIENCE is required}
+      JwtSettings__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES:-60}
+      Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-gamesphere-9f7dc}
+      InitialAdmin__Email: ${INITIAL_ADMIN_EMAIL:?INITIAL_ADMIN_EMAIL is required}
+      InitialAdmin__Password: ${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD is required}
+      EmailSettings__SmtpServer: ${SMTP_SERVER:?SMTP_SERVER is required}
+      EmailSettings__SmtpPort: ${SMTP_PORT:?SMTP_PORT is required}
+      EmailSettings__SenderEmail: ${SMTP_SENDER_EMAIL:?SMTP_SENDER_EMAIL is required}
+      EmailSettings__SenderName: ${SMTP_SENDER_NAME:?SMTP_SENDER_NAME is required}
+      EmailSettings__Username: ${SMTP_USERNAME:?SMTP_USERNAME is required}
+      EmailSettings__Password: ${SMTP_PASSWORD:?SMTP_PASSWORD is required}
+      EmailSettings__EnableSSL: ${SMTP_ENABLE_SSL:?SMTP_ENABLE_SSL is required}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:5095:8080"
+    volumes:
+      - ./GameSphere_backend:/src
+      - api-dev-bin:/src/bin
+      - api-dev-obj:/src/obj
+      - nuget-packages:/root/.nuget/packages
+
+  frontend-dev:
+    build:
+      context: ./GameSphere_frontend
+      target: development
+    environment:
+      VITE_API_BASE_URL: /api
+      VITE_FIREBASE_AUTH_DOMAIN: localhost:5173
+      DEV_HTTPS_CERT_FILE: /certs/localhost.pem
+      DEV_HTTPS_KEY_FILE: /certs/localhost-key.pem
+      DEV_API_PROXY_TARGET: http://api-dev:8080
+    depends_on:
+      api-dev:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./GameSphere_frontend:/app
+      - type: bind
+        source: ./certs
+        target: /certs
+        read_only: true
+        bind:
+          create_host_path: false
+      - frontend-node-modules:/app/node_modules
+
+volumes:
+  api-dev-bin:
+  api-dev-obj:
+  frontend-node-modules:
+  nuget-packages:

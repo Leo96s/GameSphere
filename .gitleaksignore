@@ -1,0 +1,7 @@
+# Reviewed gitleaks false positives (format: file:rule:line).
+
+# Firebase web apiKey: public client identifier shipped in the browser bundle, not a secret.
+GameSphere_frontend/src/services/firebase.js:gcp-api-key:10
+
+# CI-only placeholder default for JWT_SECRET when the repository secret is unset; never used outside the E2E job.
+.github/workflows/ci.yml:generic-api-key:122
