@@ -279,7 +279,7 @@ public sealed class LibraryTests : UserAccountTestBase, IClassFixture<PostgreSql
         await context.Users.Where(user => user.Id == recoverable.Id).ExecuteUpdateAsync(set => set
             .SetProperty(user => user.isActive, false).SetProperty(user => user.DeactivatedAt, now.AddDays(-29)), Token);
 
-        await new AccountAnonymizer(context).AnonymizeExpiredAccountsAsync(now, Token);
+        await new AccountAnonymizer(context, new InMemorySaveStorage()).AnonymizeExpiredAccountsAsync(now, Token);
 
         Assert.False(await context.LibraryEntries.AnyAsync(entry => entry.UserId == expired.Id, Token));
         Assert.False(await context.PlayTimeRecords.AnyAsync(record => record.LibraryEntryId == expiredGame, Token));

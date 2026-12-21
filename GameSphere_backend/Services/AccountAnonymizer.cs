@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using GameSphere_backend.Data;
+using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,10 +11,12 @@ public sealed class AccountAnonymizer : IAccountAnonymizer
     private const int RecoveryWindowDays = 30;
 
     private readonly AppDbContext _context;
+    private readonly ISaveStorage _saveStorage;
 
-    public AccountAnonymizer(AppDbContext context)
+    public AccountAnonymizer(AppDbContext context, ISaveStorage saveStorage)
     {
         _context = context;
+        _saveStorage = saveStorage;
     }
 
     public async Task<int> AnonymizeExpiredAccountsAsync(DateTime utcNow, CancellationToken cancellationToken)
@@ -53,8 +56,16 @@ public sealed class AccountAnonymizer : IAccountAnonymizer
 
         if (expiredAccounts.Count > 0)
         {
-            // Same transaction as the anonymization; the database removes what belongs to each game.
             var userIds = expiredAccounts.Select(user => user.Id).ToList();
+
+            // Files first: if one fails, the account is still pending and the next sweep repeats it.
+            var storageKeys = await _context.SaveFiles
+                .Where(save => userIds.Contains(save.LibraryEntry!.UserId))
+                .Select(save => save.StorageKey)
+                .ToListAsync(cancellationToken);
+            storageKeys.ForEach(_saveStorage.Delete);
+
+            // Same transaction as the anonymization; the database removes what belongs to each game.
             _context.LibraryEntries.RemoveRange(
                 await _context.LibraryEntries.Where(entry => userIds.Contains(entry.UserId)).ToListAsync(cancellationToken));
             await _context.SaveChangesAsync(cancellationToken);

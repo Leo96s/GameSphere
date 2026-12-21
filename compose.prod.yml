@@ -31,9 +31,13 @@ services:
       EmailSettings__Username: ${SMTP_USERNAME:?SMTP_USERNAME is required}
       EmailSettings__Password: ${SMTP_PASSWORD:?SMTP_PASSWORD is required}
       EmailSettings__EnableSSL: ${SMTP_ENABLE_SSL:?SMTP_ENABLE_SSL is required}
+      Saves__StoragePath: /data/saves
+      Saves__DefaultQuotaBytes: ${SAVES_DEFAULT_QUOTA_BYTES:-1073741824}
     depends_on:
       migrate:
         condition: service_completed_successfully
+    volumes:
+      - saves-data:/data/saves
 
   frontend-prod:
     build:
@@ -46,3 +50,6 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8080:80"
+
+volumes:
+  saves-data:

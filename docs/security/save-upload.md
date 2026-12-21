@@ -27,7 +27,7 @@ Activos: saves, histórico de jogo, XP, espaço em disco, disponibilidade da API
 | ID | Fluxo ou componente | STRIDE | Ameaça | Probabilidade | Impacto | Resposta | Mitigação | Verificação |
 |---|---|---|---|---|---|---|---|---|
 | T1 | Pedidos à API | I, T | Ver, alterar ou apagar dados de outra pessoa trocando o identificador | Alta | Alto | Mitigar | Todas as consultas filtram pelo utilizador da sessão; dados alheios respondem 404 | Teste com dois utilizadores em cada rota |
-| T2 | Envio | D | Ficheiro enorme ou muitos envios esgotam disco ou memória | Alta | Alto | Mitigar | 50 MB no Nginx e na API, quota de 1 GB por conta, 10 versões, limite de envios por minuto | Testes de 413, quota cheia e 429 |
+| T2 | Envio | D | Ficheiro enorme ou muitos envios esgotam disco ou memória | Alta | Alto | Mitigar | 50 MB no Nginx e na API, quota de 1 GB por conta, 10 versões, 20 envios por minuto e por conta | Testes de 413, quota cheia e 429 |
 | T3 | Leitor | D | JSON muito profundo ou lento bloqueia a API | Média | Alto | Mitigar | Profundidade e tempo máximos; sem ZIP nesta entrega | Teste com ficheiro hostil |
 | T4 | Nome do ficheiro | T, E | `../` ou nome especial escreve fora da pasta | Média | Alto | Mitigar | Nome gerado pelo servidor, fora da pasta pública; o original serve só para mostrar | Teste com nomes perigosos |
 | T5 | Leitor | E | O conteúdo do save executa código | Baixa | Alto | Mitigar | Nunca desserializar tipos nem executar conteúdo; só números com nome saem do leitor | Revisão e testes dos leitores |
@@ -48,6 +48,8 @@ DPIA necessária: não, porque não há dados especiais, decisões com efeito si
 ## Riscos aceites
 
 - Um save pode ser editado para ganhar conquistas. Aceite por Leonardo Silva em 21/12/2026, porque tudo é privado. Rever antes dos perfis públicos.
+
+- Se o servidor parar a meio de um envio, pode ficar no volume um ficheiro sem registo. Ninguém lhe acede pela API, mas também não é apagado com a conta. Por aceitar ou resolver com uma limpeza periódica antes de abrir o site ao público.
 
 ## Revisão
 

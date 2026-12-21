@@ -19,6 +19,9 @@ public abstract class FeatureController : ControllerBase
     protected IActionResult ToActionResult<T>(ServiceResponse<T> response) =>
         response.Success ? Ok(response.Data) : ToProblem(response);
 
+    protected IActionResult ToNoContent<T>(ServiceResponse<T> response) =>
+        response.Success ? NoContent() : ToProblem(response);
+
     /// <summary>For failed feature responses, <see cref="ServiceResponse{T}.Message"/> holds the error code.</summary>
     protected IActionResult ToProblem<T>(ServiceResponse<T> response) => ToProblem(
         response.Type switch

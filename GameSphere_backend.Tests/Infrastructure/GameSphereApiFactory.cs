@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -5,7 +7,11 @@ namespace GameSphere_backend.Tests.Infrastructure;
 
 public sealed class GameSphereApiFactory : WebApplicationFactory<Program>
 {
+    public const int MaxSaveBytes = 64 * 1024;
+
     private readonly PostgreSqlFixture _database;
+
+    public string SavesPath { get; } = Path.Combine(Path.GetTempPath(), $"gamesphere-tests-{Guid.NewGuid():N}");
 
     public GameSphereApiFactory(PostgreSqlFixture database)
     {
@@ -30,5 +36,16 @@ public sealed class GameSphereApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("EmailSettings:EnableSSL", "false");
         builder.UseSetting("InitialAdmin:Email", "admin@example.test");
         builder.UseSetting("InitialAdmin:Password", "Test-only-admin-password-123");
+        builder.UseSetting("Saves:StoragePath", SavesPath);
+        builder.UseSetting("Saves:MaxFileBytes", MaxSaveBytes.ToString());
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(SavesPath))
+        {
+            Directory.Delete(SavesPath, recursive: true);
+        }
     }
 }

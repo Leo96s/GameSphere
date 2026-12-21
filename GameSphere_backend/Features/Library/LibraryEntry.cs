@@ -32,6 +32,9 @@ public sealed class LibraryEntry
     /// <summary>The source whose hours count. Sources are never added together.</summary>
     public PlayTimeSource? SelectedPlayTimeSource { get; set; }
 
+    /// <summary>The number of the last uploaded save. Numbers are not reused after a deletion.</summary>
+    public int LastSaveVersion { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

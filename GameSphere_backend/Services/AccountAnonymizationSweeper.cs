@@ -23,12 +23,20 @@ public sealed class AccountAnonymizationSweeper : BackgroundService
         using var timer = new PeriodicTimer(SweepInterval);
         do
         {
-            using var scope = _scopeFactory.CreateScope();
-            var anonymizer = scope.ServiceProvider.GetRequiredService<IAccountAnonymizer>();
-            var count = await anonymizer.AnonymizeExpiredAccountsAsync(DateTime.UtcNow, stoppingToken);
-            if (count > 0)
+            try
             {
-                _logger.LogInformation("Anonymized {Count} expired accounts.", count);
+                using var scope = _scopeFactory.CreateScope();
+                var anonymizer = scope.ServiceProvider.GetRequiredService<IAccountAnonymizer>();
+                var count = await anonymizer.AnonymizeExpiredAccountsAsync(DateTime.UtcNow, stoppingToken);
+                if (count > 0)
+                {
+                    _logger.LogInformation("Anonymized {Count} expired accounts.", count);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // A file that cannot be deleted must not stop the API; the next sweep tries again.
+                _logger.LogError(exception, "Expired accounts could not be anonymized.");
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }

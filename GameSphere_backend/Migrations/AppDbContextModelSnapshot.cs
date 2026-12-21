@@ -48,6 +48,9 @@ namespace GameSphere_backend.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<int>("LastSaveVersion")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly?>("ReleaseDate")
                         .HasColumnType("date");
 
@@ -109,6 +112,48 @@ namespace GameSphere_backend.Migrations
                     b.ToTable("PlayTimeRecords", t =>
                         {
                             t.HasCheckConstraint("CK_PlayTimeRecords_Minutes", "\"Minutes\" >= 0 AND \"Minutes\" <= 6000000");
+                        });
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Saves.SaveFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("LibraryEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("StorageKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("LibraryEntryId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("SaveFiles", t =>
+                        {
+                            t.HasCheckConstraint("CK_SaveFiles_SizeBytes", "\"SizeBytes\" > 0");
                         });
                 });
 
@@ -195,6 +240,9 @@ namespace GameSphere_backend.Migrations
                     b.Property<int>("Role")
                         .HasColumnType("integer");
 
+                    b.Property<long?>("StorageQuotaBytes")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Token")
                         .HasColumnType("text");
 
@@ -236,6 +284,17 @@ namespace GameSphere_backend.Migrations
                         .HasForeignKey("LibraryEntryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Saves.SaveFile", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Library.LibraryEntry", "LibraryEntry")
+                        .WithMany()
+                        .HasForeignKey("LibraryEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LibraryEntry");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>

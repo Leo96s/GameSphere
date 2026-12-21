@@ -179,5 +179,10 @@ namespace GameSphere_backend.Models.BackendModels
         /// Gets or sets the expiration date for the account recovery code.
         /// </summary>
         public DateTime? RecoveryCodeExpiration { get; set; }
+
+        /// <summary>
+        /// Gets or sets the storage quota for saves, in bytes. Null uses the configured default.
+        /// </summary>
+        public long? StorageQuotaBytes { get; set; }
     }
 }

@@ -1,0 +1,222 @@
+using GameSphere_backend.Data;
+using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.Shared;
+using GameSphere_backend.ServicesResponses;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace GameSphere_backend.Features.Saves;
+
+/// <summary>
+/// Stores the versions of each save. Changes of one user run one at a time, so that simultaneous
+/// uploads cannot pass the quota or repeat a version number.
+/// </summary>
+public sealed class SaveFileService(
+    AppDbContext context,
+    ISaveStorage storage,
+    IOptions<SaveOptions> options,
+    TimeProvider clock,
+    ILogger<SaveFileService> logger)
+{
+    private readonly SaveOptions _options = options.Value;
+
+    public async Task<ServiceResponse<IReadOnlyList<SaveFileDto>>> ListAsync(int userId, int gameId, CancellationToken cancellationToken)
+    {
+        if (!await OwnsGameAsync(userId, gameId, cancellationToken))
+        {
+            return GameNotFound<IReadOnlyList<SaveFileDto>>();
+        }
+
+        var saves = await context.SaveFiles.AsNoTracking()
+            .Where(save => save.LibraryEntryId == gameId)
+            .OrderByDescending(save => save.Version)
+            .ToListAsync(cancellationToken);
+        return FeatureResponse.Ok<IReadOnlyList<SaveFileDto>>(saves.Select(SaveFileDto.From).ToList());
+    }
+
+    public async Task<ServiceResponse<SaveFileDto>> UploadAsync(int userId, int gameId, IFormFile file, CancellationToken cancellationToken)
+    {
+        if (!await OwnsGameAsync(userId, gameId, cancellationToken))
+        {
+            return GameNotFound<SaveFileDto>();
+        }
+
+        if (file.Length > _options.MaxFileBytes)
+        {
+            return FeatureResponse.Fail<SaveFileDto>("TooLarge", "save_too_large");
+        }
+
+        if (file.Length == 0)
+        {
+            return FeatureResponse.Fail<SaveFileDto>("BadRequest", "save_empty");
+        }
+
+        if (await SaveFileInspector.IsRefusedAsync(file, cancellationToken))
+        {
+            return FeatureResponse.Fail<SaveFileDto>("BadRequest", "save_type");
+        }
+
+        var key = Guid.NewGuid();
+        await using (var content = file.OpenReadStream())
+        {
+            await storage.WriteAsync(key, content, cancellationToken);
+        }
+
+        var stored = false;
+        try
+        {
+            var response = await RegisterAsync(userId, gameId, file, key, cancellationToken);
+            stored = response.Success;
+            return response;
+        }
+        finally
+        {
+            if (!stored)
+            {
+                storage.Delete(key);
+            }
+        }
+    }
+
+    public async Task<ServiceResponse<SaveContent>> OpenAsync(int userId, int gameId, int saveId, CancellationToken cancellationToken)
+    {
+        var save = await OwnedSaves(userId, gameId).AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == saveId, cancellationToken);
+        if (save is null)
+        {
+            return SaveNotFound<SaveContent>();
+        }
+
+        if (storage.OpenRead(save.StorageKey) is { } content)
+        {
+            return FeatureResponse.Ok(new SaveContent(content, save.FileName));
+        }
+
+        logger.LogError("The content of save {SaveId} is missing from the storage.", save.Id);
+        return SaveNotFound<SaveContent>();
+    }
+
+    public async Task<ServiceResponse<bool>> DeleteAsync(int userId, int gameId, int saveId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockUserAsync(userId, cancellationToken);
+        var save = await OwnedSaves(userId, gameId).SingleOrDefaultAsync(candidate => candidate.Id == saveId, cancellationToken);
+        if (save is null)
+        {
+            return SaveNotFound<bool>();
+        }
+
+        // The file goes first: if anything fails the record stays and the deletion can be repeated.
+        storage.Delete(save.StorageKey);
+        context.SaveFiles.Remove(save);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return FeatureResponse.Ok(true);
+    }
+
+    /// <summary>Removes a game with its saves and hours.</summary>
+    public async Task<ServiceResponse<bool>> DeleteGameAsync(int userId, int gameId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockUserAsync(userId, cancellationToken);
+        if (!await OwnsGameAsync(userId, gameId, cancellationToken))
+        {
+            return GameNotFound<bool>();
+        }
+
+        var keys = await context.SaveFiles.Where(save => save.LibraryEntryId == gameId).Select(save => save.StorageKey).ToListAsync(cancellationToken);
+        keys.ForEach(storage.Delete);
+        await context.LibraryEntries.Where(entry => entry.Id == gameId && entry.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return FeatureResponse.Ok(true);
+    }
+
+    public async Task<StorageDto> GetStorageAsync(int userId, CancellationToken cancellationToken)
+    {
+        var games = await context.SaveFiles
+            .Where(save => save.LibraryEntry!.UserId == userId)
+            .GroupBy(save => new { save.LibraryEntryId, save.LibraryEntry!.Title })
+            .Select(group => new { group.Key.LibraryEntryId, group.Key.Title, Bytes = group.Sum(save => save.SizeBytes) })
+            .OrderByDescending(game => game.Bytes)
+            .ToListAsync(cancellationToken);
+
+        return new StorageDto(
+            games.Sum(game => game.Bytes),
+            await GetQuotaAsync(userId, cancellationToken),
+            games.Select(game => new GameStorageDto(game.LibraryEntryId, game.Title, game.Bytes)).ToList());
+    }
+
+    private async Task<ServiceResponse<SaveFileDto>> RegisterAsync(int userId, int gameId, IFormFile file, Guid key, CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockUserAsync(userId, cancellationToken);
+        var entry = await context.LibraryEntries.SingleOrDefaultAsync(candidate => candidate.Id == gameId && candidate.UserId == userId, cancellationToken);
+        if (entry is null)
+        {
+            return GameNotFound<SaveFileDto>();
+        }
+
+        var replaced = await context.SaveFiles
+            .Where(save => save.LibraryEntryId == gameId)
+            .OrderByDescending(save => save.Version)
+            .Skip(_options.MaxVersions - 1)
+            .ToListAsync(cancellationToken);
+        var used = await context.SaveFiles.Where(save => save.LibraryEntry!.UserId == userId).SumAsync(save => save.SizeBytes, cancellationToken);
+        if (used - replaced.Sum(save => save.SizeBytes) + file.Length > await GetQuotaAsync(userId, cancellationToken))
+        {
+            return FeatureResponse.Fail<SaveFileDto>("Conflict", "storage_full");
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        entry.LastSaveVersion++;
+        entry.UpdatedAt = now;
+        var save = new SaveFile
+        {
+            LibraryEntryId = gameId,
+            Version = entry.LastSaveVersion,
+            FileName = SaveFileInspector.DisplayName(file.FileName),
+            StorageKey = key,
+            SizeBytes = file.Length,
+            UploadedAt = now,
+        };
+        context.SaveFiles.RemoveRange(replaced);
+        context.SaveFiles.Add(save);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        DeleteReplaced(replaced);
+        return FeatureResponse.Ok(SaveFileDto.From(save));
+    }
+
+    /// <summary>The new version is already stored, so a failure here is logged and does not fail the upload.</summary>
+    private void DeleteReplaced(List<SaveFile> replaced)
+    {
+        foreach (var save in replaced)
+        {
+            try
+            {
+                storage.Delete(save.StorageKey);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                logger.LogError(exception, "The file {StorageKey} of a replaced save could not be deleted.", save.StorageKey);
+            }
+        }
+    }
+
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockUserAsync(int userId, CancellationToken cancellationToken)
+    {
+        var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await context.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Users" WHERE "Id" = {userId} FOR UPDATE""", cancellationToken);
+        return transaction;
+    }
+
+    private async Task<long> GetQuotaAsync(int userId, CancellationToken cancellationToken) =>
+        await context.Users.Where(user => user.Id == userId).Select(user => user.StorageQuotaBytes).SingleAsync(cancellationToken)
+        ?? _options.DefaultQuotaBytes;
+
+    private Task<bool> OwnsGameAsync(int userId, int gameId, CancellationToken cancellationToken) =>
+        context.LibraryEntries.AnyAsync(entry => entry.Id == gameId && entry.UserId == userId, cancellationToken);
+
+    private IQueryable<SaveFile> OwnedSaves(int userId, int gameId) =>
+        context.SaveFiles.Where(save => save.LibraryEntryId == gameId && save.LibraryEntry!.UserId == userId);
+
+    private static ServiceResponse<T> GameNotFound<T>() => FeatureResponse.Fail<T>("NotFound", "game_not_found");
+
+    private static ServiceResponse<T> SaveNotFound<T>() => FeatureResponse.Fail<T>("NotFound", "save_not_found");
+}

@@ -64,3 +64,33 @@ test('registered user can log in and open the profile', async () => {
     await browser.close();
   }
 });
+
+test('save larger than the default proxy limit is stored and downloaded intact', async () => {
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext();
+  const email = `e2e-save-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`;
+  const password = 'E2e-password-123';
+
+  try {
+    await expectJson(await context.request.post(`${baseUrl}/api/User`, {
+      data: { firstName: 'E2E', lastName: 'Saver', email, password, gender: 2 },
+    }), 201);
+    await expectJson(await context.request.post(`${baseUrl}/api/User/login`, { data: { email, password } }), 200);
+    const game = await expectJson(await context.request.post(`${baseUrl}/api/library`, { data: { title: 'E2E game' } }), 201);
+    const savesUrl = `${baseUrl}/api/library/${game.id}/saves`;
+    const upload = (size) => context.request.post(savesUrl, {
+      multipart: { file: { name: 'game.sav', mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) } },
+    });
+
+    const save = await expectJson(await upload(5 * 1024 * 1024), 201);
+    const download = await context.request.get(`${savesUrl}/${save.id}/content`);
+    assert.equal(download.status(), 200);
+    assert.match(download.headers()['content-disposition'], /^attachment/);
+    assert.ok((await download.body()).equals(Buffer.alloc(5 * 1024 * 1024, 7)));
+
+    assert.equal((await upload(52 * 1024 * 1024)).status(), 413);
+  } finally {
+    await context.close();
+    await browser.close();
+  }
+});

@@ -29,6 +29,7 @@ public abstract class UserAccountTestBase : IAsyncLifetime
     protected readonly CapturingEmailService EmailService = new();
     protected readonly StubFirebaseTokenVerifier FirebaseTokenVerifier = new();
     protected HttpClient Client = null!;
+    protected IServiceProvider Services => _application.Services;
     private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> _application = null!;
 
     protected UserAccountTestBase(PostgreSqlFixture database)
@@ -62,6 +63,7 @@ public abstract class UserAccountTestBase : IAsyncLifetime
     {
         Client.Dispose();
         await _application.DisposeAsync();
+        await Factory.DisposeAsync();
     }
 
     protected async Task<(User Owner, User Other)> SeedUsersAsync()

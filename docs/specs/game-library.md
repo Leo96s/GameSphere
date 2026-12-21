@@ -35,6 +35,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 5. O sistema deve permitir ao dono descarregar e apagar os seus saves.
 6. Se outro utilizador pedir um save alheio, então o sistema deve recusar.
 7. Se o ficheiro exceder o limite ou for inválido, então o sistema deve rejeitá-lo com o motivo.
+20. Quando o dono remove um jogo e confirma, o sistema deve apagar esse jogo com os seus saves e horas.
 
 ### Horas
 
@@ -83,7 +84,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - O registo continua aberto e tudo é privado por omissão.
 - O limite é 50 MB por save, com as últimas 10 versões guardadas.
 - Cada conta tem 1 GB, um valor guardado por conta que pode ser aumentado.
-- No site envia-se só o save leve. No Minecraft é o ficheiro `.json` da pasta `stats`; os mundos completos ficam na app para Windows.
+- No site envia-se só o save leve. No Minecraft é o ficheiro `.json` da pasta `stats`; os mundos completos ficam na app para Windows, no disco do PC. A fase 2 define como o telemóvel lhes acede enquanto esse PC estiver ligado.
 - A interface existe em português e inglês desde o início.
 - A base de dados começa vazia, sem migrar contas da versão anterior.
 - A tecnologia mantém-se: .NET, PostgreSQL e Vue.
@@ -106,3 +107,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 - 21/12/2026: versão inicial aprovada.
 - 21/12/2026: com a aprovação do design, ficaram definidos o XP, a curva de níveis, a quota, as línguas, a divisão em entregas e o tratamento de saves pesados. O critério 13 passou a ter um máximo de 15 conquistas.
+- 21/12/2026: acrescentado o critério 20 (remover um jogo) e o requisito, para as fases seguintes, de descarregar no telemóvel os saves guardados no PC enquanto este estiver ligado.
