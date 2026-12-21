@@ -1,0 +1,14 @@
+namespace GameSphere_backend.Features.Saves.Readers;
+
+/// <summary>
+/// What could be read from a save: named numbers and nothing else. The game title is null when the
+/// format does not say which game it is.
+/// </summary>
+public sealed record SaveReading(string ReaderId, string? GameTitle, IReadOnlyDictionary<string, long> Metrics);
+
+/// <summary>Reads one save format. The content comes from the user and is never executed.</summary>
+public interface ISaveReader
+{
+    /// <returns>The reading, or null when the content is not of this format.</returns>
+    SaveReading? Read(ReadOnlyMemory<byte> content);
+}

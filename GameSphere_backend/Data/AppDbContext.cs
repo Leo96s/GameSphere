@@ -20,6 +20,8 @@ public class AppDbContext : DbContext
 
     public DbSet<SaveFile> SaveFiles { get; set; }
 
+    public DbSet<SaveMetric> SaveMetrics { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 }
