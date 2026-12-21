@@ -78,7 +78,6 @@ public sealed class InitialAdminProvisioner
         HashedPassword = BCrypt.Net.BCrypt.EnhancedHashPassword(configuration.Password, 13),
         HasLocalPassword = true,
         RegistrationDate = DateTime.UtcNow,
-        Gender = Gender.OUTRO,
         isActive = true,
         Role = UserRole.Admin,
     };

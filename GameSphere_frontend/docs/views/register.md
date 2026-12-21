@@ -10,7 +10,6 @@ The Registration view is the primary gateway for new users to join the GameSpher
 - **Data Mapping:** Uses the `User` model to encapsulate form data.
 - **Validation:** Powered by `vee-validate` and `zod`.
 - **UX Features:** - **Password Strength:** Real-time feedback using `getPasswordStrength`.
-    - **Gender Select:** Controlled via a custom Shadcn UI `Select` component.
     - **Policy Enforcement:** Registration is blocked unless `acceptedPolicy` is checked.
 
 ### 2. Social Flow (OAuth)
@@ -29,7 +28,6 @@ const registerSchema = z.object({
   lastName: z.string().min(1, "Last name is required"),
   email: z.string().min(1, "Email is required").email("Invalid email format"),
   password: z.string().min(8, "Minimum 8 characters"),
-  gender: z.string().min(1, "Select a gender"),
   acceptedPolicy: z.boolean().refine(v => v, "You must accept the terms"),
 });
 

@@ -11,7 +11,7 @@ import ProfilePage from '@/views/Profile/ProfilePage.vue';
 import RegisterPage from '@/views/Register/RegisterPage.vue';
 import { answerWith, requests, type Routes } from '../apiMock';
 
-const user = { id: 9, firstName: 'Ana', lastName: 'Silva', email: 'ana@example.com', gender: 1, registrationDate: '2026-12-01T10:00:00Z' };
+const user = { id: 9, firstName: 'Ana', lastName: 'Silva', email: 'ana@example.com', registrationDate: '2026-12-01T10:00:00Z' };
 const achievement = { id: 1, metric: 'mined', tier: 2, target: 1000, progress: 1000, state: 'done', difficulty: 'medium', xp: 100, earnedAt: '2026-12-01T10:00:00Z' };
 const profile: Routes = {
   'get /User/by-id/9': { data: user },
@@ -94,11 +94,10 @@ export const Register: StoryObj = {
     await userEvent.type(canvas.getByLabelText('Email'), 'ana@example.com');
     await userEvent.type(canvas.getByLabelText('Password'), 'long-password-1');
     await canvas.findByText('Strong');
-    await userEvent.selectOptions(canvas.getByLabelText('Gender'), 'female');
     await userEvent.click(canvas.getByLabelText('I have read and accept the privacy policy'));
     await userEvent.click(submit);
     await canvas.findByText(/This email may already have one/);
-    expect(requests[0].body).toMatchObject({ firstName: 'Ana', email: 'ana@example.com', gender: 1 });
+    expect(requests[0].body).toEqual({ firstName: 'Ana', lastName: 'Silva', email: 'ana@example.com', password: 'long-password-1' });
   },
 };
 
@@ -172,7 +171,7 @@ export const EditAccount: StoryObj = {
     await userEvent.click(await canvas.findByRole('tab', { name: 'Account' }));
     const firstName = await canvas.findByLabelText('First name');
     expect(firstName).toHaveValue('Ana');
-    expect(canvas.getByLabelText('Gender')).toHaveValue('female');
+    expect(canvas.queryByLabelText('Gender')).toBeNull();
     await userEvent.clear(firstName);
     await userEvent.type(firstName, 'Rita');
     await userEvent.click(canvas.getByRole('button', { name: 'Save details' }));

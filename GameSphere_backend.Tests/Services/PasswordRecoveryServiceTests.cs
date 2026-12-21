@@ -138,7 +138,6 @@ public sealed class PasswordRecoveryServiceTests : IClassFixture<PostgreSqlFixtu
         LastName = "User",
         HashedPassword = BCrypt.Net.BCrypt.EnhancedHashPassword("Current-password-123", 4),
         RegistrationDate = DateTime.UtcNow,
-        Gender = Gender.OUTRO,
         isActive = true,
         Role = UserRole.User,
     };

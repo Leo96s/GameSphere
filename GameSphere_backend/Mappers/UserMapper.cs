@@ -50,7 +50,6 @@ namespace GameSphere_backend.Mappers
                 isActive = user.isActive,
                 Image = user.Image,
                 TotalPoints = user.TotalPoints,
-                Gender = user.Gender,
                 Level = user.Level,
             };
         }
@@ -91,7 +90,6 @@ namespace GameSphere_backend.Mappers
                 Role = UserRole.User,
                 Image = user.Image,
                 TotalPoints = user.TotalPoints,
-                Gender = user.Gender,
                 Level = user.Level,
             };
 
@@ -114,7 +112,6 @@ namespace GameSphere_backend.Mappers
                 Role = UserRole.User,
                 Image = null,
                 TotalPoints = 0,
-                Gender = request.Gender,
                 Level = 0,
                 AuthVersion = 0,
             };

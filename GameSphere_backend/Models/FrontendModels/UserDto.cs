@@ -75,11 +75,6 @@ namespace GameSphere_backend.Models.FrontendModels
         public required string Email { get; set; }
 
         /// <summary>
-        /// Gets or sets the user's gender identity.
-        /// </summary>
-        public Gender Gender { get; set; }
-
-        /// <summary>
         /// Gets or sets the URL or path to the user's profile image.
         /// </summary>
         /// <remarks>

@@ -1,4 +1,3 @@
-using GameSphere_backend.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace GameSphere_backend.Models.FrontendModels;
@@ -16,6 +15,4 @@ public sealed class RegisterUserRequest
 
     [Required, StringLength(128, MinimumLength = 8)]
     public required string Password { get; set; }
-
-    public Gender Gender { get; set; }
 }

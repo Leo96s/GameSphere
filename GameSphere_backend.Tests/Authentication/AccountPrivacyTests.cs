@@ -14,11 +14,11 @@ using Xunit;
 
 namespace GameSphere_backend.Tests.Authentication;
 
-public sealed class EmailPrivacyTests : UserAccountTestBase, IClassFixture<PostgreSqlFixture>
+public sealed class AccountPrivacyTests : UserAccountTestBase, IClassFixture<PostgreSqlFixture>
 {
     private readonly RecordingLoggerProvider _logs = new();
 
-    public EmailPrivacyTests(PostgreSqlFixture database) : base(database)
+    public AccountPrivacyTests(PostgreSqlFixture database) : base(database)
     {
     }
 
@@ -42,6 +42,19 @@ public sealed class EmailPrivacyTests : UserAccountTestBase, IClassFixture<Postg
         Assert.Contains(_logs.Messages, message => message.Contains("Email change notification", StringComparison.Ordinal));
         Assert.DoesNotContain(_logs.Messages, message =>
             message.Contains(newEmail, StringComparison.OrdinalIgnoreCase) || message.Contains(owner.Email, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Account_does_not_ask_for_or_return_the_gender()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        using var update = CreateAuthorizedRequest(HttpMethod.Put, $"/api/User/{owner.Id}", owner);
+        update.Content = JsonContent.Create(new { firstName = "Ana", lastName = "Silva" });
+
+        var response = await Client.SendAsync(update, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain("gender", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class RecordingLoggerProvider : ILoggerProvider, ILogger

@@ -10,7 +10,6 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
       text: ["Usamos estes dados só para te dar o serviço que pediste ao criar conta. Não os vendemos, não mostramos publicidade e não seguimos o que fazes noutros sites."],
       items: [
         { name: "Conta", text: "Nome, apelido, email e data de registo, para criares a conta e entrares. Da palavra-passe guardamos só uma versão que não permite lê-la." },
-        { name: "Género", text: "Hoje não é usado em nada além do teu perfil. Podes escolher \"Outro\"." },
         { name: "Google ou GitHub", text: "Se entrares com um deles, recebemos o teu nome, email e um identificador da conta." },
         { name: "Biblioteca", text: "Jogos, horas, conquistas e medalhas, para te mostrar o teu progresso." },
         { name: "Saves", text: "Os ficheiros que envias e o nome deles. Um save pode trazer dados que o jogo lá pôs, como o identificador da tua conta de jogo." },
@@ -29,7 +28,7 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
       title: "Durante quanto tempo",
       text: [
         "Guardamos os teus dados enquanto tiveres conta. Podes apagar um save ou um jogo quando quiseres, e desaparecem logo.",
-        "Se desativares a conta, tens 30 dias para a recuperar. Depois apagamos o nome, o email, o género, os jogos e os saves. Fica só um registo sem o teu nome, com a data em que a conta foi criada.",
+        "Se desativares a conta, tens 30 dias para a recuperar. Depois apagamos o nome, o email, os jogos e os saves. Fica só um registo sem o teu nome, com a data em que a conta foi criada.",
         "Se entraste com Google ou GitHub, o registo no Firebase não é apagado automaticamente. Pede-nos para o apagar.",
       ],
     },
@@ -55,7 +54,6 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
       text: ["We only use this data to give you the service you asked for when you created an account. We do not sell it, show adverts or follow what you do on other sites."],
       items: [
         { name: "Account", text: "First name, last name, email and sign-up date, so you can create the account and sign in. For the password we only keep a version that cannot be read back." },
-        { name: "Gender", text: "Today it is used for nothing beyond your profile. You can choose \"Other\"." },
         { name: "Google or GitHub", text: "If you sign in with one of them, we receive your name, email and an account identifier." },
         { name: "Library", text: "Games, hours, achievements and medals, to show you your progress." },
         { name: "Saves", text: "The files you send and their names. A save can hold data that the game put there, such as the identifier of your game account." },
@@ -74,7 +72,7 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
       title: "For how long",
       text: [
         "We keep your data while you have an account. You can delete a save or a game at any time, and they are gone at once.",
-        "If you deactivate your account, you have 30 days to recover it. After that we delete your name, email, gender, games and saves. Only a record without your name stays, with the date the account was created.",
+        "If you deactivate your account, you have 30 days to recover it. After that we delete your name, email, games and saves. Only a record without your name stays, with the date the account was created.",
         "If you signed in with Google or GitHub, the Firebase record is not deleted automatically. Ask us to delete it.",
       ],
     },

@@ -37,7 +37,6 @@ public sealed class AccountAnonymizer : IAccountAnonymizer
             user.FirstName = "Deleted";
             user.LastName = string.Empty;
             user.Image = null;
-            user.Gender = Gender.OUTRO;
             user.UID = null;
             user.HashedPassword = BCrypt.Net.BCrypt.EnhancedHashPassword(
                 Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
