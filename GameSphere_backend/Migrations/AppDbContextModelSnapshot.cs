@@ -131,6 +131,13 @@ namespace GameSphere_backend.Migrations
                     b.Property<int>("LibraryEntryId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ReadRevision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReaderId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 
@@ -145,6 +152,8 @@ namespace GameSphere_backend.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ReadRevision");
+
                     b.HasIndex("StorageKey")
                         .IsUnique();
 
@@ -155,6 +164,23 @@ namespace GameSphere_backend.Migrations
                         {
                             t.HasCheckConstraint("CK_SaveFiles_SizeBytes", "\"SizeBytes\" > 0");
                         });
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Saves.SaveMetric", b =>
+                {
+                    b.Property<int>("SaveFileId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("Value")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("SaveFileId", "Key");
+
+                    b.ToTable("SaveMetrics");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Models.BackendModels.User", b =>
@@ -297,9 +323,25 @@ namespace GameSphere_backend.Migrations
                     b.Navigation("LibraryEntry");
                 });
 
+            modelBuilder.Entity("GameSphere_backend.Features.Saves.SaveMetric", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Saves.SaveFile", "SaveFile")
+                        .WithMany("Metrics")
+                        .HasForeignKey("SaveFileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SaveFile");
+                });
+
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>
                 {
                     b.Navigation("PlayTimes");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Saves.SaveFile", b =>
+                {
+                    b.Navigation("Metrics");
                 });
 #pragma warning restore 612, 618
         }

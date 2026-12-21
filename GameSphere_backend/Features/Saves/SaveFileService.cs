@@ -1,5 +1,5 @@
 using GameSphere_backend.Data;
-using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.Saves.Readers;
 using GameSphere_backend.Features.Shared;
 using GameSphere_backend.ServicesResponses;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +14,7 @@ namespace GameSphere_backend.Features.Saves;
 public sealed class SaveFileService(
     AppDbContext context,
     ISaveStorage storage,
+    SaveReaderCatalog readers,
     IOptions<SaveOptions> options,
     TimeProvider clock,
     ILogger<SaveFileService> logger)
@@ -28,11 +29,17 @@ public sealed class SaveFileService(
         }
 
         var saves = await context.SaveFiles.AsNoTracking()
+            .Include(save => save.Metrics)
             .Where(save => save.LibraryEntryId == gameId)
             .OrderByDescending(save => save.Version)
             .ToListAsync(cancellationToken);
         return FeatureResponse.Ok<IReadOnlyList<SaveFileDto>>(saves.Select(SaveFileDto.From).ToList());
     }
+
+    /// <summary>Reads a save to find its game, without storing it.</summary>
+    public async Task<ServiceResponse<SaveIdentityDto>> IdentifyAsync(IFormFile file, CancellationToken cancellationToken) =>
+        await FindProblemAsync<SaveIdentityDto>(file, cancellationToken)
+        ?? FeatureResponse.Ok(SaveIdentityDto.From(await ReadAsync(file, cancellationToken)));
 
     public async Task<ServiceResponse<SaveFileDto>> UploadAsync(int userId, int gameId, IFormFile file, CancellationToken cancellationToken)
     {
@@ -41,21 +48,12 @@ public sealed class SaveFileService(
             return GameNotFound<SaveFileDto>();
         }
 
-        if (file.Length > _options.MaxFileBytes)
+        if (await FindProblemAsync<SaveFileDto>(file, cancellationToken) is { } problem)
         {
-            return FeatureResponse.Fail<SaveFileDto>("TooLarge", "save_too_large");
+            return problem;
         }
 
-        if (file.Length == 0)
-        {
-            return FeatureResponse.Fail<SaveFileDto>("BadRequest", "save_empty");
-        }
-
-        if (await SaveFileInspector.IsRefusedAsync(file, cancellationToken))
-        {
-            return FeatureResponse.Fail<SaveFileDto>("BadRequest", "save_type");
-        }
-
+        var reading = await ReadAsync(file, cancellationToken);
         var key = Guid.NewGuid();
         await using (var content = file.OpenReadStream())
         {
@@ -65,7 +63,7 @@ public sealed class SaveFileService(
         var stored = false;
         try
         {
-            var response = await RegisterAsync(userId, gameId, file, key, cancellationToken);
+            var response = await RegisterAsync(userId, gameId, file, key, reading, cancellationToken);
             stored = response.Success;
             return response;
         }
@@ -143,7 +141,8 @@ public sealed class SaveFileService(
             games.Select(game => new GameStorageDto(game.LibraryEntryId, game.Title, game.Bytes)).ToList());
     }
 
-    private async Task<ServiceResponse<SaveFileDto>> RegisterAsync(int userId, int gameId, IFormFile file, Guid key, CancellationToken cancellationToken)
+    private async Task<ServiceResponse<SaveFileDto>> RegisterAsync(
+        int userId, int gameId, IFormFile file, Guid key, SaveReading? reading, CancellationToken cancellationToken)
     {
         await using var transaction = await LockUserAsync(userId, cancellationToken);
         var entry = await context.LibraryEntries.SingleOrDefaultAsync(candidate => candidate.Id == gameId && candidate.UserId == userId, cancellationToken);
@@ -174,6 +173,9 @@ public sealed class SaveFileService(
             StorageKey = key,
             SizeBytes = file.Length,
             UploadedAt = now,
+            ReaderId = reading?.ReaderId,
+            ReadRevision = SaveReaderCatalog.Revision,
+            Metrics = reading?.Metrics.Select(metric => new SaveMetric { Key = metric.Key, Value = metric.Value }).ToList() ?? [],
         };
         context.SaveFiles.RemoveRange(replaced);
         context.SaveFiles.Add(save);
@@ -181,6 +183,28 @@ public sealed class SaveFileService(
         await transaction.CommitAsync(cancellationToken);
         DeleteReplaced(replaced);
         return FeatureResponse.Ok(SaveFileDto.From(save));
+    }
+
+    /// <returns>Why the file cannot be accepted, or null when it can.</returns>
+    private async Task<ServiceResponse<T>?> FindProblemAsync<T>(IFormFile file, CancellationToken cancellationToken)
+    {
+        if (file.Length > _options.MaxFileBytes)
+        {
+            return FeatureResponse.Fail<T>("TooLarge", "save_too_large");
+        }
+
+        if (file.Length == 0)
+        {
+            return FeatureResponse.Fail<T>("BadRequest", "save_empty");
+        }
+
+        return await SaveFileInspector.IsRefusedAsync(file, cancellationToken) ? FeatureResponse.Fail<T>("BadRequest", "save_type") : null;
+    }
+
+    private async Task<SaveReading?> ReadAsync(IFormFile file, CancellationToken cancellationToken)
+    {
+        await using var content = file.OpenReadStream();
+        return await readers.ReadAsync(content, cancellationToken);
     }
 
     /// <summary>The new version is already stored, so a failure here is logged and does not fail the upload.</summary>

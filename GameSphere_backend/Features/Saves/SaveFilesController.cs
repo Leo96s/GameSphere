@@ -23,6 +23,12 @@ public sealed class SaveFilesController(SaveFileService saves) : FeatureControll
     public async Task<IActionResult> DeleteGame(int gameId, CancellationToken cancellationToken) =>
         ToNoContent(await saves.DeleteGameAsync(CurrentUserId, gameId, cancellationToken));
 
+    [HttpPost("identify-save")]
+    [RequestSizeLimit(RequestLimit)]
+    [EnableRateLimiting(SavesServiceCollectionExtensions.UploadRateLimit)]
+    public async Task<IActionResult> Identify(IFormFile file, CancellationToken cancellationToken) =>
+        ToActionResult(await saves.IdentifyAsync(file, cancellationToken));
+
     [HttpGet("{gameId:int}/saves")]
     public async Task<IActionResult> List(int gameId, CancellationToken cancellationToken) =>
         ToActionResult(await saves.ListAsync(CurrentUserId, gameId, cancellationToken));

@@ -24,4 +24,12 @@ public sealed class SaveFile
     public long SizeBytes { get; set; }
 
     public DateTime UploadedAt { get; set; }
+
+    /// <summary>The reader that knew this save, or null while there is none.</summary>
+    public string? ReaderId { get; set; }
+
+    /// <summary>The revision of the readers that tried this save.</summary>
+    public int ReadRevision { get; set; }
+
+    public List<SaveMetric> Metrics { get; set; } = [];
 }

@@ -82,6 +82,13 @@ test('save larger than the default proxy limit is stored and downloaded intact',
       multipart: { file: { name: 'game.sav', mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) } },
     });
 
+    const stats = JSON.stringify({ stats: { 'minecraft:custom': { 'minecraft:jump': 7 } }, DataVersion: 3955, padding: 'x'.repeat(2 * 1024 * 1024) });
+    const identity = await expectJson(await context.request.post(`${baseUrl}/api/library/identify-save`, {
+      multipart: { file: { name: 'stats.json', mimeType: 'application/json', buffer: Buffer.from(stats) } },
+    }), 200);
+    assert.equal(identity.gameTitle, 'Minecraft');
+    assert.equal(identity.metrics.jumps, 7);
+
     const save = await expectJson(await upload(5 * 1024 * 1024), 201);
     const download = await context.request.get(`${savesUrl}/${save.id}/content`);
     assert.equal(download.status(), 200);
