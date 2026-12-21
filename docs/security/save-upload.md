@@ -35,6 +35,7 @@ Activos: saves, histórico de jogo, XP, espaço em disco, disponibilidade da API
 | T7 | XP | T, S | O cliente envia progresso ou recebe XP duas vezes | Média | Médio | Mitigar | Cálculo só no servidor; índice único por conquista | Teste de reenvio e de pedidos simultâneos |
 | T8 | IGDB | I, D | Fuga da chave, destino alterado ou serviço parado | Média | Médio | Mitigar | Chave no gestor de segredos, destino fixo, tempo limite e preenchimento manual | Teste com catálogo em falha |
 | T9 | Ficheiro de horas | T, D | CSV ou JSON gigante ou com valores absurdos | Média | Baixo | Mitigar | 256 KB, 5000 linhas, horas entre 0 e 100 000 | Testes do leitor de horas |
+| T10 | Conquistas partilhadas | T, I | Um save editado estraga as conquistas de todos, ou o título privado de alguém fica visível | Média | Médio | Mitigar | Objetivos de escalas fixas; o conjunto só cresce; jogos sem leitor próprio usam um hash do título | Testes do gerador, do conjunto partilhado e da chave |
 
 ## Privacidade
 
@@ -42,6 +43,8 @@ Activos: saves, histórico de jogo, XP, espaço em disco, disponibilidade da API
 |---|---|---|---|---|---|---|---|
 | Saves (podem ter IDs de conta ou nome do computador) | Guardar e ler progresso | Contrato | Só o dono | Até apagar, ou 30 dias após desativar a conta | Não | Não, nem o nome do ficheiro | Descarregar e apagar por versão |
 | Biblioteca, horas e conquistas | Mostrar o histórico de jogo | Contrato | Só o dono | Até 30 dias após desativar a conta | Só o título pesquisado vai para o IGDB, sem identificar a pessoa | Só identificadores internos | Exportação de dados da conta |
+
+O conjunto de conquistas de cada jogo não tem dados pessoais e mantém-se quando uma conta é apagada.
 
 DPIA necessária: não, porque não há dados especiais, decisões com efeito significativo nem monitorização em grande escala. Rever com os perfis públicos e o chat.
 

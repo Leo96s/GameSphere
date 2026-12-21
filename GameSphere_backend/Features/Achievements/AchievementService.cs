@@ -1,0 +1,123 @@
+using GameSphere_backend.Data;
+using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.Saves;
+using GameSphere_backend.Features.Saves.Readers;
+using GameSphere_backend.Features.Shared;
+using GameSphere_backend.ServicesResponses;
+using Microsoft.EntityFrameworkCore;
+
+namespace GameSphere_backend.Features.Achievements;
+
+/// <summary>Creates the shared achievements of each game once and records what each user completes.</summary>
+public sealed class AchievementService(AppDbContext context, GameKeys gameKeys)
+{
+    public async Task<ServiceResponse<GameAchievementsDto>> ListAsync(int userId, int gameId, CancellationToken cancellationToken)
+    {
+        var entry = await context.LibraryEntries.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == gameId && candidate.UserId == userId, cancellationToken);
+        if (entry is null)
+        {
+            return FeatureResponse.Fail<GameAchievementsDto>("NotFound", "game_not_found");
+        }
+
+        var key = entry.GameKey ?? gameKeys.FromTitle(entry.Title);
+        var achievements = await context.GameAchievements.AsNoTracking()
+            .Where(achievement => achievement.GameKey == key)
+            .OrderBy(achievement => achievement.Metric).ThenBy(achievement => achievement.Tier)
+            .ToListAsync(cancellationToken);
+        var earned = await context.EarnedAchievements
+            .Where(candidate => candidate.LibraryEntryId == gameId)
+            .ToDictionaryAsync(candidate => candidate.GameAchievementId, candidate => candidate.EarnedAt, cancellationToken);
+        var best = await MetricsOf(gameId, key)
+            .GroupBy(metric => metric.Key)
+            .Select(group => new { Metric = group.Key, Value = group.Max(metric => metric.Value) })
+            .ToDictionaryAsync(metric => metric.Metric, metric => metric.Value, cancellationToken);
+
+        var items = achievements
+            .Select(achievement => AchievementDto.From(
+                achievement,
+                best.GetValueOrDefault(achievement.Metric),
+                earned.TryGetValue(achievement.Id, out var earnedAt) ? earnedAt : null))
+            .ToList();
+        return FeatureResponse.Ok(new GameAchievementsDto(items.Count, items.Count(item => item.State == AchievementState.Done), items));
+    }
+
+    /// <summary>The same achievement counts once, even when the user has the game twice.</summary>
+    public async Task<PlayerProgressDto> GetProgressAsync(int userId, CancellationToken cancellationToken)
+    {
+        var difficulties = await context.EarnedAchievements
+            .Where(earned => earned.LibraryEntry!.UserId == userId)
+            .Select(earned => new { earned.GameAchievementId, earned.GameAchievement!.Difficulty })
+            .Distinct()
+            .GroupBy(earned => earned.Difficulty)
+            .Select(group => new { Difficulty = group.Key, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+        var xp = difficulties.Sum(group => (long)AchievementXp.Of(group.Difficulty) * group.Count);
+        var level = PlayerLevel.From(xp);
+        return new PlayerProgressDto(xp, level.Level, level.XpInLevel, level.XpForNextLevel, difficulties.Sum(group => group.Count));
+    }
+
+    /// <summary>A save cannot enter the page of another game.</summary>
+    public bool IsOtherGame(LibraryEntry entry, SaveReading? reading) =>
+        reading?.GameTitle is not null && entry.GameKey is { } key && key != reading.ReaderId;
+
+    public bool HasKnownGame(LibraryEntry entry) => entry.GameKey is { } key && gameKeys.IsKnownGame(key);
+
+    /// <summary>
+    /// Records what a save completes. Runs inside the transaction that stores the save, with the
+    /// user locked and the entry tracked.
+    /// </summary>
+    /// <returns>The achievements that were completed now.</returns>
+    public async Task<IReadOnlyList<AchievementDto>> ApplyAsync(
+        LibraryEntry entry, SaveReading? reading, DateTime earnedAt, CancellationToken cancellationToken)
+    {
+        if (reading is null || reading.Metrics.Count == 0)
+        {
+            return [];
+        }
+
+        // From here on the game is fixed, so changing the title does not change the achievements.
+        entry.GameKey ??= reading.GameTitle is null ? gameKeys.FromTitle(entry.Title) : reading.ReaderId;
+        if (gameKeys.IsKnownGame(entry.GameKey) && entry.GameKey != reading.ReaderId)
+        {
+            // Loose counters from an unknown file say nothing about a game that has its own reader.
+            await context.SaveChangesAsync(cancellationToken);
+            return [];
+        }
+
+        var achievements = await GetOrCreateAsync(entry.GameKey, reading.Metrics.Keys, cancellationToken);
+        var earned = await context.EarnedAchievements
+            .Where(candidate => candidate.LibraryEntryId == entry.Id)
+            .Select(candidate => candidate.GameAchievementId)
+            .ToHashSetAsync(cancellationToken);
+        var completed = achievements
+            .Where(achievement => !earned.Contains(achievement.Id) && reading.Metrics.GetValueOrDefault(achievement.Metric) >= achievement.Target)
+            .ToList();
+        context.EarnedAchievements.AddRange(completed.Select(achievement =>
+            new EarnedAchievement { LibraryEntryId = entry.Id, GameAchievementId = achievement.Id, EarnedAt = earnedAt }));
+        await context.SaveChangesAsync(cancellationToken);
+        return completed.Select(achievement => AchievementDto.From(achievement, achievement.Target, earnedAt)).ToList();
+    }
+
+    /// <summary>
+    /// The first save of a game creates its achievements, and later ones reuse them. A save with
+    /// information that was never seen in this game only adds achievements.
+    /// </summary>
+    private async Task<List<GameAchievement>> GetOrCreateAsync(string key, IEnumerable<string> metrics, CancellationToken cancellationToken)
+    {
+        // Until the end of the transaction, so that two first saves cannot create two sets.
+        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+        var achievements = await context.GameAchievements.Where(achievement => achievement.GameKey == key).ToListAsync(cancellationToken);
+        var missing = metrics.Except(achievements.Select(achievement => achievement.Metric)).ToList();
+        var created = AchievementGenerator.Generate(key, missing, Random.Shared);
+        context.GameAchievements.AddRange(created);
+        await context.SaveChangesAsync(cancellationToken);
+        return [.. achievements, .. created];
+    }
+
+    private IQueryable<SaveMetric> MetricsOf(int gameId, string key)
+    {
+        var metrics = context.SaveMetrics.Where(metric => metric.SaveFile!.LibraryEntryId == gameId);
+        return gameKeys.IsKnownGame(key) ? metrics.Where(metric => metric.SaveFile!.ReaderId == key) : metrics;
+    }
+}

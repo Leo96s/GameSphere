@@ -1,0 +1,252 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using GameSphere_backend.Features.Saves;
+using GameSphere_backend.Models.BackendModels;
+using GameSphere_backend.Tests.Authentication;
+using GameSphere_backend.Tests.Infrastructure;
+using GameSphere_backend.Tests.Saves;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace GameSphere_backend.Tests.Achievements;
+
+public sealed class AchievementTests : UserAccountTestBase, IClassFixture<PostgreSqlFixture>
+{
+    public AchievementTests(PostgreSqlFixture database) : base(database)
+    {
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task First_save_of_a_game_creates_the_set_and_the_next_user_gets_the_same()
+    {
+        var (first, second) = await StartAsync();
+        var game = await CreateGameAsync(first, "Minecraft");
+        Assert.Empty(Items(await AchievementsAsync(first, game)));
+
+        await UploadAsync(first, game, Minecraft(jumps: 5000));
+        var created = await AchievementsAsync(first, game);
+        var copy = await AchievementsAsync(second, await CreateGameAsync(second, "minecraft"));
+
+        Assert.True(Items(created).Count > 50);
+        Assert.Equal(Items(created).Select(Definition), Items(copy).Select(Definition));
+        Assert.All(Items(copy), item => Assert.Equal("locked", Text(item, "state")));
+        Assert.Contains(Items(created), item => Text(item, "state") == "done");
+    }
+
+    [Fact]
+    public async Task New_information_adds_achievements_without_changing_the_old_ones()
+    {
+        var (first, second) = await StartAsync();
+        var game = await CreateGameAsync(first, "Indie game");
+        await UploadAsync(first, game, Json("""{"deaths":3}"""));
+        var before = Items(await AchievementsAsync(first, game)).Select(Definition).ToList();
+
+        await UploadAsync(second, await CreateGameAsync(second, "Indie Game!"), Json("""{"deaths":1,"jumps":10}"""));
+        var after = Items(await AchievementsAsync(first, game)).Select(Definition).ToList();
+
+        Assert.True(after.Count > before.Count);
+        Assert.Empty(before.Except(after));
+    }
+
+    [Fact]
+    public async Task Simultaneous_first_saves_create_one_set()
+    {
+        var (first, second) = await StartAsync();
+        var games = new[] { (first, await CreateGameAsync(first, "Minecraft")), (second, await CreateGameAsync(second, "Minecraft")) };
+
+        var responses = await Task.WhenAll(games.Select(game => UploadAsync(game.Item1, game.Item2, Minecraft(1))));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        await using var context = CreateContext();
+        Assert.False(await context.GameAchievements.GroupBy(item => new { item.GameKey, item.Metric, item.Tier }).AnyAsync(group => group.Count() > 1, Token));
+        Assert.Equal(
+            Items(await AchievementsAsync(first, games[0].Item2)).Select(Definition),
+            Items(await AchievementsAsync(second, games[1].Item2)).Select(Definition));
+    }
+
+    [Fact]
+    public async Task Xp_is_given_once_and_older_saves_take_nothing_away()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Minecraft");
+        var upload = await ReadAsync(await UploadAsync(user, game, Minecraft(jumps: 5000)));
+        var unlocked = upload.GetProperty("unlocked").EnumerateArray().ToList();
+        var progress = await ProgressAsync(user);
+
+        var repeated = await ReadAsync(await UploadAsync(user, game, Minecraft(jumps: 5000)));
+        var older = await ReadAsync(await UploadAsync(user, game, Minecraft(jumps: 1)));
+
+        Assert.NotEmpty(unlocked);
+        Assert.Equal(unlocked.Sum(item => item.GetProperty("xp").GetInt64()), progress.GetProperty("xp").GetInt64());
+        Assert.Equal(unlocked.Count, progress.GetProperty("completed").GetInt32());
+        Assert.Empty(repeated.GetProperty("unlocked").EnumerateArray());
+        Assert.Empty(older.GetProperty("unlocked").EnumerateArray());
+        Assert.Equal(progress.GetRawText(), (await ProgressAsync(user)).GetRawText());
+        Assert.Equal(unlocked.Count, Items(await AchievementsAsync(user, game)).Count(item => Text(item, "state") == "done"));
+    }
+
+    [Fact]
+    public async Task Same_game_twice_does_not_give_the_xp_twice_and_removing_it_takes_the_xp()
+    {
+        var (user, _) = await StartAsync();
+        var first = await CreateGameAsync(user, "Minecraft");
+        var second = await CreateGameAsync(user, "My other world");
+        await UploadAsync(user, first, Minecraft(jumps: 5000));
+        var once = (await ProgressAsync(user)).GetRawText();
+
+        await UploadAsync(user, second, Minecraft(jumps: 5000));
+        Assert.Equal(once, (await ProgressAsync(user)).GetRawText());
+        await DeleteAsync(user, $"/api/library/{first}");
+        Assert.Equal(once, (await ProgressAsync(user)).GetRawText());
+        await DeleteAsync(user, $"/api/library/{second}");
+        Assert.Equal(0, (await ProgressAsync(user)).GetProperty("xp").GetInt64());
+        Assert.Equal(1, (await ProgressAsync(user)).GetProperty("level").GetInt32());
+    }
+
+    [Fact]
+    public async Task Progress_uses_the_best_save_and_shows_the_state()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Minecraft");
+        await UploadAsync(user, game, Minecraft(jumps: 5000));
+        await UploadAsync(user, game, Minecraft(jumps: 7));
+
+        var jumps = Items(await AchievementsAsync(user, game)).Where(item => Text(item, "metric") == "jumps").ToList();
+
+        Assert.All(jumps, item =>
+        {
+            var target = item.GetProperty("target").GetInt64();
+            Assert.Equal(Math.Min(5000, target), item.GetProperty("progress").GetInt64());
+            Assert.Equal(target <= 5000 ? "done" : "inProgress", Text(item, "state"));
+            Assert.Equal(target <= 5000, item.GetProperty("earnedAt").ValueKind != JsonValueKind.Null);
+        });
+        Assert.Contains(jumps, item => Text(item, "state") == "inProgress");
+    }
+
+    [Fact]
+    public async Task Save_of_another_game_is_refused()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Minecraft");
+        await UploadAsync(user, game, Minecraft(1));
+
+        var response = await UploadAsync(user, game, SaveSamples.DaveTheDiver);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("save_other_game", Text(await ReadAsync(response), "code"));
+    }
+
+    [Fact]
+    public async Task Renaming_a_game_keeps_its_achievements()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Indie game");
+        await UploadAsync(user, game, Json("""{"deaths":300}"""));
+        var before = (await AchievementsAsync(user, game)).GetRawText();
+        using var request = CreateAuthorizedRequest(HttpMethod.Put, $"/api/library/{game}", user);
+        request.Content = JsonContent.Create(new { title = "Another name" });
+        Assert.Equal(HttpStatusCode.OK, (await Client.SendAsync(request, Token)).StatusCode);
+
+        Assert.Equal(before, (await AchievementsAsync(user, game)).GetRawText());
+    }
+
+    [Fact]
+    public async Task Shared_set_never_contains_the_title_written_by_a_user()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Secret title");
+        await UploadAsync(user, game, Json("""{"deaths":3}"""));
+
+        await using var context = CreateContext();
+        Assert.All(await context.GameAchievements.Select(item => item.GameKey).Distinct().ToListAsync(Token), key => Assert.DoesNotContain("secret", key));
+    }
+
+    [Fact]
+    public async Task Achievements_of_another_user_look_missing()
+    {
+        var (owner, other) = await StartAsync();
+        var game = await CreateGameAsync(owner, "Minecraft");
+        await UploadAsync(owner, game, Minecraft(5000));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync(other, $"/api/library/{game}/achievements")).StatusCode);
+        Assert.Equal(0, (await ProgressAsync(other)).GetProperty("xp").GetInt64());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client.GetAsync("/api/library/progress", Token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Saves_stored_before_the_achievements_get_them_when_read_again()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Minecraft");
+        await UploadAsync(user, game, Minecraft(jumps: 5000));
+        await using var context = CreateContext();
+        await context.EarnedAchievements.ExecuteDeleteAsync(Token);
+        await context.GameAchievements.ExecuteDeleteAsync(Token);
+        await context.LibraryEntries.Where(entry => entry.Id == game).ExecuteUpdateAsync(set => set.SetProperty(entry => entry.GameKey, (string?)null), Token);
+        await context.SaveFiles.ExecuteUpdateAsync(set => set.SetProperty(save => save.ReadRevision, 0), Token);
+
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<SaveRereader>().RereadOutdatedAsync(Token);
+
+        Assert.True((await ProgressAsync(user)).GetProperty("xp").GetInt64() > 0);
+        Assert.Contains(Items(await AchievementsAsync(user, game)), item => Text(item, "state") == "done");
+    }
+
+    // Sets are shared by every user, so each test starts without them.
+    private async Task<(User First, User Second)> StartAsync()
+    {
+        await using var context = CreateContext();
+        await context.GameAchievements.ExecuteDeleteAsync(Token);
+        return await SeedUsersAsync();
+    }
+
+    private static byte[] Json(string json) => Encoding.UTF8.GetBytes(json);
+
+    private static byte[] Minecraft(int jumps) =>
+        Json("""{"stats":{"minecraft:custom":{"minecraft:jump":JUMPS}},"DataVersion":3955}""".Replace("JUMPS", jumps.ToString()));
+
+    private static List<JsonElement> Items(JsonElement achievements) => achievements.GetProperty("items").EnumerateArray().ToList();
+
+    private static string Text(JsonElement element, string name) => element.GetProperty(name).GetString()!;
+
+    private static (int, string, long, string) Definition(JsonElement item) =>
+        (item.GetProperty("id").GetInt32(), Text(item, "metric"), item.GetProperty("target").GetInt64(), Text(item, "difficulty"));
+
+    private async Task<JsonElement> AchievementsAsync(User user, int game) => await ReadAsync(await GetAsync(user, $"/api/library/{game}/achievements"));
+
+    private async Task<JsonElement> ProgressAsync(User user) => await ReadAsync(await GetAsync(user, "/api/library/progress"));
+
+    private Task<HttpResponseMessage> GetAsync(User user, string uri) => Client.SendAsync(CreateAuthorizedRequest(HttpMethod.Get, uri, user), Token);
+
+    private async Task DeleteAsync(User user, string uri) =>
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.SendAsync(CreateAuthorizedRequest(HttpMethod.Delete, uri, user), Token)).StatusCode);
+
+    private async Task<HttpResponseMessage> UploadAsync(User user, int game, byte[] content)
+    {
+        using var request = CreateAuthorizedRequest(HttpMethod.Post, $"/api/library/{game}/saves", user);
+        request.Content = new MultipartFormDataContent { { new ByteArrayContent(content), "file", "game.sav" } };
+        return await Client.SendAsync(request, Token);
+    }
+
+    private async Task<int> CreateGameAsync(User user, string title)
+    {
+        using var request = CreateAuthorizedRequest(HttpMethod.Post, "/api/library", user);
+        request.Content = JsonContent.Create(new { title });
+        return (await ReadAsync(await Client.SendAsync(request, Token))).GetProperty("id").GetInt32();
+    }
+
+    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) => await response.Content.ReadFromJsonAsync<JsonElement>(Token);
+}

@@ -35,6 +35,9 @@ public sealed class LibraryEntry
     /// <summary>The number of the last uploaded save. Numbers are not reused after a deletion.</summary>
     public int LastSaveVersion { get; set; }
 
+    /// <summary>The game whose achievements are used. Null until a save with progress fixes it.</summary>
+    public string? GameKey { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

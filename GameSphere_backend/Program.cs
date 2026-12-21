@@ -1,4 +1,5 @@
 using GameSphere_backend.Data;
+using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Http;
@@ -103,6 +104,7 @@ builder.Services.AddScoped<IAuthorizationHandler, ActiveUserAuthorizationHandler
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLibraryFeature();
+builder.Services.AddAchievementsFeature();
 builder.Services.AddSavesFeature(config, builder.Environment);
 
 builder.Services.AddRateLimiter(options =>

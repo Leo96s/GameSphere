@@ -1,3 +1,4 @@
+using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Models.BackendModels;
@@ -21,6 +22,10 @@ public class AppDbContext : DbContext
     public DbSet<SaveFile> SaveFiles { get; set; }
 
     public DbSet<SaveMetric> SaveMetrics { get; set; }
+
+    public DbSet<GameAchievement> GameAchievements { get; set; }
+
+    public DbSet<EarnedAchievement> EarnedAchievements { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

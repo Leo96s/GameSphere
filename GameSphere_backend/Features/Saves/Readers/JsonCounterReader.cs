@@ -21,6 +21,8 @@ public sealed class JsonCounterReader : ISaveReader
         ["totalJumps"] = SaveMetricKeys.Jumps,
     };
 
+    public string? GameId => null;
+
     public SaveReading? Read(ReadOnlyMemory<byte> content)
     {
         using var document = SaveJson.ParseObject(content);

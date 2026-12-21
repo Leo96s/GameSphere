@@ -10,6 +10,8 @@ public sealed class DaveTheDiverReader : ISaveReader
 {
     private static readonly byte[] Key = "GameData"u8.ToArray();
 
+    public string GameId => "dave-the-diver";
+
     public SaveReading? Read(ReadOnlyMemory<byte> content)
     {
         if (content.IsEmpty || (content.Span[0] ^ Key[0]) != '{')
@@ -32,7 +34,7 @@ public sealed class DaveTheDiverReader : ISaveReader
             return null;
         }
 
-        return new SaveReading("dave-the-diver", "Dave the Diver", SaveJson.Metrics(
+        return new SaveReading(GameId, "Dave the Diver", SaveJson.Metrics(
             (SaveMetricKeys.Fish, SaveJson.Sum(WithPrefix(counters, "KillFish_"))),
             (SaveMetricKeys.Species, SaveJson.Object(document.RootElement, "CaughtFish")?.EnumerateObject().Count()),
             (SaveMetricKeys.Depth, SaveJson.Counter(player, "m_BestReachDepth")),
@@ -40,7 +42,12 @@ public sealed class DaveTheDiverReader : ISaveReader
             (SaveMetricKeys.Missions, WithPrefix(counters, "MissionClear_").Count(count => count > 0)),
             (SaveMetricKeys.Recipes, SaveJson.CounterOrZero(counters, "ResearchRecipeCnt")),
             (SaveMetricKeys.RecipeUpgrades, SaveJson.CounterOrZero(counters, "EnhancedRecipeCnt")),
-            (SaveMetricKeys.Photos, SaveJson.CounterOrZero(counters, "PhotoZoneClearCount"))));
+            (SaveMetricKeys.Photos, SaveJson.CounterOrZero(counters, "PhotoZoneClearCount")),
+            (SaveMetricKeys.Harpoon, SaveJson.Sum(WithPrefix(counters, "KillingCountByHarpoon_"))),
+            (SaveMetricKeys.WeaponHunts, SaveJson.Sum(WithPrefix(counters, "KillingCountByWeapon_"))),
+            (SaveMetricKeys.Melee, SaveJson.Sum(WithPrefix(counters, "CloseCombatExpert_"))),
+            (SaveMetricKeys.Weapons, SaveJson.CounterOrZero(counters, "UnlockWeapons")),
+            (SaveMetricKeys.Collected, SaveJson.Sum(WithPrefix(counters, "RootingItem_")))));
     }
 
     private static IEnumerable<long?> WithPrefix(JsonElement counters, string prefix) => counters.EnumerateObject()
