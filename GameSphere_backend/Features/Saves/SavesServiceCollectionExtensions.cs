@@ -1,8 +1,5 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Threading.RateLimiting;
 using GameSphere_backend.Features.Saves.Readers;
-using Microsoft.AspNetCore.RateLimiting;
+using GameSphere_backend.Features.Shared;
 
 namespace GameSphere_backend.Features.Saves;
 
@@ -33,15 +30,7 @@ public static class SavesServiceCollectionExtensions
         services.AddScoped<SaveFileService>();
         services.AddScoped<SaveRereader>();
         services.AddHostedService<SaveRereadingWorker>();
-        services.Configure<RateLimiterOptions>(options => options.AddPolicy(UploadRateLimit, context =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? "anonymous",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = UploadsPerMinute,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                })));
+        services.AddUserRateLimit(UploadRateLimit, UploadsPerMinute);
         return services;
     }
 }

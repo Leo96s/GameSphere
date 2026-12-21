@@ -1,3 +1,4 @@
+using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Models.BackendModels;
 
 namespace GameSphere_backend.Features.Library;
@@ -37,6 +38,11 @@ public sealed class LibraryEntry
 
     /// <summary>The game whose achievements are used. Null until a save with progress fixes it.</summary>
     public string? GameKey { get; set; }
+
+    /// <summary>The game chosen in the catalogue, which gives the cover. Null for a game filled in by hand.</summary>
+    public int? CatalogGameId { get; set; }
+
+    public CatalogGame? CatalogGame { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

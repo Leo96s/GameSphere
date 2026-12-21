@@ -1,7 +1,9 @@
 using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace GameSphere_backend.Features.Library;
 
@@ -22,7 +24,9 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
     public async Task<IActionResult> Get(int id, CancellationToken cancellationToken) =>
         ToActionResult(await library.GetAsync(CurrentUserId, id, cancellationToken));
 
+    // Both can ask the catalogue for the chosen game, so they share its limit.
     [HttpPost]
+    [EnableRateLimiting(CatalogServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Create([FromBody] LibraryEntryRequest request, CancellationToken cancellationToken)
     {
         var response = await library.CreateAsync(CurrentUserId, request, cancellationToken);
@@ -32,6 +36,7 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
     }
 
     [HttpPut("{id:int}")]
+    [EnableRateLimiting(CatalogServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Update(int id, [FromBody] LibraryEntryRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await library.UpdateAsync(CurrentUserId, id, request, cancellationToken));
 

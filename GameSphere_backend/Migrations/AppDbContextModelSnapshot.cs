@@ -81,6 +81,25 @@ namespace GameSphere_backend.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GameSphere_backend.Features.Catalog.CatalogGame", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CoverImageId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("RefreshedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RefreshedAt");
+
+                    b.ToTable("CatalogGames");
+                });
+
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -93,6 +112,9 @@ namespace GameSphere_backend.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("CatalogGameId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -137,6 +159,8 @@ namespace GameSphere_backend.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CatalogGameId");
 
                     b.HasIndex("UserId", "Title")
                         .IsUnique();
@@ -375,11 +399,18 @@ namespace GameSphere_backend.Migrations
 
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>
                 {
+                    b.HasOne("GameSphere_backend.Features.Catalog.CatalogGame", "CatalogGame")
+                        .WithMany()
+                        .HasForeignKey("CatalogGameId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("GameSphere_backend.Models.BackendModels.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("CatalogGame");
 
                     b.Navigation("User");
                 });

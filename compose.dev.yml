@@ -25,6 +25,8 @@ services:
       EmailSettings__EnableSSL: ${SMTP_ENABLE_SSL:?SMTP_ENABLE_SSL is required}
       Saves__StoragePath: /data/saves
       Saves__DefaultQuotaBytes: ${SAVES_DEFAULT_QUOTA_BYTES:-1073741824}
+      Catalog__ClientId: ${IGDB_CLIENT_ID:-}
+      Catalog__ClientSecret: ${IGDB_CLIENT_SECRET:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
