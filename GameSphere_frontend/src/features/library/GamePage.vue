@@ -1,0 +1,213 @@
+<script setup lang="ts">
+import { computed, onUnmounted, ref, useId } from "vue"
+import { RouterLink } from "vue-router"
+import { ArrowLeftIcon, UploadIcon } from "lucide-vue-next"
+import LevelBar from "@/components/game/LevelBar.vue"
+import MemoryCard from "@/components/game/MemoryCard.vue"
+import ProgressCells from "@/components/game/ProgressCells.vue"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Dialog } from "@/components/ui/dialog"
+import { Notice } from "@/components/ui/notice"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs } from "@/components/ui/tabs"
+import { useRequest } from "@/composables/useRequest"
+import { formatAge, formatHours, formatNumber, t, tn } from "@/i18n"
+import {
+  MAX_SAVE_BYTES, errorMessage, getAchievements, getGame, getPlayerProgress, listSaves, uploadSave,
+} from "@/services/libraryService"
+import AchievementRow, { type Achievement } from "./AchievementRow.vue"
+import AchievementsTab from "./AchievementsTab.vue"
+import DetailsTab from "./DetailsTab.vue"
+import HoursTab from "./HoursTab.vue"
+import SavesTab from "./SavesTab.vue"
+
+const props = defineProps<{ id: number }>()
+
+const uploadId = useId()
+const tab = ref("achievements")
+const tabs = computed(() => ["achievements", "saves", "hours", "details"].map((value) => ({ value, label: t(`game.tabs.${value}`) })))
+
+/* The parts load on their own, so a failure in one does not hide the others. */
+const gameRequest = useRequest((signal: AbortSignal) => getGame(props.id, signal))
+const achievementsRequest = useRequest((signal: AbortSignal) => getAchievements(props.id, signal))
+const savesRequest = useRequest((signal: AbortSignal) => listSaves(props.id, signal))
+const requests = [gameRequest, achievementsRequest, savesRequest]
+const load = () => Promise.all(requests.map((request) => request.run()))
+load()
+
+const game = computed(() => gameRequest.data.value)
+const achievements = computed(() => achievementsRequest.data.value)
+const saves = computed(() => savesRequest.data.value)
+const earnedXp = computed(() => (achievements.value?.items ?? [])
+  .reduce((sum: number, item: Achievement) => sum + (item.state === "done" ? item.xp : 0), 0))
+const reader = computed(() => saves.value?.find((save: { reader: string | null }) => save.reader)?.reader ?? null)
+const partError = computed(() => achievementsRequest.error.value ?? savesRequest.error.value)
+const isGone = computed(() => gameRequest.error.value?.response?.status === 404)
+
+/** The answer to a change does not count progress, so the page keeps what it had. */
+const update = (answer: any) => {
+  gameRequest.data.value = { ...answer, progress: answer.progress ?? game.value.progress }
+}
+
+const uploaded = ref<number | null>(null)
+const uploadError = ref("")
+const result = ref<{ unlocked: Achievement[]; reader: string | null } | null>(null)
+const player = ref<{ level: number; xpInLevel: number; xpForNextLevel: number } | null>(null)
+let upload: AbortController | null = null
+
+const isResultOpen = computed({ get: () => result.value !== null, set: (open) => { if (!open) result.value = null } })
+const resultTitle = computed(() => (result.value?.unlocked.length ? tn("game.newAchievements", result.value.unlocked.length) : t("game.saveStored")))
+const levelledUp = computed(() => {
+  const gained = result.value?.unlocked.reduce((sum, item) => sum + item.xp, 0) ?? 0
+  return Boolean(player.value && gained > player.value.xpInLevel)
+})
+
+const send = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ""
+  if (!file) return
+  uploadError.value = ""
+  if (!file.size) return void (uploadError.value = t("add.emptyFile"))
+  if (file.size > MAX_SAVE_BYTES) return void (uploadError.value = t("add.tooLarge"))
+
+  upload = new AbortController()
+  const { signal } = upload
+  uploaded.value = 0
+  try {
+    const stored = await uploadSave(props.id, file, { signal, onProgress: (ratio: number) => { uploaded.value = ratio } })
+    // Only for the level in the result. Without it the result still shows.
+    player.value = await getPlayerProgress(signal).catch(() => null)
+    result.value = stored
+  } catch (error) {
+    if (!signal.aborted) uploadError.value = errorMessage(error)
+  } finally {
+    uploaded.value = null
+    upload = null
+    // Also after a failure: the server can have stored the save before the connection was lost.
+    if (!isUnmounted) load()
+  }
+}
+
+let isUnmounted = false
+onUnmounted(() => {
+  isUnmounted = true
+  requests.forEach((request) => request.cancel())
+  upload?.abort()
+})
+</script>
+
+<template>
+  <div v-if="gameRequest.error.value && !game" class="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8">
+    <div role="alert" class="grid justify-items-start gap-4 rounded-lg bg-muted p-6">
+      <h1 class="text-2xl font-extrabold">{{ t('game.errorTitle') }}</h1>
+      <p>{{ errorMessage(gameRequest.error.value) }}</p>
+      <div class="flex flex-wrap gap-3">
+        <Button v-if="gameRequest.error.value.response?.status === 401" as-child size="lg"><RouterLink to="/login">{{ t('nav.signIn') }}</RouterLink></Button>
+        <Button v-else-if="!isGone" size="lg" @click="load">{{ t('actions.retry') }}</Button>
+        <Button as-child variant="outline" size="lg"><RouterLink to="/library">{{ t('game.back') }}</RouterLink></Button>
+      </div>
+    </div>
+  </div>
+
+  <div v-else-if="!game" aria-busy="true">
+    <template v-if="gameRequest.isSlow.value">
+      <p class="sr-only" role="status">{{ t('common.loading') }}</p>
+      <Skeleton class="h-96 rounded-none" />
+      <div class="mx-auto grid max-w-[1200px] gap-4 px-4 py-8 sm:px-8"><Skeleton v-for="slot in 3" :key="slot" class="h-24" /></div>
+    </template>
+  </div>
+
+  <article v-else>
+    <header class="hero" :style="{ '--face': `var(--card-${game.cardColor})`, '--ink': game.cardColor === 'orange' ? 'var(--card-ink-dark)' : 'var(--card-ink)' }">
+      <div class="mx-auto max-w-[1200px] px-4 pt-3 pb-8 sm:px-8">
+        <RouterLink to="/library" class="mb-3 inline-flex min-h-11 items-center gap-2 font-semibold hover:underline"><ArrowLeftIcon class="size-5" aria-hidden="true" />{{ t('library.title') }}</RouterLink>
+        <div class="grid items-center gap-6 md:grid-cols-[250px_minmax(0,1fr)] md:gap-12">
+          <div class="slot w-[170px] rounded-xl p-4 md:w-auto" aria-hidden="true">
+            <MemoryCard :title="game.title" :color="game.cardColor" :cover-url="game.coverUrl" :completed="achievements?.completed" :total="achievements?.total" />
+          </div>
+          <div class="grid min-w-0 gap-5">
+            <div>
+              <h1 class="text-4xl leading-none font-black wrap-anywhere sm:text-6xl">{{ game.title }}</h1>
+              <p class="mt-3">{{ [t(`status.${game.status}`), ...game.genres.map((genre: string) => t(`genres.${genre}`))].join(', ') }}</p>
+            </div>
+            <dl class="grid grid-cols-2 gap-x-10 gap-y-3 sm:flex sm:flex-wrap">
+              <div><dt>{{ t('library.hours') }}</dt><dd>{{ formatHours(game.playTime.minutes) }}</dd></div>
+              <div>
+                <dt>{{ t('library.achievements') }}</dt>
+                <dd>{{ achievements ? (achievements.total ? `${achievements.completed} / ${achievements.total}` : t('library.noAchievements')) : '-' }}</dd>
+              </div>
+              <div><dt>{{ t('game.xp') }}</dt><dd>{{ achievements ? formatNumber(earnedXp) : '-' }}</dd></div>
+              <div><dt>{{ t('library.lastSave') }}</dt><dd>{{ saves ? (saves.length ? formatAge(saves[0].uploadedAt) : t('library.none')) : '-' }}</dd></div>
+            </dl>
+            <ProgressCells v-if="achievements?.total" class="!h-7 max-w-xl" :ratio="achievements.completed / achievements.total" />
+            <div>
+              <input :id="uploadId" type="file" class="peer sr-only" :disabled="uploaded !== null" @change="send">
+              <label :for="uploadId" :class="[buttonVariants({ size: 'lg' }), 'upload h-11 cursor-pointer peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-disabled:opacity-60']">
+                <UploadIcon aria-hidden="true" />{{ t('game.upload') }}
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="mx-auto max-w-[1200px] px-4 pb-10 sm:px-8">
+      <Notice v-if="uploaded !== null" class="mt-5">
+        {{ t('add.uploading', { percent: Math.round(uploaded * 100) }) }}
+        <template #action><Button variant="outline" @click="upload?.abort()">{{ t('actions.cancel') }}</Button></template>
+      </Notice>
+      <Notice v-else-if="uploadError" variant="error" class="mt-5">{{ uploadError }}</Notice>
+      <Notice v-if="gameRequest.error.value" variant="warning" class="mt-5">
+        {{ t('game.staleError') }}
+        <template #action><Button variant="outline" @click="load">{{ t('actions.retry') }}</Button></template>
+      </Notice>
+
+      <Tabs v-model="tab" :tabs="tabs" :label="t('game.sections')">
+        <template v-for="part in ['achievements', 'saves']" :key="part" #[part]>
+          <Notice v-if="partError" variant="error" class="mb-5">
+            {{ t('game.progressError') }} {{ errorMessage(partError) }}
+            <template #action><Button variant="outline" @click="load">{{ t('actions.retry') }}</Button></template>
+          </Notice>
+          <template v-if="achievements && saves">
+            <AchievementsTab v-if="part === 'achievements' && achievements.total" :items="achievements.items" :reader="reader" />
+            <SavesTab v-else-if="part === 'saves' && saves.length" :game-id="id" :saves="saves" @changed="load" />
+            <div v-else class="grid max-w-2xl gap-3">
+              <h2 class="text-2xl font-extrabold">{{ saves.length ? t('game.missingTitle') : t('game.emptyTitle') }}</h2>
+              <p>{{ saves.length ? t('game.missingBody') : t('game.emptyBody') }}</p>
+              <p class="text-sm text-muted-foreground">{{ t('add.limit') }}</p>
+            </div>
+          </template>
+          <div v-else-if="achievementsRequest.isSlow.value || savesRequest.isSlow.value" class="grid gap-4" aria-busy="true">
+            <p class="sr-only" role="status">{{ t('common.loading') }}</p>
+            <Skeleton v-for="slot in 3" :key="slot" class="h-24" />
+          </div>
+        </template>
+        <template #hours><HoursTab :game-id="id" :play-time="game.playTime" @updated="update" /></template>
+        <template #details><DetailsTab :game="game" @updated="update" /></template>
+      </Tabs>
+    </div>
+
+    <Dialog v-model:open="isResultOpen" :title="resultTitle">
+      <template v-if="result">
+        <ul v-if="result.unlocked.length" class="max-h-72 divide-y overflow-y-auto" :aria-label="resultTitle">
+          <AchievementRow v-for="item in result.unlocked" :key="item.id" :achievement="item" named />
+        </ul>
+        <p v-else>{{ result.reader ? t('game.nothingNew') : t('game.missingBody') }}</p>
+        <p v-if="levelledUp && player" class="text-lg font-extrabold">{{ t('game.levelUp', { level: player.level }) }}</p>
+        <LevelBar v-if="player" :level="player.level" :xp-in-level="player.xpInLevel" :xp-for-next-level="player.xpForNextLevel" />
+      </template>
+      <template #footer><Button size="lg" @click="isResultOpen = false">{{ t('actions.close') }}</Button></template>
+    </Dialog>
+  </article>
+</template>
+
+<style scoped>
+.hero { --cell-edge: var(--card-ink-dark); background: var(--face); color: var(--ink); border-bottom: 8px solid color-mix(in srgb, var(--face) 68%, black); }
+.hero :focus-visible, .hero :deep(:focus-visible) { outline-color: var(--ink); }
+.slot { background: color-mix(in srgb, var(--face) 66%, black); }
+.hero dt { font-size: 14px; }
+.hero dd { font-size: 25px; font-weight: 780; font-stretch: 116%; line-height: 1.2; }
+.upload { background: var(--ink); color: color-mix(in srgb, var(--face) 60%, black); }
+.upload:hover { background: color-mix(in srgb, var(--ink) 90%, var(--face)); }
+</style>

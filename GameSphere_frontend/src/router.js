@@ -10,6 +10,7 @@ import ResetPassword from '@/views/Login/ResetPassword.vue';
 import AccountRecoverySentCodePage from '@/views/Login/AccountRecoverySentCodePage.vue';
 import AccountRecoveryPage from '@/views/Login/AccountRecoveryPage.vue';
 import AddGamePage from '@/features/library/AddGamePage.vue';
+import GamePage from '@/features/library/GamePage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
 import { getCurrentRole, getCurrentUser } from '@/services/authService';
 
@@ -72,6 +73,13 @@ export const routes = [
     path: '/library/add',
     name: 'addGame',
     component: AddGamePage,
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/library/:id(\\d+)',
+    name: 'game',
+    component: GamePage,
+    props: (route) => ({ id: Number(route.params.id) }),
     meta: { requiresAuth: true },
   },
   {
