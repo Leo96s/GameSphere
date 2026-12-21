@@ -22,6 +22,10 @@ public sealed class LibraryEntryRequest : IValidatableObject
     [EnumDataType(typeof(GameStatus))]
     public GameStatus Status { get; set; }
 
+    /// <summary>The game chosen in the catalogue. The server gets its cover, so no address comes from the user.</summary>
+    [Range(1, int.MaxValue)]
+    public int? CatalogId { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         // PostgreSQL text cannot hold a null character.

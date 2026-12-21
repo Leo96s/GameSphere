@@ -35,6 +35,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 5. O sistema deve permitir ao dono descarregar e apagar os seus saves.
 6. Se outro utilizador pedir um save alheio, então o sistema deve recusar.
 7. Se o ficheiro exceder o limite ou for inválido, então o sistema deve rejeitá-lo com o motivo.
+23. Onde mostrar dados ou capas do catálogo, o sistema deve indicar o IGDB como origem, num sítio fixo e visível, com ligação.
 20. Quando o dono remove um jogo e confirma, o sistema deve apagar esse jogo com os seus saves e horas.
 
 ### Horas
@@ -105,7 +106,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 ## Perguntas em aberto
 
-- Catálogo externo: IGDB é a proposta. Falta confirmar os termos de uso comercial e das capas antes de integrar.
+- Nenhuma nesta entrega. Antes de o site ganhar dinheiro, é preciso pedir a parceria ao IGDB (partner@igdb.com).
 
 ## Alterações
 
@@ -114,3 +115,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 21/12/2026: acrescentado o critério 20 (remover um jogo) e o requisito, para as fases seguintes, de descarregar no telemóvel os saves guardados no PC enquanto este estiver ligado.
 - 21/12/2026: definido o que cada leitor mede. Dave the Diver: peixes caçados, espécies, profundidade, melhor mergulho, missões, receitas, melhorias de receitas e zonas de fotografia; o ouro fica de fora, porque o save só tem o saldo atual. Minecraft: blocos, detritos antigos, fabrico, distância a pé, criaturas, saltos, mortes e tempo de jogo. JSON de jogos desconhecidos: só mortes, criaturas e saltos, quando o nome é claro e único. O formato Unreal do critério 10 fica por fazer até haver um jogo que precise dele.
 - 21/12/2026: a pedido do dono, deixa de haver o máximo de 15 conquistas. O número depende da informação do jogo, e o conjunto é criado uma vez e partilhado por todos (critérios 13, 14, 21 e 22). Os leitores passaram a medir mais dados: 13 no Dave the Diver e 29 no Minecraft.
+- 21/12/2026: confirmado o IGDB como catálogo. O uso não comercial é gratuito, e o FAQ oficial (https://api-docs.igdb.com/#faq) autoriza guardar os dados. O acordo da Twitch pede que a origem seja indicada (critério 23, a cumprir na interface). As capas são mostradas a partir do endereço do IGDB, sem guardar cópias, porque os direitos das imagens são dos editores dos jogos. As descrições existem só em inglês e o dono pode editá-las.

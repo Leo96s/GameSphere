@@ -30,6 +30,7 @@ public abstract class FeatureController : ControllerBase
             "BadRequest" => StatusCodes.Status400BadRequest,
             "Conflict" => StatusCodes.Status409Conflict,
             "TooLarge" => StatusCodes.Status413PayloadTooLarge,
+            "Unavailable" => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status500InternalServerError,
         },
         response.Message);

@@ -48,6 +48,7 @@ public abstract class UserAccountTestBase : IAsyncLifetime
                 services.AddSingleton<IEmailService>(EmailService);
                 services.RemoveAll<IFirebaseTokenVerifier>();
                 services.AddSingleton<IFirebaseTokenVerifier>(FirebaseTokenVerifier);
+                ConfigureServices(services);
             });
         });
 
@@ -57,6 +58,11 @@ public abstract class UserAccountTestBase : IAsyncLifetime
         });
 
         return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Lets a test class replace more services.</summary>
+    protected virtual void ConfigureServices(IServiceCollection services)
+    {
     }
 
     public async ValueTask DisposeAsync()

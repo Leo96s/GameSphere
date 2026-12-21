@@ -17,6 +17,7 @@ public sealed class LibraryConfiguration : IEntityTypeConfiguration<LibraryEntry
         builder.Property(entry => entry.Status).HasConversion<string>().HasMaxLength(EnumLength);
         builder.Property(entry => entry.SelectedPlayTimeSource).HasConversion<string>().HasMaxLength(EnumLength);
         builder.HasOne(entry => entry.User).WithMany().HasForeignKey(entry => entry.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(entry => entry.CatalogGame).WithMany().HasForeignKey(entry => entry.CatalogGameId).OnDelete(DeleteBehavior.SetNull);
         // Also serves the lookups by user.
         builder.HasIndex(entry => new { entry.UserId, entry.Title }).IsUnique();
     }

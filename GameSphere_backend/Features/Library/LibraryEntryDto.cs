@@ -12,6 +12,8 @@ public sealed record LibraryEntryDto(
     DateOnly? ReleaseDate,
     CardColor CardColor,
     GameStatus Status,
+    int? CatalogId,
+    string? CoverUrl,
     DateTime CreatedAt,
     DateTime UpdatedAt,
     PlayTimeDto PlayTime)
@@ -24,6 +26,8 @@ public sealed record LibraryEntryDto(
         entry.ReleaseDate,
         entry.CardColor,
         entry.Status,
+        entry.CatalogGameId,
+        entry.CatalogGame?.CoverUrl,
         entry.CreatedAt,
         entry.UpdatedAt,
         new PlayTimeDto(
