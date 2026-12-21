@@ -17,10 +17,11 @@ const profile: Routes = {
   'get /User/by-id/9': { data: user },
   'get /library/progress': { data: { xp: 1000, level: 4, xpInLevel: 250, xpForNextLevel: 350, completed: 13 } },
   'get /library/achievements/recent': { data: [{ gameId: 5, gameTitle: 'Minecraft', achievement }] },
+  'get /library/medals': { data: [{ id: 'games', value: 6, tier: 1, goals: [5, 15, 40] }, { id: 'rpg', value: 0, tier: 0, goals: [3, 8, 20] }] },
   'get /library/storage': { data: { usedBytes: 2_097_152, quotaBytes: 1_073_741_824, games: [{ gameId: 5, title: 'Minecraft', bytes: 2_097_152 }] } },
 };
 
-const paths = ['/', '/login', '/register', '/library', '/library/add', '/library/:id', '/forgetPassword/sentCode', '/forgetPassword/resetPassword', '/recoverAccount/sentCode', '/recoverAccount/recover'];
+const paths = ['/', '/login', '/register', '/library', '/library/add', '/library/:id', '/medals', '/forgetPassword/sentCode', '/forgetPassword/resetPassword', '/recoverAccount/sentCode', '/recoverAccount/recover'];
 const meta: Meta = {
   title: 'Views/Account',
   parameters: { layout: 'fullscreen' },
@@ -143,6 +144,8 @@ export const Profile: StoryObj = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Recent achievements' });
     await canvas.findByText('2 MB of 1 GB used');
+    await canvas.findByText('Shelf');
+    expect(canvas.queryByText('RPG')).toBeNull();
     expect(canvas.getByRole('heading', { name: 'Ana Silva', level: 1 })).toBeInTheDocument();
   },
 };

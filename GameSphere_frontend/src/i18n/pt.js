@@ -1,6 +1,6 @@
 export default {
   nav: {
-    main: 'Navegação principal', footer: 'Rodapé', library: 'Biblioteca', profile: 'Perfil', signIn: 'Entrar', signUp: 'Criar conta',
+    main: 'Navegação principal', footer: 'Rodapé', library: 'Biblioteca', medals: 'Medalhas', profile: 'Perfil', signIn: 'Entrar', signUp: 'Criar conta',
     signOut: 'Terminar sessão', account: 'Menu da conta', language: 'Idioma', skip: 'Saltar para o conteúdo',
     toDark: 'Usar tema escuro', toLight: 'Usar tema claro', addGame: 'Adicionar jogo',
   },
@@ -269,7 +269,27 @@ export default {
       provider: 'Não foi possível ligar ao serviço ({code}).',
     },
   },
+  medals: {
+    title: 'Medalhas',
+    intro: 'Mostram o conjunto do que fizeste. Não dão XP.',
+    earned: '{done} de {total} ganhas.',
+    none: 'Ainda não tens medalhas. Chegam 3 jogos do mesmo género para a primeira.',
+    families: { library: 'Biblioteca', achievements: 'Conquistas', genres: 'Géneros' },
+    names: { games: 'Prateleira', hours: 'Conta-horas', achievements: 'Bloco a bloco', hard: 'Osso duro' },
+    values: {
+      games_one: '{count} jogo na biblioteca', games_other: '{count} jogos na biblioteca',
+      hours_one: '{count} hora jogada', hours_other: '{count} horas jogadas',
+      achievements_one: '{count} conquista concluída', achievements_other: '{count} conquistas concluídas',
+      hard_one: '{count} conquista difícil ou épica', hard_other: '{count} conquistas difíceis ou épicas',
+      genre_one: '{count} jogo deste género', genre_other: '{count} jogos deste género',
+    },
+    tiers: { none: 'Por ganhar', bronze: 'Bronze', silver: 'Prata', gold: 'Ouro' },
+    goals: 'Metas',
+    missing: 'Próxima: {tier}, com {goal}',
+    complete: 'Tens o nível mais alto.',
+  },
   profile: {
+    allMedals: 'Ver todas',
     tabs: {
       progress: 'Progresso',
       account: 'Conta',

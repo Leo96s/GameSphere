@@ -10,6 +10,7 @@ import Profile from '@/views/Profile/ProfilePage.vue';
 import AddGamePage from '@/features/library/AddGamePage.vue';
 import GamePage from '@/features/library/GamePage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
+import MedalsPage from '@/features/medals/MedalsPage.vue';
 import { getCurrentRole, getCurrentUser } from '@/services/authService';
 
 const getToken = () => getCurrentUser();
@@ -78,6 +79,12 @@ export const routes = [
     name: 'game',
     component: GamePage,
     props: (route) => ({ id: Number(route.params.id) }),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/medals',
+    name: 'medals',
+    component: MedalsPage,
     meta: { requiresAuth: true },
   },
   {
