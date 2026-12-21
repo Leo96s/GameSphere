@@ -53,6 +53,7 @@ export default {
     },
     sections: 'Game sections',
     back: 'Back to library',
+    switch: 'Switch game',
     xp: 'XP earned',
     upload: 'Upload save',
     errorTitle: 'We could not open this game',
@@ -190,7 +191,15 @@ export default {
       notHere: 'A store, game downloads and save editing.',
     },
   },
+  privacy: {
+    title: 'Privacy policy',
+    updated: 'Updated on {date}',
+    owner: 'Who is responsible',
+    contact: '{owner} is responsible for this data. For questions or requests, write to',
+    noContact: 'This site has no contact yet, because it is being tested. Do not enter real personal data here.',
+  },
   account: {
+    readPolicy: 'Read the policy (opens a new tab)',
     signInTitle: 'Sign in',
     signUpLede: 'Your library starts empty and private.',
     continueWith: 'Continue with',

@@ -28,6 +28,7 @@ public sealed class AccountAnonymizerTests : IClassFixture<PostgreSqlFixture>
         await using var context = CreateContext();
         var utcNow = DateTime.UtcNow;
         var user = CreateDeactivatedUser("expired@example.test", utcNow.AddDays(-31));
+        user.Gender = GameSphere_backend.Enums.Gender.FEMININO;
         context.Users.Add(user);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -41,6 +42,7 @@ public sealed class AccountAnonymizerTests : IClassFixture<PostgreSqlFixture>
         Assert.Equal("Deleted", persistedUser.FirstName);
         Assert.Equal(string.Empty, persistedUser.LastName);
         Assert.Null(persistedUser.Image);
+        Assert.Equal(GameSphere_backend.Enums.Gender.OUTRO, persistedUser.Gender);
         Assert.Null(persistedUser.UID);
         Assert.False(persistedUser.HasLocalPassword);
         Assert.Null(persistedUser.RecoveryCodeHash);

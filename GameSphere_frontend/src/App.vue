@@ -4,7 +4,8 @@
     <AppHeader />
 
     <main id="main" tabindex="-1" class="flex-grow outline-none">
-      <router-view/>
+      <!-- Another game is another page, so nothing typed or loaded for the previous one stays. -->
+      <router-view :key="String($route.params.id ?? '')" />
     </main>
 
     <AppFooter />

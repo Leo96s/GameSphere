@@ -22,7 +22,9 @@ const achievements = { total: 4, completed: 1, items: [
 ] };
 const save = (id: number, version: number, reader: string | null) =>
   ({ id, version, fileName: `stats-${version}.json`, sizeBytes: 51_200, uploadedAt: '2026-12-01T10:00:00Z', reader, metrics: {} });
+const other = { ...game, id: 7, title: 'Celeste', cardColor: 'pink' };
 const loaded: Routes = {
+  'get /library': { data: { items: [game, other], total: 2 } },
   'get /library/5': { data: game },
   'get /library/5/achievements': { data: achievements },
   'get /library/5/saves': { data: [save(12, 2, 'minecraft'), save(11, 1, 'minecraft')] },
@@ -54,6 +56,15 @@ const page = (routes: Routes) => () => {
   answerWith(routes);
   return { components: { GamePage }, template: '<GamePage :id="5" />' };
 };
+export const SwitchGame: StoryObj = {
+  render: page(loaded),
+  play: async ({ canvasElement }) => {
+    const switcher = within(await within(canvasElement).findByRole('navigation', { name: 'Switch game' }));
+    expect(switcher.getAllByRole('link')).toHaveLength(1);
+    expect(switcher.getByRole('link', { name: 'Celeste' })).toHaveAttribute('href', expect.stringContaining('/library/7'));
+  },
+};
+
 // Dialogs are drawn at the end of the document.
 const dialog = async () => within(await within(document.body).findByRole('dialog'));
 

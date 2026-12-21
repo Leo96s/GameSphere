@@ -132,11 +132,12 @@ public abstract class UserAccountTestBase : IAsyncLifetime
     protected sealed class CapturingEmailService : IEmailService
     {
         public string LastBody { get; private set; } = string.Empty;
+        public bool IsAvailable { get; set; } = true;
 
         public Task<bool> SendEmailAsync(string to, string subject, string body)
         {
             LastBody = body;
-            return Task.FromResult(true);
+            return Task.FromResult(IsAvailable);
         }
     }
 

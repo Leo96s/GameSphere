@@ -47,6 +47,8 @@ services:
       target: production
       args:
         VITE_API_BASE_URL: /api
+        VITE_PRIVACY_OWNER: ${PRIVACY_OWNER:-}
+        VITE_PRIVACY_EMAIL: ${PRIVACY_EMAIL:-}
     depends_on:
       api-prod:
         condition: service_started
