@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
+using GameSphere_backend.Features.Achievements;
 using Microsoft.Extensions.Options;
 
 namespace GameSphere_backend.Features.Catalog;
@@ -16,6 +17,8 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
     public const string HttpClientName = "igdb";
     public const int MaxGamesPerRequest = 500;
     private const int SearchResults = 10;
+    // IGDB can put bundles and expansions before the game itself, so more results are read than shown.
+    private const int SearchCandidates = 50;
     private const string Fields = "fields name,summary,first_release_date,genres.name,themes.name,cover.image_id;";
     private static readonly Uri TokenAddress = new("https://id.twitch.tv/oauth2/token");
     private static readonly Uri GamesAddress = new("https://api.igdb.com/v4/games");
@@ -35,11 +38,14 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
     private Token? _token;
 
-    public Task<IReadOnlyList<CatalogGameDetails>> SearchAsync(string title, CancellationToken cancellationToken)
+    /// <summary>Finds games by title. The ones with exactly that title come first.</summary>
+    public async Task<IReadOnlyList<CatalogGameDetails>> SearchAsync(string title, CancellationToken cancellationToken)
     {
         // The title goes inside quotes, so it cannot have the characters that end or escape them.
         var text = new string(title.Select(character => character is '"' or '\\' || char.IsControl(character) ? ' ' : character).ToArray());
-        return QueryAsync($"search \"{text.Trim()}\"; {Fields} where version_parent = null; limit {SearchResults};", cancellationToken);
+        var games = await QueryAsync($"search \"{text.Trim()}\"; {Fields} where version_parent = null; limit {SearchCandidates};", cancellationToken);
+        var name = GameKeys.Simplify(title);
+        return games.OrderByDescending(game => GameKeys.Simplify(game.Title) == name).Take(SearchResults).ToList();
     }
 
     public Task<IReadOnlyList<CatalogGameDetails>> FindAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken) =>

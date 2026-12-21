@@ -87,6 +87,20 @@ public sealed class CatalogTests : UserAccountTestBase, IClassFixture<PostgreSql
     }
 
     [Fact]
+    public async Task Same_title_comes_first_even_when_the_catalogue_sends_it_last()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var extras = Enumerable.Range(1, 11).Select(number => $"{{\"id\":{_gameId + number * 1000},\"name\":\"Zelda: Wild Extra {number}\"}}");
+        _igdb.Games = $"[{string.Join(',', extras)},{{\"id\":{_gameId},\"name\":\"Zelda: Wild\"}}]";
+
+        var games = await SearchAsync(owner, "zelda wild");
+
+        Assert.Equal(10, games.Length);
+        Assert.Equal("Zelda: Wild", games[0].GetProperty("title").GetString());
+        Assert.Equal("Zelda: Wild Extra 1", games[1].GetProperty("title").GetString());
+    }
+
+    [Fact]
     public async Task Title_cannot_change_the_query()
     {
         var (owner, _) = await SeedUsersAsync();

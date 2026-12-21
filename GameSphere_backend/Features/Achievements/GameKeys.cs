@@ -24,7 +24,7 @@ public sealed class GameKeys(SaveReaderCatalog readers)
     public bool IsKnownGame(string key) => readers.GameIds.Contains(key);
 
     /// <summary>Ignores case, accents and punctuation: "Pokémon: Red" and "pokemon red" are the same game.</summary>
-    private static string Simplify(string title)
+    public static string Simplify(string title)
     {
         var letters = title.Normalize(NormalizationForm.FormD)
             .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
