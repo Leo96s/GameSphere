@@ -4,6 +4,7 @@
       <p class="max-w-[62ch]">{{ t('footer.about') }}</p>
       <!-- Required by the terms of the catalogue: visible, fixed, with a link. -->
       <p>{{ t('footer.credit') }} <a href="https://www.igdb.com" rel="noopener" class="text-foreground underline underline-offset-3">IGDB.com</a></p>
+      <p><router-link to="/privacy" class="text-foreground underline underline-offset-3">{{ t('privacy.title') }}</router-link></p>
     </div>
   </footer>
 </template>

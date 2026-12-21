@@ -56,6 +56,9 @@ test('visitor creates an account, signs in and changes the profile', async () =>
   try {
     const page = await context.newPage();
     await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'Privacy policy' }).click();
+    await page.getByRole('heading', { name: 'What we keep and why' }).waitFor();
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('main').getByRole('link', { name: 'Create account' }).click();
     await page.getByLabel('First name').fill('E2E');
     await page.getByLabel('Last name').fill('Player');
@@ -161,6 +164,17 @@ test('user adds a game, updates its save and removes it', async () => {
     await page.getByRole('button', { name: 'Delete version 1' }).click();
     await page.getByRole('button', { name: 'Delete version', exact: true }).click();
     await page.getByText('v1', { exact: true }).waitFor({ state: 'detached' });
+
+    await expectJson(await context.request.post(`${baseUrl}/api/library`, { data: { title: 'Celeste' } }), 201);
+    await page.reload();
+    await page.getByRole('navigation', { name: 'Switch game' }).getByRole('link', { name: 'Celeste' }).click();
+    await page.getByRole('heading', { name: 'Celeste', level: 1 }).waitFor();
+    await page.getByRole('tab', { name: 'Details' }).click();
+    assert.equal(await page.getByLabel('Title').inputValue(), 'Celeste');
+    await page.getByRole('button', { name: 'Remove game' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove game' }).click();
+    await page.waitForURL('**/library');
+    await page.getByRole('link', { name: 'Minecraft', exact: true }).click();
 
     await page.getByRole('tab', { name: 'Details' }).click();
     await page.getByRole('button', { name: 'Remove game' }).click();

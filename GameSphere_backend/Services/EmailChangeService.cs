@@ -114,12 +114,12 @@ public sealed class EmailChangeService : IEmailChangeService
         user.AuthVersion++;
         await _context.SaveChangesAsync();
 
-        await NotifyEmailChangedAsync(previousEmail, newEmail);
+        await NotifyEmailChangedAsync(user.Id, previousEmail, newEmail);
 
         return new ServiceResponse<bool> { Success = true, Data = true, Message = "Email changed successfully.", Type = "Ok" };
     }
 
-    private async Task NotifyEmailChangedAsync(string previousEmail, string newEmail)
+    private async Task NotifyEmailChangedAsync(int userId, string previousEmail, string newEmail)
     {
         const string subject = "Email changed";
         const string body = "<h3>Email changed</h3><p>Your GameSphere account email was changed. If this was not you, contact support.</p>";
@@ -128,7 +128,7 @@ public sealed class EmailChangeService : IEmailChangeService
         var newNotified = await _emailService.SendEmailAsync(newEmail, subject, body);
         if (!previousNotified || !newNotified)
         {
-            _logger.LogError("Email change notification delivery failed for {PreviousEmail} -> {NewEmail}.", previousEmail, newEmail);
+            _logger.LogError("Email change notification delivery failed for user {UserId}.", userId);
         }
     }
 

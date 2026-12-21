@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/vue3';
+import { vueRouter } from 'storybook-vue3-router';
 import AppFooter from '../../../layout/AppFooter.vue';
 
 const meta: Meta<typeof AppFooter> = {
   title: 'Layout/Footer',
   component: AppFooter,
+  decorators: [vueRouter(['/', '/privacy'].map((path) => ({ path, component: { template: '<div />' } })))],
   parameters: {
     layout: 'fullscreen',
   },

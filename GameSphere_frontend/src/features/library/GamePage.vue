@@ -18,6 +18,7 @@ import {
 import AchievementRow, { type Achievement } from "./AchievementRow.vue"
 import AchievementsTab from "./AchievementsTab.vue"
 import DetailsTab from "./DetailsTab.vue"
+import GameSwitcher from "./GameSwitcher.vue"
 import HoursTab from "./HoursTab.vue"
 import SavesTab from "./SavesTab.vue"
 
@@ -121,7 +122,10 @@ onUnmounted(() => {
   <article v-else>
     <header class="hero" :style="{ '--face': `var(--card-${game.cardColor})`, '--ink': game.cardColor === 'orange' ? 'var(--card-ink-dark)' : 'var(--card-ink)' }">
       <div class="mx-auto max-w-[1200px] px-4 pt-3 pb-8 sm:px-8">
-        <RouterLink to="/library" class="mb-3 inline-flex min-h-11 items-center gap-2 font-semibold hover:underline"><ArrowLeftIcon class="size-5" aria-hidden="true" />{{ t('library.title') }}</RouterLink>
+        <div class="mb-3 flex min-h-12 flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <RouterLink to="/library" class="inline-flex min-h-11 items-center gap-2 font-semibold hover:underline"><ArrowLeftIcon class="size-5" aria-hidden="true" />{{ t('library.title') }}</RouterLink>
+          <GameSwitcher :game-id="id" />
+        </div>
         <div class="grid items-center gap-6 md:grid-cols-[250px_minmax(0,1fr)] md:gap-12">
           <div class="slot w-[170px] rounded-xl p-4 md:w-auto" aria-hidden="true">
             <MemoryCard :title="game.title" :color="game.cardColor" :cover-url="game.coverUrl" :completed="achievements?.completed" :total="achievements?.total" />

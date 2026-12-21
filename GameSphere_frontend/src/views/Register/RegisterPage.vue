@@ -63,6 +63,7 @@ const onSubmit = submit(async (values) => {
             </FormControl>
             <FormLabel>{{ t('account.policy') }}</FormLabel>
           </div>
+          <RouterLink to="/privacy" target="_blank" class="link justify-self-start text-sm">{{ t('account.readPolicy') }}</RouterLink>
           <FormMessage />
         </FormItem>
       </FormField>

@@ -53,6 +53,7 @@ export default {
     },
     sections: 'Secções do jogo',
     back: 'Voltar à biblioteca',
+    switch: 'Trocar de jogo',
     xp: 'XP ganho',
     upload: 'Carregar save',
     errorTitle: 'Não conseguimos abrir este jogo',
@@ -190,7 +191,15 @@ export default {
       notHere: 'Loja, descarga de jogos e edição de saves.',
     },
   },
+  privacy: {
+    title: 'Política de privacidade',
+    updated: 'Atualizada em {date}',
+    owner: 'Quem é responsável',
+    contact: '{owner} é responsável por estes dados. Para perguntas ou pedidos, escreve para',
+    noContact: 'Este site ainda não tem um contacto definido, porque está em testes. Não coloques aqui dados pessoais reais.',
+  },
   account: {
+    readPolicy: 'Ler a política (abre outro separador)',
     signInTitle: 'Entrar',
     signUpLede: 'A tua biblioteca começa vazia e privada.',
     continueWith: 'Continuar com',

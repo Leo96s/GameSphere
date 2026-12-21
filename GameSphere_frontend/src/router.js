@@ -5,6 +5,7 @@ import Landing from '@/views/Landing/LandingPage.vue';
 import Login from '@/views/Login/LoginPage.vue';
 import RequestCodePage from '@/views/Login/RequestCodePage.vue';
 import UseCodePage from '@/views/Login/UseCodePage.vue';
+import PrivacyPage from '@/views/Privacy/PrivacyPage.vue';
 import RegisterPage from '@/views/Register/RegisterPage.vue';
 import Profile from '@/views/Profile/ProfilePage.vue';
 import AddGamePage from '@/features/library/AddGamePage.vue';
@@ -61,6 +62,11 @@ export const routes = [
       default: RegisterPage,
       footer: AppFooter,
     },
+  },
+  {
+    path: '/privacy',
+    name: 'privacy',
+    component: PrivacyPage,
   },
   {
     path: '/library',

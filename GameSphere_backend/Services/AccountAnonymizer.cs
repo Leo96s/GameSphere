@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using GameSphere_backend.Data;
+using GameSphere_backend.Enums;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,7 @@ public sealed class AccountAnonymizer : IAccountAnonymizer
             user.FirstName = "Deleted";
             user.LastName = string.Empty;
             user.Image = null;
+            user.Gender = Gender.OUTRO;
             user.UID = null;
             user.HashedPassword = BCrypt.Net.BCrypt.EnhancedHashPassword(
                 Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
