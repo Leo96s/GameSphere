@@ -271,6 +271,16 @@ export default {
       provider: 'Não foi possível ligar ao serviço ({code}).',
     },
   },
+  import: {
+    title: 'Importar da Steam', link: 'Importar vários jogos da Steam',
+    lede: 'Escolhe os jogos que entram na biblioteca, com capa, ficha e horas. Os saves envias depois, em cada jogo.',
+    none: 'A tua conta da Steam não tem jogos.', allThere: 'Todos os teus jogos da Steam já estão na biblioteca.',
+    hidden_one: '{count} jogo já está na biblioteca e não aparece aqui.', hidden_other: '{count} jogos já estão na biblioteca e não aparecem aqui.',
+    chooseShown_one: 'Escolher o {count} mostrado', chooseShown_other: 'Escolher os {count} mostrados', clearShown: 'Tirar os mostrados',
+    chosen_one: '{count} jogo escolhido', chosen_other: '{count} jogos escolhidos',
+    submit: 'Juntar à biblioteca', progress: '{done} de {total} jogos tratados',
+    added_one: '{count} jogo entrou na biblioteca', added_other: '{count} jogos entraram na biblioteca',
+  },
   steam: {
     hint: 'Traz as horas dos teus jogos. Não serve para entrares no GameSphere.',
     explain: 'Entras no site da Steam e voltas aqui. Nunca vemos a tua palavra-passe. Lemos só os teus jogos e as horas de cada um, quando pedes, quando juntas um jogo e duas vezes por dia.',

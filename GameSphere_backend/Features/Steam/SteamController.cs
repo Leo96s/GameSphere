@@ -10,7 +10,7 @@ namespace GameSphere_backend.Features.Steam;
 [ApiController]
 [Route("api/steam")]
 [Authorize(Policy = ActiveUserRequirement.PolicyName)]
-public sealed class SteamController(SteamService steam) : FeatureController
+public sealed class SteamController(SteamService steam, SteamImporter importer) : FeatureController
 {
     private const int MaxAnswerBytes = 8 * 1024;
 
@@ -41,6 +41,11 @@ public sealed class SteamController(SteamService steam) : FeatureController
     [HttpGet("games")]
     [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Games(CancellationToken cancellationToken) => ToActionResult(await steam.ListGamesAsync(CurrentUserId, cancellationToken));
+
+    [HttpPost("import")]
+    [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
+    public async Task<IActionResult> Import([FromBody] SteamImportRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await importer.ImportAsync(CurrentUserId, request.AppIds!, cancellationToken));
 
     [HttpPut("games/{appId:int}/library/{gameId:int}")]
     [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]

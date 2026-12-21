@@ -144,7 +144,8 @@ onUnmounted(() => {
 <template>
   <section class="mx-auto w-full max-w-[1000px] px-4 py-8 sm:px-8">
     <h1 class="text-4xl font-black sm:text-5xl">{{ t('add.title') }}</h1>
-    <p class="mt-2 mb-8 text-lg text-muted-foreground">{{ t('add.lede') }}</p>
+    <p class="mt-2 text-lg text-muted-foreground">{{ t('add.lede') }}</p>
+    <p class="mt-1 mb-8"><RouterLink to="/library/import" class="link">{{ t('import.link') }}</RouterLink></p>
 
     <div class="grid gap-10">
       <section class="grid gap-3" aria-labelledby="add-save">

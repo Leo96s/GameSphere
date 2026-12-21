@@ -41,7 +41,8 @@ onMounted(async () => {
     <p v-if="updated !== null">{{ tn('steam.updated', updated) }} {{ t('steam.otherTitles') }}</p>
     <Notice v-if="failure" variant="error" class="w-full">{{ failure }}</Notice>
     <div v-if="isDone" class="flex flex-wrap gap-3">
-      <Button v-if="isLinked" as-child size="lg"><RouterLink to="/library">{{ t('steam.toLibrary') }}</RouterLink></Button>
+      <Button v-if="isLinked" as-child size="lg"><RouterLink to="/library/import">{{ t('import.link') }}</RouterLink></Button>
+      <Button v-if="isLinked" as-child size="lg" variant="outline"><RouterLink to="/library">{{ t('steam.toLibrary') }}</RouterLink></Button>
       <Button as-child size="lg" variant="outline"><RouterLink to="/profile?tab=account">{{ t('steam.toAccount') }}</RouterLink></Button>
     </div>
   </section>

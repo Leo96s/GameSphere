@@ -8,6 +8,7 @@ import UseCodePage from '@/views/Login/UseCodePage.vue';
 import PrivacyPage from '@/views/Privacy/PrivacyPage.vue';
 import RegisterPage from '@/views/Register/RegisterPage.vue';
 import Profile from '@/views/Profile/ProfilePage.vue';
+import SteamImportPage from '@/features/library/SteamImportPage.vue';
 import SteamLinkPage from '@/views/Profile/SteamLinkPage.vue';
 import AddGamePage from '@/features/library/AddGamePage.vue';
 import GamePage from '@/features/library/GamePage.vue';
@@ -79,6 +80,12 @@ export const routes = [
     path: '/library/add',
     name: 'addGame',
     component: AddGamePage,
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/library/import',
+    name: 'importGames',
+    component: SteamImportPage,
     meta: { requiresAuth: true },
   },
   {

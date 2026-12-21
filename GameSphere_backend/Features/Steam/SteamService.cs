@@ -53,9 +53,18 @@ public sealed class SteamService(
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public Task<ServiceResponse<IReadOnlyList<SteamGame>>> ListGamesAsync(int userId, CancellationToken cancellationToken) =>
-        WithGamesAsync(userId, games => Task.FromResult(FeatureResponse.Ok<IReadOnlyList<SteamGame>>(
-            games.OrderBy(game => game.Name, StringComparer.OrdinalIgnoreCase).ToList())), cancellationToken);
+    public Task<ServiceResponse<IReadOnlyList<SteamGameDto>>> ListGamesAsync(int userId, CancellationToken cancellationToken) =>
+        WithGamesAsync(userId, async games =>
+        {
+            var entries = await context.LibraryEntries.Where(entry => entry.UserId == userId)
+                .Select(entry => new { entry.SteamAppId, entry.Title }).ToListAsync(cancellationToken);
+            var ids = entries.Select(entry => entry.SteamAppId).ToHashSet();
+            var titles = entries.Select(entry => Simplify(entry.Title)).ToHashSet();
+            return FeatureResponse.Ok<IReadOnlyList<SteamGameDto>>(games
+                .OrderBy(game => game.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(game => new SteamGameDto(game.AppId, game.Name, game.Minutes, ids.Contains(game.AppId) || titles.Contains(Simplify(game.Name))))
+                .ToList());
+        }, cancellationToken);
 
     /// <summary>Uses the hours of a Steam game for a game of the library, whatever their titles are.</summary>
     public async Task<ServiceResponse<LibraryEntryDto>> ChooseGameAsync(int userId, int gameId, int appId, CancellationToken cancellationToken)
@@ -141,7 +150,7 @@ public sealed class SteamService(
         }
     }
 
-    private async Task<ServiceResponse<T>> WithGamesAsync<T>(
+    internal async Task<ServiceResponse<T>> WithGamesAsync<T>(
         int userId, Func<IReadOnlyList<SteamGame>, Task<ServiceResponse<T>>> use, CancellationToken cancellationToken)
     {
         if (await context.SteamAccounts.AsNoTracking().SingleOrDefaultAsync(Of(userId), cancellationToken) is not { } account)
@@ -198,5 +207,5 @@ public sealed class SteamService(
     private static Expression<Func<SteamAccount, bool>> Of(int userId) => account => account.UserId == userId;
 
     /// <summary>Steam names can have trademark signs, which nobody types in a title.</summary>
-    private static string Simplify(string title) => GameKeys.Simplify(string.Concat(title.Where(character => character is not ('™' or '®' or '©'))));
+    internal static string Simplify(string title) => GameKeys.Simplify(string.Concat(title.Where(character => character is not ('™' or '®' or '©'))));
 }

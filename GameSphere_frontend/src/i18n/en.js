@@ -271,6 +271,16 @@ export default {
       provider: 'We could not reach the service ({code}).',
     },
   },
+  import: {
+    title: 'Import from Steam', link: 'Import several games from Steam',
+    lede: 'Choose the games to add to your library, with cover, details and hours. You send the saves later, in each game.',
+    none: 'Your Steam account has no games.', allThere: 'All your Steam games are already in the library.',
+    hidden_one: '{count} game is already in your library and is not shown here.', hidden_other: '{count} games are already in your library and are not shown here.',
+    chooseShown_one: 'Choose the {count} shown', chooseShown_other: 'Choose the {count} shown', clearShown: 'Clear the ones shown',
+    chosen_one: '{count} game chosen', chosen_other: '{count} games chosen',
+    submit: 'Add to library', progress: '{done} of {total} games done',
+    added_one: '{count} game added to your library', added_other: '{count} games added to your library',
+  },
   steam: {
     hint: 'Brings the hours of your games. You cannot use it to sign in to GameSphere.',
     explain: 'You sign in on the Steam site and come back here. We never see your password. We only read your games and their hours, when you ask, when you add a game and twice a day.',
