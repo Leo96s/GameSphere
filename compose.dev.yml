@@ -23,6 +23,8 @@ services:
       EmailSettings__Username: ${SMTP_USERNAME:?SMTP_USERNAME is required}
       EmailSettings__Password: ${SMTP_PASSWORD:?SMTP_PASSWORD is required}
       EmailSettings__EnableSSL: ${SMTP_ENABLE_SSL:?SMTP_ENABLE_SSL is required}
+      Saves__StoragePath: /data/saves
+      Saves__DefaultQuotaBytes: ${SAVES_DEFAULT_QUOTA_BYTES:-1073741824}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -33,6 +35,7 @@ services:
       - api-dev-bin:/src/bin
       - api-dev-obj:/src/obj
       - nuget-packages:/root/.nuget/packages
+      - saves-dev:/data/saves
 
   frontend-dev:
     build:
@@ -64,3 +67,4 @@ volumes:
   api-dev-obj:
   frontend-node-modules:
   nuget-packages:
+  saves-dev:

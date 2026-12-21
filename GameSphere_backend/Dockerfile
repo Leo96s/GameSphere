@@ -25,6 +25,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish ./
+# A new volume mounted here inherits this owner.
+RUN mkdir -p /data/saves && chown app:app /data/saves
 EXPOSE 8080
 USER app
 ENTRYPOINT ["dotnet", "GameSphere_backend.dll"]

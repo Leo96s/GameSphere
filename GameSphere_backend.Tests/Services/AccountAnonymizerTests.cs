@@ -31,7 +31,7 @@ public sealed class AccountAnonymizerTests : IClassFixture<PostgreSqlFixture>
         context.Users.Add(user);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var anonymizer = new AccountAnonymizer(context);
+        var anonymizer = new AccountAnonymizer(context, new InMemorySaveStorage());
         var count = await anonymizer.AnonymizeExpiredAccountsAsync(utcNow, CancellationToken.None);
 
         Assert.Equal(1, count);
@@ -55,7 +55,7 @@ public sealed class AccountAnonymizerTests : IClassFixture<PostgreSqlFixture>
         context.Users.Add(user);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var anonymizer = new AccountAnonymizer(context);
+        var anonymizer = new AccountAnonymizer(context, new InMemorySaveStorage());
         var count = await anonymizer.AnonymizeExpiredAccountsAsync(utcNow, CancellationToken.None);
 
         Assert.Equal(0, count);
@@ -73,7 +73,7 @@ public sealed class AccountAnonymizerTests : IClassFixture<PostgreSqlFixture>
         context.Users.Add(user);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var anonymizer = new AccountAnonymizer(context);
+        var anonymizer = new AccountAnonymizer(context, new InMemorySaveStorage());
         var firstRunCount = await anonymizer.AnonymizeExpiredAccountsAsync(utcNow, CancellationToken.None);
         Assert.Equal(1, firstRunCount);
 

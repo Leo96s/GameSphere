@@ -1,5 +1,6 @@
 using GameSphere_backend.Data;
 using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Http;
 using GameSphere_backend.Authorization;
 using GameSphere_backend.Interfaces;
@@ -102,10 +103,20 @@ builder.Services.AddScoped<IAuthorizationHandler, ActiveUserAuthorizationHandler
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddLibraryFeature();
+builder.Services.AddSavesFeature(config, builder.Environment);
 
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, _) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+        }
+
+        return ValueTask.CompletedTask;
+    };
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -238,9 +249,10 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseMiddleware<OriginProtectionMiddleware>();
 app.UseCors("App");
-app.UseRateLimiter();
 
 app.UseAuthentication();
+// After authentication, because uploads are limited for each user.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllerRoute(
