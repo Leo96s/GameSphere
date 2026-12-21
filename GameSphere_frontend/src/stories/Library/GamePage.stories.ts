@@ -28,6 +28,7 @@ const loaded: Routes = {
   'get /library/5': { data: game },
   'get /library/5/achievements': { data: achievements },
   'get /library/5/saves': { data: [save(12, 2, 'minecraft'), save(11, 1, 'minecraft')] },
+  'get /steam': { data: { isAvailable: true, isLinked: false, syncedAt: null } },
   'get /library/progress': { data: { xp: 150, level: 1, xpInLevel: 150, xpForNextLevel: 200, completed: 2 } },
 };
 const nothing: Routes = {
@@ -166,6 +167,60 @@ export const Hours: StoryObj = {
     await canvas.findByText('120 h');
     // The answer to a change has no progress, and the page keeps the one it had.
     expect(canvas.getByText('1 / 4')).toBeInTheDocument();
+  },
+};
+
+const withSource = (selectedSource: string, minutes: number) => ({ ...game, progress: null, playTime: { ...game.playTime, minutes, selectedSource } });
+
+export const ChooseWhichHoursCount: StoryObj = {
+  render: page({ ...loaded, 'put /library/5/hours/source': ({ body }) => body.source === 'file' ? { data: withSource('file', 6000) } : { status: 500 } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Hours' }));
+    const typed = canvas.getByRole('radio', { name: /Typed by you/ });
+    const file = canvas.getByRole('radio', { name: /Read from a file/ });
+    expect(typed).toBeChecked();
+    await userEvent.click(file);
+    await waitFor(() => expect(file).toBeEnabled());
+    expect(file).toBeChecked();
+
+    // The server refuses the next change, so the choice goes back.
+    await userEvent.click(typed);
+    await canvas.findByRole('alert');
+    await waitFor(() => expect(file).toBeChecked());
+    await canvas.findByRole('link', { name: 'Go to linked accounts' });
+  },
+};
+
+export const ChooseSteamGame: StoryObj = {
+  render: page({
+    ...loaded,
+    'get /steam': { data: { isAvailable: true, isLinked: true, syncedAt: null } },
+    'get /steam/games': { data: [{ appId: 10, name: 'Counter-Strike', minutes: 600 }, { appId: 20, name: 'Minecraft Dungeons', minutes: 90 }] },
+    'put /steam/games/20/library/5': { data: { ...game, progress: null, playTime: { minutes: 90, selectedSource: 'steam', sources: [{ source: 'steam', minutes: 90, recordedAt: '2026-12-01T10:00:00Z' }] } } },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Hours' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Choose Steam game' }));
+    await userEvent.type(await canvas.findByLabelText('Search your Steam games'), 'dungeons');
+    expect(canvas.queryByText('Counter-Strike')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: /Use\s*Minecraft Dungeons/ }));
+    expect(await canvas.findByRole('radio', { name: /Steam/ })).toBeChecked();
+  },
+};
+
+export const SteamHidesTheGames: StoryObj = {
+  render: page({
+    ...loaded,
+    'get /steam': { data: { isAvailable: true, isLinked: true, syncedAt: null } },
+    'get /steam/games': { status: 409, data: { code: 'steam_private' } },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Hours' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Choose Steam game' }));
+    await canvas.findByText(/set "Game details" to public/);
   },
 };
 

@@ -54,6 +54,10 @@ export const downloadSave = async (gameId, saveId) =>
 export const setHours = async (gameId, minutes) =>
   (await api.put(`/library/${gameId}/hours`, { minutes }, { timeout: LIBRARY_TIMEOUT })).data;
 
+/** Chooses which of the known hours count. */
+export const chooseHours = async (gameId, source) =>
+  (await api.put(`/library/${gameId}/hours/source`, { source }, { timeout: LIBRARY_TIMEOUT })).data;
+
 export const searchCatalog = async (title, signal) =>
   (await api.get('/catalog/games', { params: { title }, signal, timeout: CATALOG_TIMEOUT })).data;
 

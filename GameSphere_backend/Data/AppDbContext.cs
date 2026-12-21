@@ -2,6 +2,7 @@ using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Saves;
+using GameSphere_backend.Features.Steam;
 using GameSphere_backend.Models.BackendModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,8 @@ public class AppDbContext : DbContext
     public DbSet<GameAchievement> GameAchievements { get; set; }
 
     public DbSet<EarnedAchievement> EarnedAchievements { get; set; }
+
+    public DbSet<SteamAccount> SteamAccounts { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

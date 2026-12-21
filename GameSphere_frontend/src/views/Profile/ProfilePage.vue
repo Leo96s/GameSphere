@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue"
-import { RouterLink } from "vue-router"
+import { RouterLink, useRoute } from "vue-router"
 import LevelBar from "@/components/game/LevelBar.vue"
 import { Button } from "@/components/ui/button"
 import { Notice } from "@/components/ui/notice"
@@ -19,8 +19,9 @@ import EmailForm from "./EmailForm.vue"
 import LinkedAccounts from "./LinkedAccounts.vue"
 import PasswordForm from "./PasswordForm.vue"
 import PersonalDataForm from "./PersonalDataForm.vue"
+import SteamSection from "./SteamSection.vue"
 
-const tab = ref("progress")
+const tab = ref(useRoute().query.tab === "account" ? "account" : "progress")
 const tabs = computed(() => ["progress", "account"].map((value) => ({ value, label: t(`profile.tabs.${value}`) })))
 
 /* The parts load on their own, so a failure in one does not hide the others. */
@@ -136,6 +137,7 @@ const updateUser = (answer: unknown) => {
           <PasswordForm :user-id="userRequest.data.value.id" />
           <EmailForm :user-id="userRequest.data.value.id" />
           <LinkedAccounts :email="userRequest.data.value.email" />
+          <SteamSection />
           <DeactivateAccount :user-id="userRequest.data.value.id" />
         </div>
         <Skeleton v-else-if="userRequest.isSlow.value" class="h-80" />

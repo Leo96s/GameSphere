@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref, useId } from "vue"
+import { ref, useId, watch } from "vue"
 import { FileIcon } from "lucide-vue-next"
 import { toast } from "vue-sonner"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Notice } from "@/components/ui/notice"
 import { formatDate, formatHours, t } from "@/i18n"
-import { errorMessage, importHours, setHours } from "@/services/libraryService"
+import { chooseHours, errorMessage, importHours, setHours } from "@/services/libraryService"
+import { chooseSteamGame } from "@/services/steamService"
 import HoursFields from "./HoursFields.vue"
+import SteamHours from "./SteamHours.vue"
 
 type PlayTime = { minutes: number | null; selectedSource: string | null; sources: { source: string; minutes: number; recordedAt: string }[] }
 const props = defineProps<{ gameId: number; playTime: PlayTime }>()
@@ -19,6 +21,8 @@ const minutes = ref<string | number>(typed == null ? "" : typed % 60)
 const fields = ref<InstanceType<typeof HoursFields> | null>(null)
 const isSaving = ref(false)
 const failure = ref("")
+const selected = ref(props.playTime.selectedSource)
+watch(() => props.playTime.selectedSource, (source) => { selected.value = source })
 
 const save = async (request: () => Promise<unknown>) => {
   isSaving.value = true
@@ -31,6 +35,12 @@ const save = async (request: () => Promise<unknown>) => {
   } finally {
     isSaving.value = false
   }
+}
+
+const choose = async () => {
+  await save(() => chooseHours(props.gameId, selected.value))
+  // After a failure the old choice still counts, so the page must show it.
+  if (failure.value) selected.value = props.playTime.selectedSource
 }
 
 const submit = () => {
@@ -48,23 +58,29 @@ const pick = (event: Event) => {
 
 <template>
   <div class="grid max-w-2xl gap-6">
-    <ul v-if="playTime.sources.length" class="divide-y rounded-lg border bg-card">
-      <li v-for="item in playTime.sources" :key="item.source" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div>
-          <p class="font-semibold">{{ t(`game.sources.${item.source}`) }}<template v-if="item.source === playTime.selectedSource">, {{ t('game.counts') }}</template></p>
-          <p class="text-sm text-muted-foreground">{{ formatDate(item.recordedAt) }}</p>
-        </div>
-        <strong class="text-xl font-extrabold">{{ formatHours(item.minutes) }}</strong>
-      </li>
-    </ul>
+    <fieldset v-if="playTime.sources.length" :disabled="isSaving">
+      <legend class="mb-3 text-xl font-extrabold">{{ t('game.whichCounts') }}</legend>
+      <div class="divide-y rounded-lg border bg-card">
+        <label v-for="item in playTime.sources" :key="item.source" class="flex cursor-pointer items-center gap-3 px-4 py-3">
+          <input v-model="selected" type="radio" class="size-5 shrink-0 accent-primary" :name="`${id}-source`" :value="item.source" @change="choose">
+          <span class="grow">
+            <span class="block font-semibold">{{ t(`game.sources.${item.source}`) }}</span>
+            <span class="block text-sm text-muted-foreground">{{ formatDate(item.recordedAt) }}</span>
+          </span>
+          <strong class="text-xl font-extrabold">{{ formatHours(item.minutes) }}</strong>
+        </label>
+      </div>
+      <p v-if="playTime.sources.length > 1" class="mt-3 text-sm text-muted-foreground">{{ t('game.sourcesHint') }}</p>
+    </fieldset>
     <p v-else>{{ t('game.noHours') }}</p>
-    <p v-if="playTime.sources.length > 1" class="text-sm text-muted-foreground">{{ t('game.sourcesHint') }}</p>
 
     <Notice v-if="failure" variant="error">{{ failure }}</Notice>
     <form class="grid justify-items-start gap-4" novalidate @submit.prevent="submit">
       <HoursFields ref="fields" v-model:hours="hours" v-model:minutes="minutes" />
       <Button type="submit" size="lg" :disabled="isSaving">{{ t('game.saveHours') }}</Button>
     </form>
+
+    <SteamHours :has-hours="playTime.sources.some(({ source }) => source === 'steam')" :disabled="isSaving" @choose="(appId) => save(() => chooseSteamGame(appId, gameId))" />
 
     <section class="grid justify-items-start gap-3">
       <h2 class="text-xl font-extrabold">{{ t('game.importTitle') }}</h2>

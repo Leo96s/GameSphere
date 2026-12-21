@@ -69,6 +69,8 @@ public sealed class AccountAnonymizer : IAccountAnonymizer
             // Same transaction as the anonymization; the database removes what belongs to each game.
             _context.LibraryEntries.RemoveRange(
                 await _context.LibraryEntries.Where(entry => userIds.Contains(entry.UserId)).ToListAsync(cancellationToken));
+            _context.SteamAccounts.RemoveRange(
+                await _context.SteamAccounts.Where(account => userIds.Contains(account.UserId)).ToListAsync(cancellationToken));
             await _context.SaveChangesAsync(cancellationToken);
         }
 

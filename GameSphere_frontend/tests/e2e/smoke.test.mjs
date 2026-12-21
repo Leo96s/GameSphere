@@ -34,6 +34,11 @@ test('Docker stack serves the frontend and protects the API', async () => {
     assert.equal(headers['x-content-type-options'], 'nosniff');
     assert.equal(headers['x-frame-options'], 'DENY');
     assert.match(headers['content-security-policy'], /frame-ancestors 'self'/);
+
+    // Steam puts the identifier of the account in this address, so it must not reach other requests.
+    const steamResponse = await context.request.get(`${baseUrl}/profile/steam?state=x`);
+    assert.equal(steamResponse.headers()['referrer-policy'], 'no-referrer');
+    assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin');
   } finally {
     await context.close();
     await browser.close();

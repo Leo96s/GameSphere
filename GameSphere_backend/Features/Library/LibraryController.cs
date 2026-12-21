@@ -44,6 +44,10 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
     public async Task<IActionResult> SetHours(int id, [FromBody] SetPlayTimeRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await playTime.SetAsync(CurrentUserId, id, request.Minutes!.Value, cancellationToken));
 
+    [HttpPut("{id:int}/hours/source")]
+    public async Task<IActionResult> SelectHours(int id, [FromBody] SelectPlayTimeRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await playTime.SelectAsync(CurrentUserId, id, request.Source!.Value, cancellationToken));
+
     [HttpPost("{id:int}/hours/import")]
     [RequestSizeLimit(ImportRequestLimit)]
     public async Task<IActionResult> ImportHours(int id, IFormFile file, CancellationToken cancellationToken) =>

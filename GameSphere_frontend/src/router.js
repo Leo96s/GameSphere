@@ -8,6 +8,7 @@ import UseCodePage from '@/views/Login/UseCodePage.vue';
 import PrivacyPage from '@/views/Privacy/PrivacyPage.vue';
 import RegisterPage from '@/views/Register/RegisterPage.vue';
 import Profile from '@/views/Profile/ProfilePage.vue';
+import SteamLinkPage from '@/views/Profile/SteamLinkPage.vue';
 import AddGamePage from '@/features/library/AddGamePage.vue';
 import GamePage from '@/features/library/GamePage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
@@ -101,6 +102,12 @@ export const routes = [
       default: Profile,
       footer: AppFooter,
     },
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/profile/steam',
+    name: 'steamLink',
+    component: SteamLinkPage,
     meta: { requiresAuth: true },
   },
   {

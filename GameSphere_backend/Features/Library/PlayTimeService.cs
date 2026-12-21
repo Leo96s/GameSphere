@@ -49,20 +49,32 @@ public sealed class PlayTimeService(AppDbContext context, LibraryService library
             : await RecordAsync(entry, PlayTimeSource.File, row.Minutes, cancellationToken);
     }
 
+    /// <summary>Chooses which of the known hours count. The others stay, and are never added.</summary>
+    public async Task<ServiceResponse<LibraryEntryDto>> SelectAsync(int userId, int id, PlayTimeSource source, CancellationToken cancellationToken)
+    {
+        var entry = await library.FindOwnedAsync(userId, id, cancellationToken);
+        if (entry is null)
+        {
+            return LibraryService.NotFound();
+        }
+
+        if (entry.PlayTimes.All(record => record.Source != source))
+        {
+            return FeatureResponse.Fail<LibraryEntryDto>("BadRequest", "hours_source_missing");
+        }
+
+        entry.SelectedPlayTimeSource = source;
+        entry.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        await context.SaveChangesAsync(cancellationToken);
+        return FeatureResponse.Ok(LibraryEntryDto.From(entry));
+    }
+
     /// <summary>Entering hours is a choice of source, so that source becomes the one that counts.</summary>
     private async Task<ServiceResponse<LibraryEntryDto>> RecordAsync(
         LibraryEntry entry, PlayTimeSource source, int minutes, CancellationToken cancellationToken)
     {
-        var record = entry.PlayTimes.FirstOrDefault(candidate => candidate.Source == source);
-        if (record is null)
-        {
-            record = new PlayTimeRecord { Source = source };
-            entry.PlayTimes.Add(record);
-        }
-
         var now = clock.GetUtcNow().UtcDateTime;
-        record.Minutes = minutes;
-        record.RecordedAt = now;
+        entry.SetPlayTime(source, minutes, now);
         entry.SelectedPlayTimeSource = source;
         entry.UpdatedAt = now;
         await context.SaveChangesAsync(cancellationToken);
