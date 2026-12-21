@@ -22,6 +22,9 @@ export const getPlayerProgress = async (signal) =>
 export const getRecentAchievements = async (signal) =>
   (await api.get('/library/achievements/recent', { signal, timeout: LIBRARY_TIMEOUT })).data;
 
+export const getMedals = async (signal) =>
+  (await api.get('/library/medals', { signal, timeout: LIBRARY_TIMEOUT })).data;
+
 export const getStorage = async (signal) =>
   (await api.get('/library/storage', { signal, timeout: LIBRARY_TIMEOUT })).data;
 

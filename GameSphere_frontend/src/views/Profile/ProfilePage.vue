@@ -8,9 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs } from "@/components/ui/tabs"
 import { useRequest } from "@/composables/useRequest"
 import AchievementRow from "@/features/library/AchievementRow.vue"
+import MedalChip from "@/features/medals/MedalChip.vue"
+import { medalName, tierName, type Medal } from "@/features/medals/medals"
 import { formatBytes, formatDate, formatNumber, t, tn } from "@/i18n"
 import { getCurrentUser } from "@/services/authService"
-import { errorMessage, getPlayerProgress, getRecentAchievements, getStorage } from "@/services/libraryService"
+import { errorMessage, getMedals, getPlayerProgress, getRecentAchievements, getStorage } from "@/services/libraryService"
 import { getUser } from "@/services/userServices"
 import DeactivateAccount from "./DeactivateAccount.vue"
 import EmailForm from "./EmailForm.vue"
@@ -25,8 +27,9 @@ const tabs = computed(() => ["progress", "account"].map((value) => ({ value, lab
 const userRequest = useRequest(() => getUser(getCurrentUser()?.id))
 const playerRequest = useRequest((signal: AbortSignal) => getPlayerProgress(signal))
 const recentRequest = useRequest((signal: AbortSignal) => getRecentAchievements(signal))
+const medalsRequest = useRequest((signal: AbortSignal) => getMedals(signal))
 const storageRequest = useRequest((signal: AbortSignal) => getStorage(signal))
-const loadProgress = () => [playerRequest, recentRequest, storageRequest].forEach((request) => request.run())
+const loadProgress = () => [playerRequest, recentRequest, medalsRequest, storageRequest].forEach((request) => request.run())
 userRequest.run()
 loadProgress()
 
@@ -34,8 +37,10 @@ loadProgress()
 const user = computed(() => userRequest.data.value ?? getCurrentUser())
 const player = computed(() => playerRequest.data.value)
 const recent = computed(() => recentRequest.data.value)
+const topMedals = computed(() => (medalsRequest.data.value as Medal[] | null)
+  ?.filter((medal) => medal.tier > 0).sort((one, other) => other.tier - one.tier).slice(0, 4))
 const storage = computed(() => storageRequest.data.value)
-const progressError = computed(() => playerRequest.error.value ?? recentRequest.error.value ?? storageRequest.error.value)
+const progressError = computed(() => playerRequest.error.value ?? recentRequest.error.value ?? medalsRequest.error.value ?? storageRequest.error.value)
 
 const updateUser = (answer: unknown) => {
   userRequest.data.value = answer
@@ -86,18 +91,35 @@ const updateUser = (answer: unknown) => {
           </section>
           <Skeleton v-else-if="recentRequest.isSlow.value" class="h-80" />
 
-          <section v-if="storage" aria-labelledby="storage">
-            <h2 id="storage" class="text-2xl font-extrabold">{{ t('profile.storage') }}</h2>
-            <p class="mt-1 text-muted-foreground">{{ t('profile.used', { used: storage.usedBytes ? formatBytes(storage.usedBytes) : '0 MB', quota: formatBytes(storage.quotaBytes) }) }}</p>
-            <meter class="sr-only" min="0" :max="storage.quotaBytes" :value="storage.usedBytes" :aria-label="t('profile.storage')" />
-            <div class="mt-3 h-4 overflow-hidden rounded-xs bg-tray-hole" aria-hidden="true"><div class="h-full min-w-1 bg-foreground" :style="{ width: `${Math.min(100, storage.usedBytes / storage.quotaBytes * 100)}%` }" /></div>
-            <ul class="mt-3 divide-y">
-              <li v-for="game in storage.games.slice(0, 5)" :key="game.gameId" class="flex items-center justify-between gap-3">
-                <RouterLink :to="`/library/${game.gameId}`" class="link">{{ game.title }}</RouterLink><span class="whitespace-nowrap">{{ formatBytes(game.bytes) }}</span>
-              </li>
-            </ul>
-          </section>
-          <Skeleton v-else-if="storageRequest.isSlow.value" class="h-40" />
+          <div class="grid content-start gap-10">
+            <section v-if="topMedals" aria-labelledby="medals">
+              <div class="flex items-baseline justify-between gap-3">
+                <h2 id="medals" class="text-2xl font-extrabold">{{ t('medals.title') }}</h2>
+                <RouterLink to="/medals" class="link">{{ t('profile.allMedals') }}</RouterLink>
+              </div>
+              <ul v-if="topMedals.length" class="mt-3 grid grid-cols-4 gap-3 lg:grid-cols-2">
+                <li v-for="medal in topMedals" :key="medal.id" class="grid justify-items-center text-center text-sm">
+                  <MedalChip :medal="medal" class="mb-2 max-w-24" />
+                  <strong>{{ medalName(medal.id) }}</strong>{{ tierName(medal.tier) }}
+                </li>
+              </ul>
+              <p v-else class="mt-1 text-muted-foreground">{{ t('medals.none') }}</p>
+            </section>
+            <Skeleton v-else-if="medalsRequest.isSlow.value" class="h-60" />
+
+            <section v-if="storage" aria-labelledby="storage">
+              <h2 id="storage" class="text-2xl font-extrabold">{{ t('profile.storage') }}</h2>
+              <p class="mt-1 text-muted-foreground">{{ t('profile.used', { used: storage.usedBytes ? formatBytes(storage.usedBytes) : '0 MB', quota: formatBytes(storage.quotaBytes) }) }}</p>
+              <meter class="sr-only" min="0" :max="storage.quotaBytes" :value="storage.usedBytes" :aria-label="t('profile.storage')" />
+              <div class="mt-3 h-4 overflow-hidden rounded-xs bg-tray-hole" aria-hidden="true"><div class="h-full min-w-1 bg-foreground" :style="{ width: `${Math.min(100, storage.usedBytes / storage.quotaBytes * 100)}%` }" /></div>
+              <ul class="mt-3 divide-y">
+                <li v-for="game in storage.games.slice(0, 5)" :key="game.gameId" class="flex items-center justify-between gap-3">
+                  <RouterLink :to="`/library/${game.gameId}`" class="link">{{ game.title }}</RouterLink><span class="whitespace-nowrap">{{ formatBytes(game.bytes) }}</span>
+                </li>
+              </ul>
+            </section>
+            <Skeleton v-else-if="storageRequest.isSlow.value" class="h-40" />
+          </div>
         </div>
       </template>
 

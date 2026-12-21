@@ -63,20 +63,23 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys)
             .ToList();
     }
 
-    /// <summary>The same achievement counts once, even when the user has the game twice.</summary>
     public async Task<PlayerProgressDto> GetProgressAsync(int userId, CancellationToken cancellationToken)
     {
-        var difficulties = await context.EarnedAchievements
+        var completed = await CountByDifficultyAsync(userId, cancellationToken);
+        var xp = completed.Sum(group => (long)AchievementXp.Of(group.Key) * group.Value);
+        var level = PlayerLevel.From(xp);
+        return new PlayerProgressDto(xp, level.Level, level.XpInLevel, level.XpForNextLevel, completed.Values.Sum());
+    }
+
+    /// <summary>The same achievement counts once, even when the user has the game twice.</summary>
+    public Task<Dictionary<AchievementDifficulty, int>> CountByDifficultyAsync(int userId, CancellationToken cancellationToken) =>
+        context.EarnedAchievements
             .Where(earned => earned.LibraryEntry!.UserId == userId)
             .Select(earned => new { earned.GameAchievementId, earned.GameAchievement!.Difficulty })
             .Distinct()
             .GroupBy(earned => earned.Difficulty)
             .Select(group => new { Difficulty = group.Key, Count = group.Count() })
-            .ToListAsync(cancellationToken);
-        var xp = difficulties.Sum(group => (long)AchievementXp.Of(group.Difficulty) * group.Count);
-        var level = PlayerLevel.From(xp);
-        return new PlayerProgressDto(xp, level.Level, level.XpInLevel, level.XpForNextLevel, difficulties.Sum(group => group.Count));
-    }
+            .ToDictionaryAsync(group => group.Difficulty, group => group.Count, cancellationToken);
 
     /// <summary>A save cannot enter the page of another game.</summary>
     public bool IsOtherGame(LibraryEntry entry, SaveReading? reading) =>

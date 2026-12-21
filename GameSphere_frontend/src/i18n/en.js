@@ -1,6 +1,6 @@
 export default {
   nav: {
-    main: 'Main navigation', footer: 'Footer', library: 'Library', profile: 'Profile', signIn: 'Sign in', signUp: 'Create account',
+    main: 'Main navigation', footer: 'Footer', library: 'Library', medals: 'Medals', profile: 'Profile', signIn: 'Sign in', signUp: 'Create account',
     signOut: 'Sign out', account: 'Account menu', language: 'Language', skip: 'Skip to content',
     toDark: 'Use dark theme', toLight: 'Use light theme', addGame: 'Add game',
   },
@@ -269,7 +269,27 @@ export default {
       provider: 'We could not reach the service ({code}).',
     },
   },
+  medals: {
+    title: 'Medals',
+    intro: 'They reflect everything you have done. They give no XP.',
+    earned: '{done} of {total} earned.',
+    none: 'No medals yet. Three games of the same genre are enough for the first one.',
+    families: { library: 'Library', achievements: 'Achievements', genres: 'Genres' },
+    names: { games: 'Shelf', hours: 'Hour counter', achievements: 'Block by block', hard: 'Tough nut' },
+    values: {
+      games_one: '{count} game in the library', games_other: '{count} games in the library',
+      hours_one: '{count} hour played', hours_other: '{count} hours played',
+      achievements_one: '{count} achievement completed', achievements_other: '{count} achievements completed',
+      hard_one: '{count} hard or epic achievement', hard_other: '{count} hard or epic achievements',
+      genre_one: '{count} game of this genre', genre_other: '{count} games of this genre',
+    },
+    tiers: { none: 'Not earned', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' },
+    goals: 'Goals',
+    missing: 'Next: {tier}, at {goal}',
+    complete: 'You have the highest tier.',
+  },
   profile: {
+    allMedals: 'See all',
     tabs: {
       progress: 'Progress',
       account: 'Account',

@@ -99,6 +99,20 @@
   --card-ink: #ffffff;
   --card-ink-dark: #16191c;
   --card-pin: #cfd4d3;
+
+  /* Medals, the same in both themes. */
+  --bronze: #c4824f;
+  --bronze-lit: #e8b48c;
+  --bronze-edge: #80492a;
+  --bronze-ink: #271405;
+  --silver: #b9c3c8;
+  --silver-lit: #f1f5f7;
+  --silver-edge: #76828a;
+  --silver-ink: #1a2024;
+  --gold: #dba92a;
+  --gold-lit: #f8df8a;
+  --gold-edge: #8d6a0e;
+  --gold-ink: #2a1f00;
 }
 
 .dark {

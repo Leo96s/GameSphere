@@ -1,8 +1,8 @@
 <template>
   <header class="border-b bg-card">
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:bg-card focus:px-4 focus:py-3">{{ t('nav.skip') }}</a>
-    <div class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-8">
-      <router-link :to="user ? '/library' : '/'" class="flex min-h-11 items-center gap-2 text-lg font-black [font-stretch:125%]">
+    <div class="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-4 px-4 py-2 sm:px-8">
+      <router-link :to="user ? '/library' : '/'" class="flex min-h-11 items-center gap-2 font-black sm:text-lg [font-stretch:125%]">
         <svg viewBox="0 0 24 30" class="h-[30px] w-6" aria-hidden="true">
           <path fill="var(--primary)" d="M3 1h14l5 5v21a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" />
           <path fill="var(--primary-edge)" d="M5 11h14v9H5zM6 1h8v5H6z" />
@@ -11,11 +11,11 @@
         GameSphere
       </router-link>
 
-      <nav v-if="user" :aria-label="t('nav.main')">
+      <nav v-if="user" class="flex" :aria-label="t('nav.main')">
         <router-link
-          to="/library"
-          class="flex min-h-11 items-center rounded-t-md px-3 font-semibold hover:bg-muted aria-[current=page]:shadow-[inset_0_-4px_0_var(--primary)]"
-        >{{ t('nav.library') }}</router-link>
+          v-for="page in ['library', 'medals']" :key="page" :to="`/${page}`"
+          class="flex min-h-11 items-center rounded-t-md px-2 font-semibold sm:px-3 hover:bg-muted aria-[current=page]:shadow-[inset_0_-4px_0_var(--primary)]"
+        >{{ t(`nav.${page}`) }}</router-link>
       </nav>
 
       <div class="ml-auto flex items-center gap-1 sm:gap-2">
