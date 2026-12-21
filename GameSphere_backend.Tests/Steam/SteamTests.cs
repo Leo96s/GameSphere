@@ -9,10 +9,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Steam;
 using GameSphere_backend.Interfaces;
 using GameSphere_backend.Models.BackendModels;
 using GameSphere_backend.Tests.Authentication;
+using GameSphere_backend.Tests.Catalog;
 using GameSphere_backend.Tests.Infrastructure;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +27,7 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
 {
     private const string SteamId = "76561197960287930";
     private readonly StubSteamHandler _steam = new();
+    private readonly StubIgdbHandler _igdb = new();
 
     public SteamTests(PostgreSqlFixture database) : base(database)
     {
@@ -40,6 +43,12 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
             options.SiteUrl = "https://games.example.test";
         });
         services.AddHttpClient(SteamClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _steam);
+        services.Configure<CatalogOptions>(options =>
+        {
+            options.ClientId = "test-client";
+            options.ClientSecret = "test-secret";
+        });
+        services.AddHttpClient(IgdbClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _igdb);
     }
 
     [Fact]
@@ -229,6 +238,65 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
     }
 
     [Fact]
+    public async Task Several_games_are_imported_at_once_with_details_and_hours()
+    {
+        var (owner, other) = await SeedUsersAsync();
+        await CreateGameAsync(owner, "Celeste");
+        _steam.Games = [(1868140, "DAVE THE DIVER™", 2460), (504230, "Celeste", 1200), (7, "Only on Steam", 0), (10, "Not chosen", 5)];
+        _igdb.Games = """[{"uid":"1868140","game":{"id":900001,"name":"Dave the Diver","summary":"Sushi.","first_release_date":1687910400,"genres":[{"name":"Adventure"}],"cover":{"image_id":"abc12"}}},{"uid":"x"}]""";
+        await LinkAsync(owner);
+        var listed = (await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/steam/games"))).EnumerateArray()
+            .Where(game => game.GetProperty("isInLibrary").GetBoolean()).Select(game => game.GetProperty("appId").GetInt32());
+        Assert.Equal([504230], listed);
+
+        var result = await ReadAsync(await ImportAsync(owner, 1868140, 504230, 7, 999));
+
+        Assert.Equal((2, 1), (result.GetProperty("added").GetInt32(), result.GetProperty("skipped").GetInt32()));
+        var games = (await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/library?sort=title"))).GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(["Celeste", "Dave the Diver", "Only on Steam"], games.Select(game => game.GetProperty("title").GetString()));
+        Assert.Equal("Sushi.", games[1].GetProperty("description").GetString());
+        Assert.Contains("abc12", games[1].GetProperty("coverUrl").GetString());
+        AssertPlayTime(games[1], 2460, "steam", ("steam", 2460));
+        AssertPlayTime(games[2], 0, "steam", ("steam", 0));
+        Assert.Contains("\"1868140\"", Assert.Single(_igdb.Queries));
+        Assert.Equal(0, (await ReadAsync(await SendAsync(other, HttpMethod.Get, "/api/library"))).GetProperty("total").GetInt32());
+
+        // Sending the same choice again adds nothing.
+        Assert.Equal(0, (await ReadAsync(await ImportAsync(owner, 1868140, 7))).GetProperty("added").GetInt32());
+    }
+
+    [Fact]
+    public async Task Editions_with_the_same_catalogue_title_keep_their_steam_name()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        _steam.Games = [(1, "Skyrim", 10), (2, "Skyrim Special Edition", 20)];
+        _igdb.Games = """[{"uid":"1","game":{"id":900002,"name":"Skyrim"}},{"uid":"2","game":{"id":900002,"name":"Skyrim"}}]""";
+        await LinkAsync(owner);
+
+        Assert.Equal(2, (await ReadAsync(await ImportAsync(owner, 1, 2))).GetProperty("added").GetInt32());
+
+        var games = (await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/library?sort=title"))).GetProperty("items").EnumerateArray();
+        Assert.Equal(["Skyrim", "Skyrim Special Edition"], games.Select(game => game.GetProperty("title").GetString()));
+    }
+
+    [Fact]
+    public async Task Import_that_cannot_be_complete_adds_nothing()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        await AssertProblemAsync(await ImportAsync(owner, 1), HttpStatusCode.Conflict, "steam_not_linked");
+        _steam.Games = [(1, "Hades", 10)];
+        await LinkAsync(owner);
+
+        _igdb.NextGamesResponse = () => StubIgdbHandler.Json("{}", HttpStatusCode.InternalServerError);
+        await AssertProblemAsync(await ImportAsync(owner, 1), HttpStatusCode.ServiceUnavailable, "catalog_unavailable");
+        await AssertProblemAsync(await ImportAsync(owner, 999), HttpStatusCode.BadRequest, "steam_game_not_found");
+        Assert.Equal(HttpStatusCode.BadRequest, (await ImportAsync(owner)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ImportAsync(owner, Enumerable.Range(1, 101).ToArray())).StatusCode);
+
+        Assert.Equal(0, (await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/library"))).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task Account_that_always_fails_does_not_stop_the_others()
     {
         var (owner, other) = await SeedUsersAsync();
@@ -298,6 +366,9 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
     }
 
     private async Task<JsonElement> StatusAsync(User user) => await ReadAsync(await SendAsync(user, HttpMethod.Get, "/api/steam"));
+
+    private Task<HttpResponseMessage> ImportAsync(User user, params int[] appIds) =>
+        SendAsync(user, HttpMethod.Post, "/api/steam/import", new { appIds });
 
     private Task<HttpResponseMessage> ChooseSourceAsync(User user, int game, string source) =>
         SendAsync(user, HttpMethod.Put, $"/api/library/{game}/hours/source", new { source });

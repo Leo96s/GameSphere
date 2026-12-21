@@ -22,6 +22,7 @@ public static class SteamServiceCollectionExtensions
         services.AddSingleton<SteamClient>();
         services.AddSingleton<SteamLogin>();
         services.AddScoped<SteamService>();
+        services.AddScoped<SteamImporter>();
         services.AddHostedService<SteamSyncWorker>();
         services.AddUserRateLimit(RateLimit, RequestsPerMinute);
         return services;

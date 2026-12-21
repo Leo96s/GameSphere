@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from "vue"
+import { RouterLink } from "vue-router"
 import { toast } from "vue-sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
@@ -57,7 +58,8 @@ const unlink = async () => {
     <template v-else-if="steam.data.value?.isLinked">
       <p>{{ steam.data.value.syncedAt ? t('steam.synced', { age: formatAge(steam.data.value.syncedAt) }) : t('steam.neverSynced') }} {{ t('steam.automatic') }}</p>
       <div class="flex flex-wrap gap-3">
-        <Button size="lg" :disabled="isBusy" @click="sync">{{ t('steam.sync') }}</Button>
+        <Button as-child size="lg"><RouterLink to="/library/import">{{ t('import.link') }}</RouterLink></Button>
+        <Button variant="outline" size="lg" :disabled="isBusy" @click="sync">{{ t('steam.sync') }}</Button>
         <Button variant="outline" size="lg" :disabled="isBusy" @click="isAsking = true">{{ t('steam.unlink') }}</Button>
       </div>
     </template>

@@ -68,6 +68,7 @@ const isEmpty = computed(() => games.data.value && !items.value.length && !isFil
         <Button as-child size="lg">
           <RouterLink :to="{ name: 'addGame' }"><PlusIcon aria-hidden="true" />{{ t('library.emptyAction') }}</RouterLink>
         </Button>
+        <RouterLink to="/library/import" class="link">{{ t('import.link') }}</RouterLink>
       </div>
       <div v-for="hole in 2" :key="hole" class="hole hidden aspect-[240/308] sm:block" aria-hidden="true" />
     </div>

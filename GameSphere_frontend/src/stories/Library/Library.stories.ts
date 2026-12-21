@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3';
 import { vueRouter } from 'storybook-vue3-router';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import AddGamePage from '@/features/library/AddGamePage.vue';
+import SteamImportPage from '@/features/library/SteamImportPage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
 import { setLocale } from '@/i18n';
 import api from '@/services/api';
@@ -20,6 +21,8 @@ const routes = [
   { path: '/library', name: 'library', component: { template: '<div />' } },
   { path: '/library/:id(\\d+)', name: 'game', component: { template: '<div />' } },
   { path: '/library/add', name: 'addGame', component: { template: '<div />' } },
+  { path: '/library/import', name: 'importGames', component: { template: '<div />' } },
+  { path: '/profile', name: 'profile', component: { template: '<div />' } },
   { path: '/login', name: 'login', component: { template: '<div />' } },
 ];
 
@@ -146,5 +149,52 @@ export const FailedSaveCanBeSentAgain: StoryObj = {
     await userEvent.click(canvas.getByRole('button', { name: 'Try the missing part' }));
     await waitFor(() => expect(uploads).toBe(2));
     expect(requests.filter(({ url, method }) => url === '/library' && method === 'post')).toHaveLength(1);
+  },
+};
+
+const steamGame = (appId: number, name: string, minutes: number, isInLibrary = false) => ({ appId, name, minutes, isInLibrary });
+const steamGames = { data: [steamGame(1, 'Celeste', 90), steamGame(2, 'Hades', 1200), steamGame(3, 'Portal', 60, true), steamGame(4, 'Portal 2', 30)] };
+
+export const ImportSeveralGames: StoryObj = {
+  render: page(SteamImportPage, { 'get /steam/games': steamGames, 'post /steam/import': { status: 503, data: { code: 'catalog_unavailable' } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const boxes = await canvas.findAllByRole('checkbox');
+    expect(boxes.map((box) => box.closest('label')?.textContent)).toEqual(['Hades20 h', 'Celeste1.5 h', 'Portal 20.5 h']);
+    canvas.getByText('1 game is already in your library and is not shown here.');
+    expect(canvas.getByRole('button', { name: 'Add to library' })).toBeDisabled();
+
+    await userEvent.type(canvas.getByLabelText('Search your Steam games'), 'portal');
+    await userEvent.click(canvas.getByRole('button', { name: 'Choose the 1 shown' }));
+    await userEvent.clear(canvas.getByLabelText('Search your Steam games'));
+    await userEvent.click(canvas.getByRole('checkbox', { name: /Hades/ }));
+    canvas.getByText('2 games chosen');
+    await userEvent.click(canvas.getByRole('button', { name: 'Add to library' }));
+
+    await canvas.findByRole('alert');
+    expect(requests.at(-1)?.body).toEqual({ appIds: [4, 2] });
+    // Nothing was added, so the choice stays for another try.
+    canvas.getByText('2 games chosen');
+  },
+};
+
+export const ImportInBatches: StoryObj = {
+  render: page(SteamImportPage, {
+    'get /steam/games': { data: Array.from({ length: 130 }, (_, index) => steamGame(index + 1, `Game ${index + 1}`, 0)) },
+    'post /steam/import': ({ body }) => ({ data: { added: body.appIds.length, skipped: 0 } }),
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Choose the 130 shown' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Add to library' }));
+    await waitFor(() => expect(requests.filter(({ method }) => method === 'post').map(({ body }) => body.appIds.length)).toEqual([100, 30]));
+  },
+};
+
+export const ImportWithoutSteam: StoryObj = {
+  render: page(SteamImportPage, { 'get /steam/games': { status: 409, data: { code: 'steam_not_linked' } } }),
+  play: async ({ canvasElement }) => {
+    const link = await within(canvasElement).findByRole('link', { name: 'Go to linked accounts' });
+    expect(link).toHaveAttribute('href', expect.stringContaining('/profile'));
   },
 };

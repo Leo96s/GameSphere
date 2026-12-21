@@ -22,6 +22,8 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
     private const string Fields = "fields name,summary,first_release_date,genres.name,themes.name,cover.image_id;";
     private static readonly Uri TokenAddress = new("https://id.twitch.tv/oauth2/token");
     private static readonly Uri GamesAddress = new("https://api.igdb.com/v4/games");
+    private static readonly Uri ExternalGamesAddress = new("https://api.igdb.com/v4/external_games");
+    private const int SteamSource = 1;
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan TokenMargin = TimeSpan.FromHours(1);
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
@@ -51,13 +53,37 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
     public Task<IReadOnlyList<CatalogGameDetails>> FindAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken) =>
         QueryAsync($"{Fields} where id = ({string.Join(',', ids)}); limit {MaxGamesPerRequest};", cancellationToken);
 
+    /// <summary>Finds games by their Steam number. The ones that IGDB does not know are missing from the answer.</summary>
+    public async Task<IReadOnlyDictionary<int, CatalogGameDetails>> FindBySteamIdAsync(IReadOnlyCollection<int> steamIds, CancellationToken cancellationToken)
+    {
+        var fields = string.Join(',', Fields["fields ".Length..^1].Split(',').Select(field => $"game.{field}"));
+        var ids = string.Join(',', steamIds.Select(id => $"\"{id}\""));
+        var links = await QueryAsync<IgdbExternalGame>(
+            ExternalGamesAddress,
+            $"fields uid,{fields}; where external_game_source = {SteamSource} & uid = ({ids}); limit {MaxGamesPerRequest};",
+            cancellationToken);
+        var games = new Dictionary<int, CatalogGameDetails>();
+        foreach (var link in links)
+        {
+            if (int.TryParse(link.Uid, out var steamId) && link.Game?.ToDetails() is { } details)
+            {
+                games.TryAdd(steamId, details);
+            }
+        }
+
+        return games;
+    }
+
     public void Dispose()
     {
         _limiter.Dispose();
         _tokenLock.Dispose();
     }
 
-    private async Task<IReadOnlyList<CatalogGameDetails>> QueryAsync(string query, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<CatalogGameDetails>> QueryAsync(string query, CancellationToken cancellationToken) =>
+        (await QueryAsync<IgdbGame>(GamesAddress, query, cancellationToken)).Select(game => game.ToDetails()).OfType<CatalogGameDetails>().ToList();
+
+    private async Task<List<T>> QueryAsync<T>(Uri address, string query, CancellationToken cancellationToken)
     {
         if (!options.Value.IsEnabled)
         {
@@ -69,10 +95,9 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
         try
         {
             using var client = clients.CreateClient(HttpClientName);
-            using var response = await SendAsync(client, query, limit.Token);
+            using var response = await SendAsync(client, address, query, limit.Token);
             response.EnsureSuccessStatusCode();
-            var games = await response.Content.ReadFromJsonAsync<List<IgdbGame>>(Json, limit.Token) ?? [];
-            return games.Select(game => game.ToDetails()).OfType<CatalogGameDetails>().ToList();
+            return await response.Content.ReadFromJsonAsync<List<T>>(Json, limit.Token) ?? [];
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
@@ -82,20 +107,20 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
     }
 
     /// <summary>Sends the query and, if the token was refused before its time, tries once with a new one.</summary>
-    private async Task<HttpResponseMessage> SendAsync(HttpClient client, string query, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendAsync(HttpClient client, Uri address, string query, CancellationToken cancellationToken)
     {
         var token = await GetTokenAsync(client, refused: null, cancellationToken);
-        var response = await SendOnceAsync(client, query, token, cancellationToken);
+        var response = await SendOnceAsync(client, address, query, token, cancellationToken);
         if (response.StatusCode != HttpStatusCode.Unauthorized)
         {
             return response;
         }
 
         response.Dispose();
-        return await SendOnceAsync(client, query, await GetTokenAsync(client, refused: token, cancellationToken), cancellationToken);
+        return await SendOnceAsync(client, address, query, await GetTokenAsync(client, refused: token, cancellationToken), cancellationToken);
     }
 
-    private async Task<HttpResponseMessage> SendOnceAsync(HttpClient client, string query, Token token, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendOnceAsync(HttpClient client, Uri address, string query, Token token, CancellationToken cancellationToken)
     {
         using var permit = await _limiter.AcquireAsync(1, cancellationToken);
         if (!permit.IsAcquired)
@@ -103,7 +128,7 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
             throw new CatalogUnavailableException("Too many requests are waiting for the catalogue.");
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, GamesAddress) { Content = new StringContent(query, Encoding.UTF8, "text/plain") };
+        using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = new StringContent(query, Encoding.UTF8, "text/plain") };
         request.Headers.Add("Client-ID", options.Value.ClientId);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
         return await client.SendAsync(request, cancellationToken);
@@ -141,6 +166,8 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
             _tokenLock.Release();
         }
     }
+
+    private sealed record IgdbExternalGame(string? Uid, IgdbGame? Game);
 
     private sealed record Token(string Value, DateTimeOffset RenewAt);
 

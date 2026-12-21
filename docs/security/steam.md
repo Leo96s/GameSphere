@@ -33,7 +33,7 @@ Activos: chave da API da Steam, identificador Steam de cada pessoa, horas de jog
 | S4 | API da Steam | I | A chave fica visível | Média | Alto | Mitigar | Chave só em variável de ambiente, enviada num cabeçalho e não no endereço; destino fixo, sem redirecionamentos; sem registo destes pedidos | Teste do cabeçalho e do endereço |
 | S5 | Endereço de regresso | I | O identificador Steam fica nos registos ou no histórico do browser | Alta | Médio | Mitigar | O Nginx não regista esta página nem deixa o endereço seguir para outros pedidos; a página limpa-o antes de o usar | Teste E2E do cabeçalho; verificação dos registos em 21/12/2026 |
 | S6 | API | I, T | Ver ou mudar as horas de outra pessoa | Alta | Alto | Mitigar | Todas as consultas filtram pelo utilizador da sessão; jogos alheios respondem 404 | Testes com dois utilizadores |
-| S7 | API da Steam | D | A Steam falha, demora ou devolve dados enormes | Média | Médio | Mitigar | 8 s de limite, 16 MB por resposta, 20 pedidos por minuto e por conta; as horas antigas ficam | Testes de falha e de perfil privado |
+| S7 | API da Steam | D | A Steam falha, demora ou devolve dados enormes | Média | Médio | Mitigar | 8 s de limite, 16 MB por resposta, 20 pedidos por minuto e por conta; até 100 jogos por importação, e só os que a conta tem; as horas antigas ficam | Testes de falha, de perfil privado e de limites da importação |
 
 ## Privacidade
 
@@ -49,7 +49,8 @@ DPIA necessária: não, pelas razões da [análise do envio de saves](save-uploa
 ## Limites conhecidos
 
 - A Steam só mostra jogos de perfis com "Detalhes dos jogos" público.
-- O formato da resposta e o comportamento de perfis privados não estão na documentação oficial. Falta confirmá-los com uma chave e uma conta reais.
+- O formato da resposta não está na documentação oficial. Foi confirmado em 21/12/2026 com uma chave e uma conta reais; um perfil que não mostra os jogos devolve uma resposta vazia.
+- Os jogos de fora da Steam que a pessoa juntou à aplicação não vêm na API. Ficam para o `.exe` da fase 2.
 
 ## Revisão
 
