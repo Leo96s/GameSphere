@@ -93,14 +93,6 @@ public sealed class UserProfileService : IUserProfileService
             return false;
         }
 
-        if (!Enum.IsDefined(typeof(Gender), updatedUser.Gender))
-        {
-            response.Success = false;
-            response.Message = "Invalid gender.";
-            response.Type = "BadRequest";
-            return false;
-        }
-
         return true;
     }
 
@@ -116,8 +108,6 @@ public sealed class UserProfileService : IUserProfileService
         {
             existingUser.LastName = updatedUser.LastName.Trim();
         }
-
-        existingUser.Gender = updatedUser.Gender;
         existingUser.Image = updatedUser.Image;
     }
 

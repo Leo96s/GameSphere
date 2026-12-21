@@ -67,13 +67,6 @@ namespace GameSphere_backend.Models.BackendModels
         public DateTime RegistrationDate { get; set; }
 
         /// <summary>
-        /// Gets or sets the gender of the user.
-        /// </summary>
-        /// <value>The user's gender from the Gender enum.</value>
-        [Required(ErrorMessage = "The field 'Gender' is required.")]
-        public Gender Gender { get; set; }
-
-        /// <summary>
         /// Gets or sets the URL or path to the user's profile image.
         /// </summary>
         /// <value>Nullable string representing the image location.</value>

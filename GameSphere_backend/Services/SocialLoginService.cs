@@ -159,7 +159,6 @@ public sealed class SocialLoginService : ISocialLoginService
                 Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
                 13),
             RegistrationDate = DateTime.UtcNow,
-            Gender = Gender.OUTRO,
             isActive = true,
             Role = UserRole.User,
             Level = 0,

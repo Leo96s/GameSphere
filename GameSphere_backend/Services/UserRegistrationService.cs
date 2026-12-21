@@ -104,14 +104,6 @@ public sealed class UserRegistrationService : IUserRegistrationService
             return false;
         }
 
-        if (!Enum.IsDefined(typeof(Gender), user.Gender))
-        {
-            response.Success = false;
-            response.Message = "Gender has an invalid value";
-            response.Type = "BadRequest";
-            return false;
-        }
-
         return ValidatePassword(user.Password, response);
     }
 

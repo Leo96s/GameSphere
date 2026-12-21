@@ -55,7 +55,6 @@ public sealed class UserIsolationTests : UserAccountTestBase, IClassFixture<Post
             firstName = "Unauthorized",
             lastName = "Update",
             email = other.Email,
-            gender = (int)Gender.OUTRO,
             isActive = true,
         });
 
@@ -84,7 +83,6 @@ public sealed class UserIsolationTests : UserAccountTestBase, IClassFixture<Post
             firstName = "Updated",
             lastName = "Owner",
             email = owner.Email,
-            gender = (int)Gender.FEMININO,
             isActive = true,
         });
 
@@ -94,7 +92,6 @@ public sealed class UserIsolationTests : UserAccountTestBase, IClassFixture<Post
         await using var context = CreateContext();
         var persistedUser = await context.Users.SingleAsync(user => user.Id == owner.Id, TestContext.Current.CancellationToken);
         Assert.Equal("Updated", persistedUser.FirstName);
-        Assert.Equal(Gender.FEMININO, persistedUser.Gender);
     }
 
     [Fact]
@@ -107,7 +104,6 @@ public sealed class UserIsolationTests : UserAccountTestBase, IClassFixture<Post
         {
             firstName = "Updated",
             email = owner.Email,
-            gender = (int)Gender.FEMININO,
             isActive = true,
         });
 
@@ -133,7 +129,6 @@ public sealed class UserIsolationTests : UserAccountTestBase, IClassFixture<Post
             lastName = "Fields",
             email,
             password = "Registration-password-123",
-            gender = (int)Gender.OUTRO,
             uid = "attacker-controlled-uid",
             image = "https://attacker.example/avatar.png",
             level = 99,
@@ -167,7 +162,6 @@ public sealed class UserIsolationTests : UserAccountTestBase, IClassFixture<Post
             firstName = " ",
             lastName = "Mutated",
             email = "invalid-email",
-            gender = (int)Gender.FEMININO,
             image = "https://example.test/changed-avatar.png",
         });
 
@@ -180,7 +174,6 @@ public sealed class UserIsolationTests : UserAccountTestBase, IClassFixture<Post
         Assert.Equal(owner.FirstName, persistedUser.FirstName);
         Assert.Equal(owner.LastName, persistedUser.LastName);
         Assert.Equal(owner.Email, persistedUser.Email);
-        Assert.Equal(owner.Gender, persistedUser.Gender);
         Assert.Null(persistedUser.Image);
     }
 }

@@ -1,4 +1,3 @@
-using GameSphere_backend.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace GameSphere_backend.Models.FrontendModels;
@@ -10,8 +9,6 @@ public sealed class UpdateUserRequest
 
     [StringLength(100)]
     public string? LastName { get; set; }
-
-    public Gender Gender { get; set; }
 
     public string? Image { get; set; }
 }

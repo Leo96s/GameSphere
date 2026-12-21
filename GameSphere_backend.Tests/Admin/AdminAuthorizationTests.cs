@@ -182,7 +182,6 @@ public sealed class AdminAuthorizationTests : AdminTestBase, IClassFixture<Postg
     {
         FirstName = "Client",
         LastName = "Request",
-        Gender = Gender.OUTRO,
         Image = null,
     };
 
@@ -195,7 +194,6 @@ public sealed class AdminAuthorizationTests : AdminTestBase, IClassFixture<Postg
           "email": "client@example.test",
           "uid": "1",
           "hashedPassword": "Client-password-123",
-          "gender": 2,
           "isActive": true,
           "role": {{(int)role}}
         }
@@ -212,7 +210,6 @@ public sealed class AdminAuthorizationTests : AdminTestBase, IClassFixture<Postg
         LastName = "User",
         HashedPassword = BCrypt.Net.BCrypt.EnhancedHashPassword("Existing-password-123", 13),
         RegistrationDate = DateTime.UtcNow,
-        Gender = Gender.OUTRO,
         isActive = true,
         Role = role,
     };

@@ -99,7 +99,6 @@ public abstract class UserAccountTestBase : IAsyncLifetime
         HashedPassword = BCrypt.Net.BCrypt.EnhancedHashPassword("Test-password-123", 4),
         HasLocalPassword = true,
         RegistrationDate = DateTime.UtcNow,
-        Gender = Gender.OUTRO,
         isActive = true,
         Role = UserRole.User,
     };

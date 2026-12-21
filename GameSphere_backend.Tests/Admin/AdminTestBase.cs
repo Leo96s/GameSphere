@@ -56,7 +56,6 @@ public abstract class AdminTestBase : IAsyncLifetime
         LastName = "User",
         HashedPassword = "Test-password-123",
         RegistrationDate = DateTime.UtcNow,
-        Gender = Gender.OUTRO,
         isActive = isActive,
         Role = role,
     };

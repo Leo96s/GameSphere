@@ -64,7 +64,6 @@ test('visitor creates an account, signs in and changes the profile', async () =>
     await page.getByLabel('Last name').fill('Player');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
-    await page.getByLabel('Gender').selectOption('female');
     await page.getByLabel('I have read and accept the privacy policy').check();
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.waitForURL('**/login');
@@ -74,7 +73,6 @@ test('visitor creates an account, signs in and changes the profile', async () =>
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await page.getByRole('heading', { name: 'E2E Player' }).waitFor();
     await page.getByRole('tab', { name: 'Account' }).click();
-    assert.equal(await page.getByLabel('Gender').inputValue(), 'female');
     await page.getByLabel('Last name').fill('Changed');
     await page.getByRole('button', { name: 'Save details' }).click();
     await page.getByRole('heading', { name: 'E2E Changed' }).waitFor();
@@ -92,7 +90,7 @@ test('save larger than the default proxy limit is stored and downloaded intact',
 
   try {
     await expectJson(await context.request.post(`${baseUrl}/api/User`, {
-      data: { firstName: 'E2E', lastName: 'Saver', email, password, gender: 2 },
+      data: { firstName: 'E2E', lastName: 'Saver', email, password },
     }), 201);
     await expectJson(await context.request.post(`${baseUrl}/api/User/login`, { data: { email, password } }), 200);
     const game = await expectJson(await context.request.post(`${baseUrl}/api/library`, { data: { title: 'E2E game' } }), 201);
@@ -129,7 +127,7 @@ test('user adds a game, updates its save and removes it', async () => {
 
   try {
     await expectJson(await context.request.post(`${baseUrl}/api/User`, {
-      data: { firstName: 'E2E', lastName: 'Collector', email, password, gender: 2 },
+      data: { firstName: 'E2E', lastName: 'Collector', email, password },
     }), 201);
     const page = await context.newPage();
     await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' });

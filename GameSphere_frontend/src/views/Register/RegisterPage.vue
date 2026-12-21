@@ -5,7 +5,6 @@ import { toast } from "vue-sonner"
 import * as z from "zod"
 import cover from "@/assets/landing/blocks.svg"
 import AuthLayout from "@/components/account/AuthLayout.vue"
-import GenderSelect from "@/components/account/GenderSelect.vue"
 import PasswordStrength from "@/components/account/PasswordStrength.vue"
 import SocialLogin from "@/components/account/SocialLogin.vue"
 import TextField from "@/components/account/TextField.vue"
@@ -14,7 +13,6 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/comp
 import { Notice } from "@/components/ui/notice"
 import { useAppForm } from "@/composables/useAppForm"
 import { t } from "@/i18n"
-import User from "@/models/User"
 import { accountError } from "@/services/accountErrors"
 import { createUser } from "@/services/userServices"
 
@@ -25,14 +23,13 @@ const { form, clearOnInput, submit } = useAppForm(z.object({
   lastName: z.string().trim().min(1, "account.invalid.required"),
   email: z.string().trim().pipe(z.email("account.invalid.email")),
   password: z.string().min(8, "account.invalid.password"),
-  gender: z.string().min(1, "account.invalid.gender"),
   acceptedPolicy: z.boolean().refine((value) => value, "account.invalid.policy"),
 }))
 
-const onSubmit = submit(async (values) => {
+const onSubmit = submit(async ({ firstName, lastName, email, password }) => {
   failure.value = ""
   try {
-    await createUser(new User(values))
+    await createUser({ firstName, lastName, email, password })
     toast.success(t("account.created"))
     await router.push("/login")
   } catch (error) {
@@ -54,7 +51,6 @@ const onSubmit = submit(async (values) => {
         <TextField name="password" type="password" autocomplete="new-password" :label="t('account.password')" :hint="t('account.passwordHint')" />
         <PasswordStrength :password="form.values.password" />
       </div>
-      <GenderSelect placeholder />
       <FormField v-slot="{ value, handleChange }" name="acceptedPolicy">
         <FormItem>
           <div class="flex min-h-11 items-center gap-3">

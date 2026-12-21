@@ -33,7 +33,6 @@ public sealed class UserSessionTests : UserAccountTestBase, IClassFixture<Postgr
             lastName = "Player",
             email,
             password,
-            gender = (int)Gender.OUTRO,
             isActive = true,
         }, TestContext.Current.CancellationToken);
 
@@ -249,7 +248,6 @@ public sealed class UserSessionTests : UserAccountTestBase, IClassFixture<Postgr
             lastName = "Insensitive",
             email,
             password,
-            gender = (int)Gender.OUTRO,
             isActive = true,
         }, TestContext.Current.CancellationToken);
 
