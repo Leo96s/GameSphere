@@ -1,85 +1,104 @@
+<script setup lang="ts">
+import { RouterLink } from "vue-router"
+import { FileIcon } from "lucide-vue-next"
+import blocks from "@/assets/landing/blocks.svg"
+import canyon from "@/assets/landing/canyon.svg"
+import farm from "@/assets/landing/farm.svg"
+import peak from "@/assets/landing/peak.svg"
+import sea from "@/assets/landing/sea.svg"
+import LevelBar from "@/components/game/LevelBar.vue"
+import MemoryCard from "@/components/game/MemoryCard.vue"
+import { Button } from "@/components/ui/button"
+import AchievementRow, { type Achievement } from "@/features/library/AchievementRow.vue"
+import { metricName } from "@/features/library/achievements"
+import { formatNumber, t } from "@/i18n"
+import { getCurrentUser } from "@/services/authService"
+
+const isSignedIn = Boolean(getCurrentUser())
+
+/* Invented numbers: they show how the site works and belong to nobody. */
+const cards = [
+  { title: "Minecraft", color: "green", cover: blocks, completed: 83, total: 220 },
+  { title: "Celeste", color: "pink", cover: peak, completed: 6, total: 24 },
+  { title: "Dave the Diver", color: "sea", cover: sea, completed: 78, total: 93 },
+  { title: "Stardew Valley", color: "orange", cover: farm, completed: 11, total: 40 },
+  { title: "Red Dead Redemption 2", color: "red", cover: canyon, completed: 30, total: 60 },
+]
+const reading = [["fish", 1860], ["depth", 412], ["recipes", 19], ["photos", 11]] as const
+const example = (id: number, metric: string, target: number, progress: number, difficulty: string, xp: number): Achievement =>
+  ({ id, metric, tier: 1, target, progress, difficulty, xp, state: progress >= target ? "done" : "inProgress", earnedAt: null })
+const examples = [example(1, "fish", 1500, 1860, "hard", 250), example(2, "recipes", 22, 19, "hard", 250), example(3, "depth", 700, 412, "epic", 600)]
+const difficulties = [["easy", 50], ["medium", 100], ["hard", 250], ["epic", 600]] as const
+</script>
+
 <template>
-  <div class="landing-page">
-
-    <!-- Hero Section -->
-    <section class="hero-section text-center py-24 bg-background">
-      <div class="container mx-auto px-4">
-        <h1 class="text-5xl font-bold mb-4 text-foreground">Your games. Your saves. Your progress.</h1>
-        <p class="text-xl text-muted-foreground mb-8">One place for the games you play and what you achieve in them.</p>
-        <Button asChild>
-          <router-link to="/register" class="px-8 py-3 text-lg">
-            Get Started
-          </router-link>
-        </Button>
-      </div>
-    </section>
-
-    <!-- Features Section -->
-    <section class="features-section py-24">
-      <div class="container mx-auto px-4 text-center">
-        <h2 class="text-4xl font-semibold mb-12">What we are building</h2>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-
-          <!-- Feature 1 -->
-          <div class="feature-box p-6 border rounded-lg hover:shadow-lg transition">
-            <BookOpenIcon class="w-16 h-16 text-primary mx-auto mb-4"/>
-            <h4 class="text-xl font-bold mb-2">Game library</h4>
-            <p class="text-muted-foreground">Keep your saves and hours played together, for every game.</p>
-          </div>
-
-          <!-- Feature 2 -->
-          <div class="feature-box p-6 border rounded-lg hover:shadow-lg transition">
-            <TrophyIcon class="w-16 h-16 text-primary mx-auto mb-4"/>
-            <h4 class="text-xl font-bold mb-2">Achievements</h4>
-            <p class="text-muted-foreground">Challenges for each game, with progress read from your save.</p>
-          </div>
-
-          <!-- Feature 3 -->
-          <div class="feature-box p-6 border rounded-lg hover:shadow-lg transition">
-            <SparklesIcon class="w-16 h-16 text-primary mx-auto mb-4"/>
-            <h4 class="text-xl font-bold mb-2">Levels and medals</h4>
-            <p class="text-muted-foreground">Earn XP and level up as you complete challenges.</p>
-          </div>
-
+  <div>
+    <section class="overflow-hidden pt-12 sm:pt-16">
+      <div class="mx-auto grid max-w-[1200px] items-end gap-8 px-4 pb-12 sm:px-8 lg:grid-cols-[1.5fr_1fr] lg:gap-12">
+        <h1 class="text-5xl leading-none font-black sm:text-7xl">{{ t('landing.title') }}</h1>
+        <div class="grid justify-items-start gap-5 text-lg">
+          <p>{{ t('landing.lede') }}</p>
+          <Button as-child size="lg" class="h-12 text-base">
+            <RouterLink :to="isSignedIn ? '/library' : '/register'">{{ t(isSignedIn ? 'landing.open' : 'nav.signUp') }}</RouterLink>
+          </Button>
         </div>
       </div>
-    </section>
-
-    <!-- Call to Action Section -->
-    <section class="cta-section bg-primary text-white py-24 text-center">
-      <div class="container mx-auto px-4">
-        <h2 class="text-4xl font-bold mb-4">Ready to start?</h2>
-        <p class="text-xl mb-8">Create your account and set up your profile.</p>
-        <Button asChild variant="default">
-          <router-link to="/register" class="px-8 py-3 text-lg">
-            Sign Up Now
-          </router-link>
-        </Button>
+      <div class="tray">
+        <ul class="mx-auto flex max-w-[1240px] justify-center gap-4 px-4 sm:gap-6 sm:px-8" :aria-label="t('landing.cards')">
+          <li v-for="card in cards" :key="card.title" class="card w-[42%] max-w-[210px] shrink-0 sm:w-[28%] lg:w-auto lg:flex-1 lg:shrink">
+            <MemoryCard :title="card.title" :color="card.color" :cover-url="card.cover" :completed="card.completed" :total="card.total" />
+          </li>
+        </ul>
+        <div class="lip" />
       </div>
     </section>
 
+    <section class="mx-auto max-w-[1200px] px-4 py-14 sm:px-8 sm:py-20" aria-labelledby="flow">
+      <h2 id="flow" class="text-3xl font-extrabold sm:text-4xl">{{ t('landing.flow') }}</h2>
+      <p class="mt-2 text-muted-foreground">{{ t('landing.example') }}</p>
+      <div class="mt-6 grid items-start gap-6 md:grid-cols-[300px_minmax(0,1fr)] md:gap-12">
+        <div class="rounded-md bg-foreground px-5 py-4 text-background">
+          <p class="flex items-center gap-2 pb-3 font-mono text-xs break-all"><FileIcon class="size-4 shrink-0" aria-hidden="true" />GameSave_00_GD.sav</p>
+          <dl class="divide-y divide-background/30">
+            <div v-for="[metric, value] in reading" :key="metric" class="flex justify-between gap-3 py-2"><dt>{{ metricName(metric) }}</dt><dd class="font-bold">{{ formatNumber(value) }}</dd></div>
+          </dl>
+        </div>
+        <ul class="divide-y border-y"><AchievementRow v-for="item in examples" :key="item.id" :achievement="item" named /></ul>
+        <LevelBar class="md:col-span-2" :level="25" :xp-in-level="350" :xp-for-next-level="1400" />
+      </div>
+    </section>
+
+    <section class="bg-muted">
+      <div class="mx-auto grid max-w-[1200px] gap-6 px-4 py-14 sm:px-8 md:grid-cols-2 md:gap-12">
+        <div>
+          <h2 class="text-3xl font-extrabold sm:text-4xl">{{ t('landing.difficulty') }}</h2>
+          <p class="mt-4 max-w-prose">{{ t('landing.difficultyBody') }}</p>
+        </div>
+        <dl class="flex items-end gap-4">
+          <div v-for="([difficulty, xp], index) in difficulties" :key="difficulty" class="flex flex-1 flex-col-reverse gap-2">
+            <dt class="text-sm">{{ t(`difficulty.${difficulty}`) }}</dt>
+            <dd class="grid gap-2 font-extrabold whitespace-nowrap">{{ xp }} XP<i class="step" :style="{ height: `${36 * (index + 1)}px` }" aria-hidden="true" /></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-[1200px] px-4 py-14 sm:px-8 sm:py-20" aria-labelledby="facts">
+      <h2 id="facts" class="text-3xl font-extrabold sm:text-4xl">{{ t('landing.facts') }}</h2>
+      <dl class="mt-6 grid gap-x-12 gap-y-6 md:grid-cols-2">
+        <div v-for="fact in ['saves', 'games', 'hours', 'privacy', 'notHere']" :key="fact">
+          <dt class="text-lg font-extrabold">{{ t(`landing.factNames.${fact}`) }}</dt>
+          <dd class="mt-1 max-w-prose text-muted-foreground">{{ t(`landing.factTexts.${fact}`) }}</dd>
+        </div>
+      </dl>
+    </section>
   </div>
 </template>
 
-<script setup>
-/**
- * LandingPage View
- * * The main entry point of the application. This component features
- * a Hero section, a Features grid highlighting core services (library, achievements, levels),
- * and a Call to Action (CTA) to encourage user registration.
- * * @component
- */
-
-import { Button } from "@/components/ui/button";
-/**
- * Icons imported from Heroicons (Vue 24 Outline set).
- * @see {@link https://heroicons.com/}
- */
-import { BookOpenIcon, TrophyIcon, SparklesIcon } from '@heroicons/vue/24/outline';
-</script>
-
 <style scoped>
-.feature-box {
-  transition: all 0.3s ease;
-}
+.tray { padding-top: 64px; background: var(--tray); box-shadow: inset 0 5px 0 var(--tray-dark); }
+.card:nth-child(odd) { translate: 0 -10px; }
+.card:nth-child(3) { translate: 0 -18px; }
+.lip { position: relative; height: 46px; margin-top: -14px; background: var(--tray); border-top: 4px solid var(--tray-lit); box-shadow: 0 -5px 0 var(--tray-dark), inset 0 -8px 0 var(--tray-dark); }
+.step { display: block; border: 2px solid var(--earned-edge); border-radius: 4px; background: var(--earned); }
 </style>

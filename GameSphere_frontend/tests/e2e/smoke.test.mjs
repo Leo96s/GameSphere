@@ -40,26 +40,41 @@ test('Docker stack serves the frontend and protects the API', async () => {
   }
 });
 
-test('registered user can log in and open the profile', async () => {
+async function signIn(page, email, password) {
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.waitForURL('**/library');
+}
+
+test('visitor creates an account, signs in and changes the profile', async () => {
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext();
-  const userEmail = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`;
+  const context = await browser.newContext({ locale: 'en-GB' });
+  const email = `e2e-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`;
   const password = 'E2e-password-123';
 
   try {
-    const registration = await context.request.post(`${baseUrl}/api/User`, {
-      data: { firstName: 'E2E', lastName: 'Player', email: userEmail, password, gender: 2 },
-    });
-    await expectJson(registration, 201);
-
     const page = await context.newPage();
-    await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' });
-    await page.getByPlaceholder('Enter your email').fill(userEmail);
-    await page.getByPlaceholder('Enter your password').fill(password);
-    await page.getByRole('button', { name: 'Log In', exact: true }).click();
-    await page.waitForURL('**/profile');
-    await page.getByLabel('First name').waitFor();
-    assert.equal(await page.getByLabel('First name').inputValue(), 'E2E');
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('main').getByRole('link', { name: 'Create account' }).click();
+    await page.getByLabel('First name').fill('E2E');
+    await page.getByLabel('Last name').fill('Player');
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password').fill(password);
+    await page.getByLabel('Gender').selectOption('female');
+    await page.getByLabel('I have read and accept the privacy policy').check();
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.waitForURL('**/login');
+    await signIn(page, email, password);
+
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Profile' }).click();
+    await page.getByRole('heading', { name: 'E2E Player' }).waitFor();
+    await page.getByRole('tab', { name: 'Account' }).click();
+    assert.equal(await page.getByLabel('Gender').inputValue(), 'female');
+    await page.getByLabel('Last name').fill('Changed');
+    await page.getByRole('button', { name: 'Save details' }).click();
+    await page.getByRole('heading', { name: 'E2E Changed' }).waitFor();
   } finally {
     await context.close();
     await browser.close();
@@ -115,12 +130,8 @@ test('user adds a game, updates its save and removes it', async () => {
     }), 201);
     const page = await context.newPage();
     await page.goto(`${baseUrl}/login`, { waitUntil: 'domcontentloaded' });
-    await page.getByPlaceholder('Enter your email').fill(email);
-    await page.getByPlaceholder('Enter your password').fill(password);
-    await page.getByRole('button', { name: 'Log In', exact: true }).click();
-    await page.waitForURL('**/profile');
+    await signIn(page, email, password);
 
-    await page.getByRole('link', { name: 'Library' }).click();
     await page.getByRole('link', { name: 'Add your first game' }).click();
     const stats = JSON.stringify({ stats: { 'minecraft:custom': { 'minecraft:jump': 5000 } }, DataVersion: 3955 });
     await page.getByLabel('Choose file').setInputFiles({ name: 'stats.json', mimeType: 'application/json', buffer: Buffer.from(stats) });

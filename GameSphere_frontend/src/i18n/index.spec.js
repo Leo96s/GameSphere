@@ -42,6 +42,7 @@ describe('i18n', () => {
     expect(formatBytes(200)).toBe('1 KB');
     expect(formatBytes(51200)).toBe('50 KB');
     expect(formatBytes(2.5 * 1024 * 1024)).toBe('2,5 MB');
+    expect(formatBytes(1024 ** 3)).toBe('1 GB');
   });
 
   it('formata datas e horas', () => {

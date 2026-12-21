@@ -1,33 +1,25 @@
+import { accountError } from "@/services/accountErrors"
+import { t } from "@/i18n"
+
 /**
- * Maps a Firebase Auth error to user-facing toast feedback.
- * Returns null when the error should be silently ignored (e.g. the user
- * closed the popup themselves) — callers should skip showing a toast then.
+ * Text for a failed sign-in with Google or GitHub. Returns null when there is nothing to say,
+ * because the user closed the window.
  */
-export function getSocialAuthErrorFeedback(error, fallbackTitle) {
+export function socialAuthError(error) {
   switch (error?.code) {
     case "auth/popup-closed-by-user":
     case "auth/cancelled-popup-request":
       return null
     case "auth/account-exists-with-different-credential":
-      return {
-        title: fallbackTitle,
-        description:
-          "This email already has an account with a different sign-in method (e.g. Google). Sign in with that method, then connect this one from your Profile page.",
-      }
+      return t("account.errors.otherMethod")
     case "auth/credential-already-in-use":
-      return {
-        title: fallbackTitle,
-        description: "This account is already connected to a different user.",
-      }
+      return t("account.errors.alreadyLinked")
     case "auth/popup-blocked":
-      return {
-        title: fallbackTitle,
-        description: "Allow pop-ups for this site and try again.",
-      }
+      return t("account.errors.popupBlocked")
     default:
       return typeof error?.code === "string" && error.code.startsWith("auth/")
-        ? { title: fallbackTitle, description: `Error code: ${error.code}` }
-        : { title: fallbackTitle }
+        ? t("account.errors.provider", { code: error.code })
+        : accountError("social", error)
   }
 }
 
