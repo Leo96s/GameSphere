@@ -84,7 +84,8 @@ public sealed class SaveRereader(
             }
 
             // The game has its own reader now, so it leaves the achievements of the unknown game.
-            await context.EarnedAchievements.Where(earned => earned.LibraryEntryId == entry.Id).ExecuteDeleteAsync(cancellationToken);
+            // The hour achievements follow the hours, not the saves, so they stay.
+            await context.EarnedAchievements.Where(earned => earned.LibraryEntryId == entry.Id && earned.GameAchievement!.Metric != HourLadder.Metric).ExecuteDeleteAsync(cancellationToken);
             entry.GameKey = null;
         }
 

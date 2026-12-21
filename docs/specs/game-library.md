@@ -29,7 +29,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 ### Biblioteca
 
 1. Quando o utilizador envia um save, o sistema deve identificar o jogo ou pedir que o escolha.
-2. Quando o jogo é confirmado, o sistema deve criar a ficha com capa, descrição, géneros e data de lançamento.
+2. Quando o jogo é confirmado, o sistema deve criar a ficha com capa, descrição, géneros, data de lançamento e, quando o IGDB os tem, os tempos de jogo (critério 25).
 3. Se o catálogo externo falhar, então o sistema deve guardar o save e permitir preencher a ficha à mão.
 4. Quando chega um save novo do mesmo jogo, o sistema deve manter as versões anteriores.
 5. O sistema deve permitir ao dono descarregar e apagar os seus saves.
@@ -37,6 +37,8 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 7. Se o ficheiro exceder o limite ou for inválido, então o sistema deve rejeitá-lo com o motivo.
 23. Onde mostrar dados ou capas do catálogo, o sistema deve indicar o IGDB como origem, num sítio fixo e visível, com ligação.
 20. Quando o dono remove um jogo e confirma, o sistema deve apagar esse jogo com os seus saves e horas.
+25. Quando o IGDB tem os tempos de um jogo, o sistema deve mostrar nos detalhes a história, o ritmo normal, completar tudo e o tempo de cada DLC. Se não houver dados, então a secção não deve aparecer.
+26. Se o IGDB falhar ou demorar mais de 5 segundos ao dar os tempos quando o jogo é adicionado, então o sistema deve adicionar o jogo na mesma, ler os tempos mais tarde e acrescentar as conquistas de horas nessa altura.
 
 ### Horas
 
@@ -51,15 +53,18 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 ### Conquistas e nível
 
-13. Quando chega o primeiro save legível de um jogo que ninguém tinha, o sistema deve sortear várias conquistas por cada dado que consegue medir, de fáceis a épicas. Quanto mais informação o jogo tiver, mais conquistas recebe, sem número máximo.
-14. O sistema deve guardar esse conjunto e usá-lo para todas as pessoas que adicionarem o jogo, sem o voltar a sortear.
-21. Quando um save traz um dado nunca visto nesse jogo, o sistema deve acrescentar as conquistas desse dado, sem mudar as existentes.
+13. Quando chega o primeiro save legível de um jogo que ninguém tinha, o sistema deve sortear várias conquistas de save por cada dado que consegue medir, de fáceis a épicas. Quanto mais informação o jogo tiver, mais conquistas recebe, sem número máximo.
+14. O sistema deve guardar esse conjunto e usá-lo para todas as pessoas que adicionarem o jogo, sem o voltar a sortear. As conquistas de horas não são sorteadas: seguem o critério 27.
+21. Quando um save traz um dado nunca visto nesse jogo, o sistema deve acrescentar as conquistas de save desse dado, sem mudar as existentes.
 22. Se o save for de um jogo diferente do da ficha, então o sistema deve recusá-lo com o motivo.
 15. Quando um save é lido, o sistema deve atualizar o progresso e o estado: bloqueada, em curso ou concluída.
-16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade.
-17. Se um save mais antigo for enviado, então o sistema deve manter as conquistas já ganhas.
+16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade. As conquistas de save ficam sempre ganhas; as de horas seguem o critério 28.
+17. Se um save mais antigo for enviado, então o sistema deve manter as conquistas de save já ganhas. As conquistas de horas seguem as horas que contam (critério 28).
 18. O sistema deve atribuir medalhas por géneros, número de jogos, horas e conquistas.
 19. O perfil deve mostrar nível, XP, medalhas e conquistas recentes.
+27. O sistema deve dar a todos os jogos conquistas de horas. A última meta é a primeira da escala que chega ao dobro do tempo total (jogo mais DLC), com um mínimo de 10 horas; nos jogos sem fim é 5000 horas e sem dados é 200 horas. Os jogos do catálogo têm as suas metas, identificadas pelo número do IGDB. Se os tempos mudarem, só se acrescentam metas; as que já existem ficam. Uma verificação ao arrancar e de hora a hora acrescenta as metas e as conquistas que ficaram por fazer, por exemplo depois de uma falha.
+28. Quando as horas que contam descem, quando a pessoa muda de fonte das horas ou desliga a Steam, o sistema deve retirar as conquistas de horas que deixam de estar certas, com o respetivo XP. Se voltarem a estar certas, então o sistema deve atribuí-las de novo.
+29. O sistema deve dar conquistas gerais, com XP, pelo número de jogos com 1 hora ou mais e pelo total de horas da biblioteca. Um jogo repetido conta uma vez, com as horas mais altas.
 
 ## Regras aprovadas
 
@@ -67,8 +72,10 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - Passar do nível `n` ao seguinte custa `200 + 50 × (n − 1)` XP. Toda a gente começa no nível 1.
 - A mesma conquista conta uma vez para o XP, mesmo com o jogo repetido na biblioteca. Remover o jogo retira o XP dele.
 - Os objetivos vêm de escalas fixas, nunca dos valores do save de alguém.
-- As medalhas mostram prestígio e não dão XP.
-- Um jogo sem leitor não recebe conquistas só pelas horas: espera pelo leitor.
+- As medalhas mostram prestígio e não dão XP. As conquistas gerais, de jogos e de horas, dão XP como as outras.
+- Todos os jogos têm conquistas de horas, tenham ou não leitor. As metas são 2, 5, 10, 30, 50, 80, 100, 150, 200, 500, 750, 1000, 2000 e 5000 horas. As de 2 e 5 horas só existem quando a última meta do jogo é no máximo 100 horas.
+- Dificuldade das metas de horas: de 2 a 30 fácil, de 50 a 150 média, de 200 a 500 difícil, a partir de 750 épica.
+- Conquistas gerais por número de jogos (com 1 hora ou mais): 5, 10, 25, 50, 100 e 200. Por total de horas: 50, 100, 250, 500, 1000, 2500, 5000 e 10000.
 - Ao desativar a conta, os dados mantêm-se durante os 30 dias de recuperação. Depois, os saves e a biblioteca são apagados e a conta fica anónima.
 
 ## Entregas da fase 1
@@ -120,3 +127,5 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 21/12/2026: requisito do dono para a fase 2. O `.exe`, em segundo plano, deve detetar o jogo aberto e atualizar sozinho as horas e as conquistas, também nos jogos cujas horas vêm da Steam. O tempo de uma sessão nunca pode contar duas vezes, na Steam e no `.exe`; a especificação da fase 2 define como.
 - 21/12/2026: a pedido do dono, o critério 24: quando o dono escolhe vários jogos da sua conta Steam, o sistema deve juntá-los à biblioteca de uma vez, com ficha, capa e horas, sem repetir os que já lá estão.
 - 21/12/2026: requisito do dono para a fase 2. Os jogos de fora da Steam que a pessoa juntou à Steam não vêm na API da Steam, porque só existem no PC. O `.exe` deve detetá-los, deixar escolher vários de uma vez e guardar na conta os jogos e as horas.
+- 21/12/2026: a pedido do dono, conquistas de horas para todos os jogos e conquistas gerais com XP (critérios 25 a 29, com ajustes aos critérios 2, 13, 14, 16, 17 e 21). Passam a guardar-se os tempos de jogo e os nomes dos DLC vindos do IGDB. As horas escritas à mão dão XP enquanto tudo for privado, a rever com os perfis públicos.
+- 21/12/2026: decisão do dono: a escala de horas ganha a meta de 150 horas, de dificuldade média (média: 50, 80, 100 e 150), porque 200 horas é muito para jogos como Dave the Diver (2900 min com DLC de 360 min). Cada pessoa tem as horas sincronizadas sob o bloqueio do seu utilizador, e uma verificação ao arrancar e de hora a hora trata do que falhou.

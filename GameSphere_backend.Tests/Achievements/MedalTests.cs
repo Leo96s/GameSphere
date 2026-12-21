@@ -83,6 +83,20 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         Assert.Equal(progress.GetRawText(), (await ReadAsync(user, "/api/library/progress")).GetRawText());
     }
 
+    [Fact]
+    public async Task Medals_alone_give_no_xp()
+    {
+        var (user, _) = await SeedUsersAsync();
+        for (var number = 1; number <= 5; number++)
+        {
+            // Never played, so there is no achievement of hours or of games, only the medal.
+            await CreateGameAsync(user, $"Game {number}");
+        }
+
+        Assert.Equal((5L, 1), State((await MedalsAsync(user))["games"]));
+        Assert.Equal(0, (await ReadAsync(user, "/api/library/progress")).GetProperty("xp").GetInt64());
+    }
+
     private static (long Value, int Tier) State(JsonElement medal) => (medal.GetProperty("value").GetInt64(), medal.GetProperty("tier").GetInt32());
 
     private async Task<Dictionary<string, JsonElement>> MedalsAsync(User user) =>

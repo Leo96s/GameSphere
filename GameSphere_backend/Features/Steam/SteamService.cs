@@ -11,7 +11,7 @@ namespace GameSphere_backend.Features.Steam;
 
 /// <summary>Links a Steam account and brings the hours of the games that are in the library.</summary>
 public sealed class SteamService(
-    AppDbContext context, SteamClient client, SteamLogin login, LibraryService library, IOptions<SteamOptions> options,
+    AppDbContext context, SteamClient client, SteamLogin login, LibraryService library, HourAchievements hourAchievements, IOptions<SteamOptions> options,
     TimeProvider clock, ILogger<SteamService> logger)
 {
     /// <summary>How long the hours stay before they are read again on their own.</summary>
@@ -84,7 +84,10 @@ public sealed class SteamService(
             entry.SteamAppId = appId;
             entry.SetPlayTime(PlayTimeSource.Steam, chosen.Minutes, Now);
             entry.SelectedPlayTimeSource = PlayTimeSource.Steam;
+            await using var transaction = await context.LockUserAsync(userId, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
+            await hourAchievements.SyncAsync(entry.Id, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return FeatureResponse.Ok(LibraryEntryDto.From(entry));
         }, cancellationToken);
     }
@@ -123,6 +126,7 @@ public sealed class SteamService(
 
             account.SyncedAt = Now;
             await context.SaveChangesAsync(cancellationToken);
+            await hourAchievements.SyncUserAsync(userId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return FeatureResponse.Ok(new SteamSyncDto(updated));
         }, cancellationToken);
@@ -201,6 +205,7 @@ public sealed class SteamService(
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        await hourAchievements.SyncUserAsync(userId, cancellationToken);
         await context.SteamAccounts.Where(Of(userId)).ExecuteDeleteAsync(cancellationToken);
     }
 

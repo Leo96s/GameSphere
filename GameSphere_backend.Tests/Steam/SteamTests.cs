@@ -27,7 +27,9 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
 {
     private const string SteamId = "76561197960287930";
     private readonly StubSteamHandler _steam = new();
+    private static int _lastCatalogId = 910_000;
     private readonly StubIgdbHandler _igdb = new();
+    private readonly int _catalogId = Interlocked.Increment(ref _lastCatalogId);
 
     public SteamTests(PostgreSqlFixture database) : base(database)
     {
@@ -330,6 +332,107 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         Assert.False(await context.SteamAccounts.AnyAsync(account => account.UserId == owner.Id, Token));
     }
 
+    // Criteria 27 and 28 with Steam hours.
+    [Fact]
+    public async Task Import_gives_the_hour_achievements_of_the_catalogue_game()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        _steam.Games = [(77, "Hades", 31 * 60)];
+        _igdb.Games = $$$"""[{"uid":"77","game":{"id":{{{_catalogId}}},"name":"Hades"}}]""";
+        _igdb.Times = $$"""[{"game_id":{{_catalogId}},"completely":72000}]""";
+        await LinkAsync(owner);
+
+        await ReadAsync(await ImportAsync(owner, 77));
+
+        var game = await OnlyGameAsync(owner);
+        Assert.Equal([2, 5, 10, 30], await DoneAsync(owner, game));
+        Assert.Equal(200, await XpAsync(owner));
+    }
+
+    [Fact]
+    public async Task Refresh_gives_the_hour_achievements_when_the_hours_grow()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, $"Celeste {_catalogId}");
+        _steam.Games = [(504230, $"Celeste {_catalogId}", 5 * 60)];
+        await LinkAsync(owner);
+        await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
+        Assert.Empty(await DoneAsync(owner, game));
+
+        _steam.Games = [(504230, $"Celeste {_catalogId}", 31 * 60)];
+        await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
+
+        Assert.Equal([10, 30], await DoneAsync(owner, game));
+        Assert.Equal(100, await XpAsync(owner));
+    }
+
+    [Fact]
+    public async Task Refresh_takes_back_the_hour_achievements_when_the_hours_go_down()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, $"Celeste {_catalogId}");
+        _steam.Games = [(504230, $"Celeste {_catalogId}", 31 * 60)];
+        await LinkAsync(owner);
+        await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
+        Assert.Equal([10, 30], await DoneAsync(owner, game));
+
+        _steam.Games = [(504230, $"Celeste {_catalogId}", 11 * 60)];
+        await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
+
+        Assert.Equal([10], await DoneAsync(owner, game));
+        Assert.Equal(50, await XpAsync(owner));
+    }
+
+    [Fact]
+    public async Task Unlinking_takes_back_the_hour_achievements_with_their_xp()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, $"Hades {_catalogId}");
+        _steam.Games = [(1145360, $"Hades {_catalogId}", 31 * 60)];
+        await LinkAsync(owner);
+        await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
+        Assert.Equal(100, await XpAsync(owner));
+
+        await SendAsync(owner, HttpMethod.Delete, "/api/steam");
+
+        Assert.Empty(await DoneAsync(owner, game));
+        Assert.Equal(0, await XpAsync(owner));
+    }
+
+    [Fact]
+    public async Task Switching_the_counted_source_to_lower_hours_takes_the_achievements_back()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, $"Celeste {_catalogId}");
+        _steam.Games = [(504230, $"Celeste {_catalogId}", 11 * 60)];
+        await LinkAsync(owner);
+        await SendAsync(owner, HttpMethod.Put, $"/api/library/{game}/hours", new { minutes = 31 * 60 });
+        await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
+        Assert.Equal([10, 30], await DoneAsync(owner, game));
+
+        await ReadAsync(await ChooseSourceAsync(owner, game, "steam"));
+
+        Assert.Equal([10], await DoneAsync(owner, game));
+        Assert.Equal(50, await XpAsync(owner));
+    }
+
+    [Fact]
+    public async Task Switching_the_counted_source_to_higher_hours_gives_the_achievements()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, $"Celeste {_catalogId}");
+        _steam.Games = [(504230, $"Celeste {_catalogId}", 31 * 60)];
+        await LinkAsync(owner);
+        await SendAsync(owner, HttpMethod.Put, $"/api/library/{game}/hours", new { minutes = 11 * 60 });
+        await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
+        Assert.Equal([10], await DoneAsync(owner, game));
+
+        await ReadAsync(await ChooseSourceAsync(owner, game, "steam"));
+
+        Assert.Equal([10, 30], await DoneAsync(owner, game));
+        Assert.Equal(100, await XpAsync(owner));
+    }
+
     private async Task UpdateOldAsync()
     {
         using var scope = Services.CreateScope();
@@ -375,6 +478,17 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
 
     private Task<HttpResponseMessage> ChooseGameAsync(User user, int game, int appId) =>
         SendAsync(user, HttpMethod.Put, $"/api/steam/games/{appId}/library/{game}");
+
+    private async Task<int> OnlyGameAsync(User user) =>
+        (await ReadAsync(await SendAsync(user, HttpMethod.Get, "/api/library"))).GetProperty("items").EnumerateArray().Single().GetProperty("id").GetInt32();
+
+    private async Task<List<int>> DoneAsync(User user, int game) =>
+        (await ReadAsync(await SendAsync(user, HttpMethod.Get, $"/api/library/{game}/achievements"))).GetProperty("items").EnumerateArray()
+            .Where(item => item.GetProperty("metric").GetString() == "hours" && item.GetProperty("state").GetString() == "done")
+            .Select(item => item.GetProperty("target").GetInt32()).ToList();
+
+    private async Task<int> XpAsync(User user) =>
+        (await ReadAsync(await SendAsync(user, HttpMethod.Get, "/api/library/progress"))).GetProperty("xp").GetInt32();
 
     private async Task<int> CreateGameAsync(User user, string title) =>
         (await ReadAsync(await SendAsync(user, HttpMethod.Post, "/api/library", new { title }))).GetProperty("id").GetInt32();

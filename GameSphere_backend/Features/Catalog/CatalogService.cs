@@ -7,8 +7,10 @@ using Microsoft.Extensions.Options;
 namespace GameSphere_backend.Features.Catalog;
 
 /// <summary>Searches the catalogue and keeps the games that people add to a library.</summary>
-public sealed class CatalogService(AppDbContext context, CatalogCache catalog, IgdbClient client, IOptions<CatalogOptions> options, TimeProvider clock, ILogger<CatalogService> logger)
+public sealed class CatalogService(AppDbContext context, CatalogCache catalog, IgdbClient client, GameLengthReader lengths, IOptions<CatalogOptions> options, TimeProvider clock, ILogger<CatalogService> logger)
 {
+    private static readonly TimeSpan LengthTimeLimit = TimeSpan.FromSeconds(5);
+
     public async Task<ServiceResponse<IReadOnlyList<CatalogGameDto>>> SearchAsync(string title, CancellationToken cancellationToken)
     {
         try
@@ -37,7 +39,7 @@ public sealed class CatalogService(AppDbContext context, CatalogCache catalog, I
                 return FeatureResponse.Fail<CatalogGame>("BadRequest", "catalog_game_not_found");
             }
 
-            await KeepAsync(details, cancellationToken);
+            await KeepAsync([details], cancellationToken);
             return FeatureResponse.Ok(await context.CatalogGames.SingleAsync(game => game.Id == id, cancellationToken));
         }
         catch (CatalogUnavailableException exception)
@@ -60,11 +62,7 @@ public sealed class CatalogService(AppDbContext context, CatalogCache catalog, I
         try
         {
             var games = await client.FindBySteamIdAsync(steamIds, cancellationToken);
-            foreach (var details in games.Values.DistinctBy(game => game.Id).OrderBy(game => game.Id))
-            {
-                await KeepAsync(details, cancellationToken);
-            }
-
+            await KeepAsync(games.Values.DistinctBy(game => game.Id).OrderBy(game => game.Id).ToList(), cancellationToken);
             return FeatureResponse.Ok(games);
         }
         catch (CatalogUnavailableException exception)
@@ -73,13 +71,40 @@ public sealed class CatalogService(AppDbContext context, CatalogCache catalog, I
         }
     }
 
-    /// <summary>Two people can choose the same new game at the same time.</summary>
-    private Task KeepAsync(CatalogGameDetails details, CancellationToken cancellationToken) => context.Database.ExecuteSqlAsync(
-        $"""
-        INSERT INTO "CatalogGames" ("Id", "CoverImageId", "RefreshedAt")
-        VALUES ({details.Id}, {details.CoverImageId}, {clock.GetUtcNow().UtcDateTime}) ON CONFLICT ("Id") DO NOTHING
-        """,
-        cancellationToken);
+    private async Task KeepAsync(IReadOnlyCollection<CatalogGameDetails> games, CancellationToken cancellationToken)
+    {
+        foreach (var details in games)
+        {
+            // Two people can choose the same new game at the same time.
+            await context.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO "CatalogGames" ("Id", "CoverImageId", "RefreshedAt", "IsEndless")
+                VALUES ({details.Id}, {details.CoverImageId}, {clock.GetUtcNow().UtcDateTime}, {details.IsEndless}) ON CONFLICT ("Id") DO NOTHING
+                """,
+                cancellationToken);
+        }
+
+        var ids = games.Select(game => game.Id).ToList();
+        var missing = await context.CatalogGames.Where(game => ids.Contains(game.Id) && game.LengthReadAt == null)
+            .Select(game => game.Id).ToListAsync(cancellationToken);
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(LengthTimeLimit);
+        try
+        {
+            await lengths.ReadAsync(games.Where(game => missing.Contains(game.Id)).ToList(), limit.Token);
+        }
+        catch (Exception exception) when (exception is CatalogUnavailableException
+            || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // The game matters more than its length, which CatalogRefresher asks for again.
+            logger.LogWarning(exception, "The length of the new games could not be read.");
+        }
+    }
 
     private ServiceResponse<T> Unavailable<T>(CatalogUnavailableException exception)
     {

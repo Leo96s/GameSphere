@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace GameSphere_backend.Features.Catalog;
@@ -18,6 +20,20 @@ public sealed class CatalogGame
 
     public DateTime RefreshedAt { get; set; }
 
+    public int? StoryMinutes { get; set; }
+
+    public int? NormalMinutes { get; set; }
+
+    public int? CompleteMinutes { get; set; }
+
+    /// <summary>A game without an end, which people play for hundreds or thousands of hours.</summary>
+    public bool IsEndless { get; set; }
+
+    public List<CatalogAddOn> AddOns { get; set; } = [];
+
+    /// <summary>Null until the length is asked for, also when there is none.</summary>
+    public DateTime? LengthReadAt { get; set; }
+
     public string? CoverUrl => ToCoverUrl(CoverImageId);
 
     public static string? ToCoverUrl(string? imageId) =>
@@ -31,5 +47,10 @@ public sealed class CatalogGameConfiguration : IEntityTypeConfiguration<CatalogG
         builder.Property(game => game.Id).ValueGeneratedNever();
         builder.Property(game => game.CoverImageId).HasMaxLength(CatalogGame.MaxImageIdLength);
         builder.HasIndex(game => game.RefreshedAt);
+        builder.Property(game => game.AddOns).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").HasConversion(
+            addOns => JsonSerializer.Serialize(addOns, JsonSerializerOptions.Default),
+            json => JsonSerializer.Deserialize<List<CatalogAddOn>>(json, JsonSerializerOptions.Default) ?? new(),
+            new ValueComparer<List<CatalogAddOn>>(
+                (one, other) => one!.SequenceEqual(other!), addOns => addOns.Count, addOns => addOns.ToList()));
     }
 }

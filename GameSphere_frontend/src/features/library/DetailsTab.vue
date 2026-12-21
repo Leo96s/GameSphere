@@ -8,9 +8,10 @@ import { Dialog } from "@/components/ui/dialog"
 import { Notice } from "@/components/ui/notice"
 import { t } from "@/i18n"
 import { deleteGame, errorCode, errorMessage, updateGame } from "@/services/libraryService"
+import GameLength, { type Length } from "./GameLength.vue"
 import GameFields, { type GameDetails } from "./GameFields.vue"
 
-const props = defineProps<{ game: GameDetails & { id: number; catalogId: number | null } }>()
+const props = defineProps<{ game: GameDetails & { id: number; catalogId: number | null; length?: Length | null } }>()
 const emit = defineEmits<{ updated: [game: unknown] }>()
 
 const router = useRouter()
@@ -67,6 +68,7 @@ const remove = async () => {
 
 <template>
   <div ref="root" class="grid max-w-2xl gap-10">
+    <GameLength v-if="game.length" :length="game.length" />
     <form class="grid gap-5" novalidate @submit.prevent="submit">
       <fieldset class="grid min-w-0 gap-5" :disabled="isSaving"><GameFields ref="fields" v-model="form" /></fieldset>
       <Notice v-if="failure" variant="error">{{ failure }}</Notice>

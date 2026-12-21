@@ -19,8 +19,9 @@ public static class CatalogServiceCollectionExtensions
         services.AddSingleton<IgdbClient>();
         services.AddSingleton<CatalogCache>();
         services.AddScoped<CatalogService>();
-        services.AddScoped<CoverRefresher>();
-        services.AddHostedService<CoverRefreshWorker>();
+        services.AddScoped<GameLengthReader>();
+        services.AddScoped<CatalogRefresher>();
+        services.AddHostedService<CatalogRefreshWorker>();
         services.AddUserRateLimit(RateLimit, RequestsPerMinute);
         return services;
     }

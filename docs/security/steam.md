@@ -42,6 +42,8 @@ Activos: chave da API da Steam, identificador Steam de cada pessoa, horas de jog
 | Identificador Steam | Ler as horas | Contrato, a pedido da pessoa | Só o servidor; não é mostrado nem devolvido pela API | Até desligar, ou 30 dias após desativar a conta | Só para a Steam | Não | Apagado ao desligar |
 | Horas da Steam | Mostrar o tempo jogado | Contrato | Só o dono | Igual | Não | Não | Apagadas ao desligar |
 
+Atualizar ou desligar a Steam pode dar ou retirar conquistas de horas, e o respetivo XP, porque as horas que contam mudam.
+
 A lista completa de jogos é lida, mas só se guardam os que estão na biblioteca. As horas são lidas quando a pessoa pede, quando junta um jogo e cerca de duas vezes por dia, o que é dito antes de ligar.
 
 DPIA necessária: não, pelas razões da [análise do envio de saves](save-upload.md).

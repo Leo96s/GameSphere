@@ -1,4 +1,5 @@
 using GameSphere_backend.Data;
+using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Shared;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GameSphere_backend.Features.Steam;
 
 /// <summary>Adds several Steam games to the library at once, with their details, cover and hours.</summary>
-public sealed class SteamImporter(AppDbContext context, SteamService steam, CatalogService catalog, TimeProvider clock)
+public sealed class SteamImporter(AppDbContext context, SteamService steam, CatalogService catalog, HourAchievements hourAchievements, TimeProvider clock)
 {
     private static readonly CardColor[] Colors = Enum.GetValues<CardColor>();
 
@@ -73,6 +74,7 @@ public sealed class SteamImporter(AppDbContext context, SteamService steam, Cata
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        await hourAchievements.SyncUserAsync(userId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return FeatureResponse.Ok(new SteamImportDto(added, games.Count - added));
     }

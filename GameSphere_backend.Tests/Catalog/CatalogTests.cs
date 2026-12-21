@@ -303,7 +303,7 @@ public sealed class CatalogTests : UserAccountTestBase, IClassFixture<PostgreSql
     private async Task RefreshAsync()
     {
         using var scope = Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<CoverRefresher>().RefreshOldAsync(Token);
+        await scope.ServiceProvider.GetRequiredService<CatalogRefresher>().RefreshOldAsync(Token);
     }
 
     private async Task<string?> CoverAsync()

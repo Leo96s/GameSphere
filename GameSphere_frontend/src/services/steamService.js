@@ -2,8 +2,8 @@ import api from './api';
 
 // The API gives up on Steam after 8 seconds, so its own answer arrives first.
 const TIMEOUT = 12_000;
-// An import also waits for the game catalogue.
-const IMPORT_TIMEOUT = 25_000;
+// An import also waits for the details and the lengths of the games.
+const IMPORT_TIMEOUT = 30_000;
 
 export const getSteam = async (signal) => (await api.get('/steam', { signal, timeout: TIMEOUT })).data;
 

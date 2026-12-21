@@ -9,13 +9,13 @@ using Microsoft.EntityFrameworkCore;
 namespace GameSphere_backend.Features.Achievements;
 
 /// <summary>Creates the shared achievements of each game once and records what each user completes.</summary>
-public sealed class AchievementService(AppDbContext context, GameKeys gameKeys)
+public sealed class AchievementService(AppDbContext context, GameKeys gameKeys, HourAchievements hourAchievements, GeneralAchievements general)
 {
     private const int RecentCount = 6;
 
     public async Task<ServiceResponse<GameAchievementsDto>> ListAsync(int userId, int gameId, CancellationToken cancellationToken)
     {
-        var entry = await context.LibraryEntries.AsNoTracking()
+        var entry = await context.LibraryEntries.AsNoTracking().Include(candidate => candidate.PlayTimes)
             .SingleOrDefaultAsync(candidate => candidate.Id == gameId && candidate.UserId == userId, cancellationToken);
         if (entry is null)
         {
@@ -23,8 +23,10 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys)
         }
 
         var key = entry.GameKey ?? gameKeys.FromTitle(entry.Title);
+        var hoursKey = hourAchievements.KeyOf(entry.CatalogGameId, entry.Title);
         var achievements = await context.GameAchievements.AsNoTracking()
-            .Where(achievement => achievement.GameKey == key)
+            .Where(achievement => (achievement.GameKey == key && achievement.Metric != HourLadder.Metric)
+                || (achievement.GameKey == hoursKey && achievement.Metric == HourLadder.Metric))
             .OrderBy(achievement => achievement.Metric).ThenBy(achievement => achievement.Tier)
             .ToListAsync(cancellationToken);
         var earned = await context.EarnedAchievements
@@ -34,6 +36,7 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys)
             .GroupBy(metric => metric.Key)
             .Select(group => new { Metric = group.Key, Value = group.Max(metric => metric.Value) })
             .ToDictionaryAsync(metric => metric.Metric, metric => metric.Value, cancellationToken);
+        best[HourLadder.Metric] = (entry.PlayTimes.FirstOrDefault(record => record.Source == entry.SelectedPlayTimeSource)?.Minutes ?? 0) / 60;
 
         var items = achievements
             .Select(achievement => AchievementDto.From(
@@ -66,7 +69,8 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys)
     public async Task<PlayerProgressDto> GetProgressAsync(int userId, CancellationToken cancellationToken)
     {
         var completed = await CountByDifficultyAsync(userId, cancellationToken);
-        var xp = completed.Sum(group => (long)AchievementXp.Of(group.Key) * group.Value);
+        var xp = completed.Sum(group => (long)AchievementXp.Of(group.Key) * group.Value)
+            + (await general.ListAsync(userId, cancellationToken)).Where(goal => goal.State == AchievementState.Done).Sum(goal => (long)goal.Xp);
         var level = PlayerLevel.From(xp);
         return new PlayerProgressDto(xp, level.Level, level.XpInLevel, level.XpForNextLevel, completed.Values.Sum());
     }
