@@ -1,4 +1,5 @@
 using GameSphere_backend.Data;
+using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Shared;
 using GameSphere_backend.ServicesResponses;
@@ -8,7 +9,7 @@ using Npgsql;
 namespace GameSphere_backend.Features.Library;
 
 /// <summary>Creates, lists and edits the games of one user.</summary>
-public sealed class LibraryService(AppDbContext context, CatalogService catalog, TimeProvider clock)
+public sealed class LibraryService(AppDbContext context, CatalogService catalog, GameKeys gameKeys, TimeProvider clock)
 {
     public async Task<PagedResponse<LibraryEntryDto>> ListAsync(int userId, LibraryQuery query, CancellationToken cancellationToken)
     {
@@ -21,13 +22,13 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
             .Include(entry => entry.CatalogGame)
             .ToListAsync(cancellationToken);
 
-        return new PagedResponse<LibraryEntryDto>(page.Select(LibraryEntryDto.From).ToList(), total, query.Page, query.PageSize);
+        return new PagedResponse<LibraryEntryDto>(await WithProgressAsync(page, cancellationToken), total, query.Page, query.PageSize);
     }
 
     public async Task<ServiceResponse<LibraryEntryDto>> GetAsync(int userId, int id, CancellationToken cancellationToken)
     {
         var entry = await FindOwnedAsync(userId, id, cancellationToken);
-        return entry is null ? NotFound() : FeatureResponse.Ok(LibraryEntryDto.From(entry));
+        return entry is null ? NotFound() : FeatureResponse.Ok((await WithProgressAsync([entry], cancellationToken))[0]);
     }
 
     public async Task<ServiceResponse<LibraryEntryDto>> CreateAsync(int userId, LibraryEntryRequest request, CancellationToken cancellationToken)
@@ -65,6 +66,37 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
 
     internal static ServiceResponse<LibraryEntryDto> NotFound() =>
         FeatureResponse.Fail<LibraryEntryDto>("NotFound", "game_not_found");
+
+    /// <summary>Reads the progress of all the given games with three queries, however many games there are.</summary>
+    private async Task<List<LibraryEntryDto>> WithProgressAsync(List<LibraryEntry> entries, CancellationToken cancellationToken)
+    {
+        var ids = entries.Select(entry => entry.Id).ToList();
+        var keys = entries.ToDictionary(entry => entry.Id, entry => entry.GameKey ?? gameKeys.FromTitle(entry.Title));
+        var usedKeys = keys.Values.Distinct().ToList();
+        var totals = await context.GameAchievements
+            .Where(achievement => usedKeys.Contains(achievement.GameKey))
+            .GroupBy(achievement => achievement.GameKey)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+        var completed = await context.EarnedAchievements
+            .Where(earned => ids.Contains(earned.LibraryEntryId))
+            .GroupBy(earned => earned.LibraryEntryId)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+        var lastSaves = await context.SaveFiles
+            .Where(save => ids.Contains(save.LibraryEntryId))
+            .GroupBy(save => save.LibraryEntryId)
+            .Select(group => new { group.Key, At = group.Max(save => save.UploadedAt) })
+            .ToDictionaryAsync(group => group.Key, group => group.At, cancellationToken);
+
+        return entries.Select(entry => LibraryEntryDto.From(entry) with
+        {
+            Progress = new GameProgressDto(
+                completed.GetValueOrDefault(entry.Id),
+                totals.GetValueOrDefault(keys[entry.Id]),
+                lastSaves.TryGetValue(entry.Id, out var at) ? at : null),
+        }).ToList();
+    }
 
     private static IQueryable<LibraryEntry> Filter(IQueryable<LibraryEntry> entries, LibraryQuery query)
     {

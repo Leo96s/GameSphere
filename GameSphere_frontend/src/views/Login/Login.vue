@@ -1,10 +1,10 @@
 <template>
-  <section class="min-h-screen flex items-center justify-center bg-gray-50 py-12">
+  <section class="min-h-screen flex items-center justify-center bg-background py-12">
     <div class="w-full max-w-md">
       <Card class="overflow-hidden shadow-lg">
 
         <div class="px-6 py-8 text-center">
-          <p class="text-gray-500 mb-4">Log in with</p>
+          <p class="text-muted-foreground mb-4">Log in with</p>
 
           <div class="flex justify-center space-x-4 mb-6">
             <Button variant="outline" size="icon" @click="handleGoogleLogin">
@@ -16,7 +16,7 @@
             </Button>
           </div>
 
-          <p class="text-gray-400">Or use your credentials</p>
+          <p class="text-muted-foreground">Or use your credentials</p>
         </div>
 
         <div class="px-6 pb-8">
@@ -58,7 +58,7 @@
 
             <Button
               type="submit"
-              class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded"
+              class="w-full "
               :disabled="isSubmitting"
             >
               <span v-if="isSubmitting">Logging in...</span>
@@ -68,9 +68,9 @@
         </div>
       </Card>
 
-      <div class="flex justify-between mt-4 text-sm text-gray-500">
-        <RouterLink to="/register" class="hover:text-purple-600">Don't have an account?</RouterLink>
-        <RouterLink to="/forgetPassword/sentCode" class="hover:text-purple-600">Forgot password?</RouterLink>
+      <div class="flex justify-between mt-4 text-sm text-muted-foreground">
+        <RouterLink to="/register" class="hover:text-primary">Don't have an account?</RouterLink>
+        <RouterLink to="/forgetPassword/sentCode" class="hover:text-primary">Forgot password?</RouterLink>
       </div>
     </div>
 

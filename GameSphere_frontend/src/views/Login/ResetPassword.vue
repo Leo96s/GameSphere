@@ -1,10 +1,10 @@
 <template>
-  <section class="min-h-screen flex items-center justify-center bg-gray-50 py-12">
+  <section class="min-h-screen flex items-center justify-center bg-background py-12">
     <div class="w-full max-w-md">
       <Card class="overflow-hidden shadow-lg">
         <div class="px-6 py-8 text-center">
-          <p class="text-gray-500 mb-2 font-medium">Set New Password</p>
-          <p class="text-gray-400 text-sm">
+          <p class="text-muted-foreground mb-2 font-medium">Set New Password</p>
+          <p class="text-muted-foreground text-sm">
             Enter the code received by email and your new password
           </p>
         </div>
@@ -31,7 +31,7 @@
                          @focus="clearError('password')"/>
                 </FormControl>
 
-                <div v-if="form.values.password" class="w-full h-1.5 bg-gray-200 rounded mt-3 mb-1">
+                <div v-if="form.values.password" class="w-full h-1.5 bg-muted rounded mt-3 mb-1">
                   <div
                     class="h-1.5 rounded transition-all duration-300"
                     :class="{
@@ -65,7 +65,7 @@
 
             <Button
               type="submit"
-              class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded"
+              class="w-full "
               :disabled="isSubmitting"
             >
               <span v-if="isSubmitting">Processing...</span>

@@ -1,11 +1,11 @@
 <template>
-  <section class="min-h-screen flex items-center justify-center bg-gray-50 py-12">
+  <section class="min-h-screen flex items-center justify-center bg-background py-12">
     <div class="w-full max-w-md">
       <Card class="overflow-hidden shadow-lg">
 
         <div class="px-6 py-8 text-center">
-          <p class="text-gray-500 mb-2 font-medium">Recover Account</p>
-          <p class="text-gray-400 text-sm">
+          <p class="text-muted-foreground mb-2 font-medium">Recover Account</p>
+          <p class="text-muted-foreground text-sm">
             Enter your email to receive a recovery code
           </p>
         </div>
@@ -30,7 +30,7 @@
 
             <Button
               type="submit"
-              class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded"
+              class="w-full "
               :disabled="isSubmitting"
             >
               <span v-if="isSubmitting">Sending...</span>
@@ -41,8 +41,8 @@
         </div>
       </Card>
 
-      <div class="flex justify-between mt-4 text-sm text-gray-500">
-        <RouterLink to="/login" class="hover:text-purple-600 transition-colors">
+      <div class="flex justify-between mt-4 text-sm text-muted-foreground">
+        <RouterLink to="/login" class="hover:text-primary transition-colors">
           Back to login
         </RouterLink>
       </div>
