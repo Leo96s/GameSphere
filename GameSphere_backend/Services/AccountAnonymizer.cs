@@ -53,6 +53,10 @@ public sealed class AccountAnonymizer : IAccountAnonymizer
 
         if (expiredAccounts.Count > 0)
         {
+            // Same transaction as the anonymization; the database removes what belongs to each game.
+            var userIds = expiredAccounts.Select(user => user.Id).ToList();
+            _context.LibraryEntries.RemoveRange(
+                await _context.LibraryEntries.Where(entry => userIds.Contains(entry.UserId)).ToListAsync(cancellationToken));
             await _context.SaveChangesAsync(cancellationToken);
         }
 
