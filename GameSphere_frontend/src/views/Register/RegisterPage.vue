@@ -1,236 +1,74 @@
-<template>
-  <section class="min-h-screen flex items-center justify-center bg-background py-12">
-    <div class="w-full max-w-md">
-      <Card class="overflow-hidden shadow-lg">
-
-        <div class="px-6 py-8 text-center">
-          <p class="text-muted-foreground mb-4">Register with</p>
-          <div class="flex justify-center space-x-4 mb-6">
-            <Button variant="outline" size="icon" @click="registerWithGoogle">
-              <img src="@/assets/logos/google.png" class="w-6 h-6" alt="google" />
-            </Button>
-            <Button variant="outline" size="icon" @click="registerWithGithub">
-              <img src="@/assets/logos/github.png" class="w-6 h-6" alt="github" />
-            </Button>
-          </div>
-          <p class="text-muted-foreground">Or create an account manually</p>
-        </div>
-
-        <div class="px-6 pb-8">
-          <form @submit.prevent="onSubmit">
-
-            <div class="grid grid-cols-2 gap-4">
-              <FormField name="firstName" v-slot="{ componentField }">
-                <FormItem class="mb-4">
-                  <FormLabel>First Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="E.g., John" v-bind="componentField"
-                           @focus="clearError('firstName')"/>
-                  </FormControl>
-                  <FormMessage /> </FormItem>
-              </FormField>
-
-              <FormField name="lastName" v-slot="{ componentField }">
-                <FormItem class="mb-4">
-                  <FormLabel>Last Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="E.g., Doe" v-bind="componentField"
-                           @focus="clearError('lastName')"/>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              </FormField>
-            </div>
-
-            <FormField name="email" v-slot="{ componentField }">
-              <FormItem class="mb-4">
-                <FormLabel>Email</FormLabel>
-                <FormControl>
-                  <Input type="email" placeholder="your@email.com" v-bind="componentField"
-                         @focus="clearError('email')"/>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            </FormField>
-
-            <FormField name="password" v-slot="{ componentField, value }">
-              <FormItem class="mb-2">
-                <FormLabel>Password</FormLabel>
-                <FormControl>
-                  <PasswordInput placeholder="Minimum 8 characters" v-bind="componentField"
-                         @focus="clearError('password')"/>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-
-              <div v-if="value" class="w-full h-1.5 bg-muted rounded mb-4">
-                <div
-                  class="h-1.5 rounded transition-all duration-300"
-                  :class="{
-                    'bg-red-500 w-1/3': getPasswordStrength(value) === 'Weak',
-                    'bg-yellow-500 w-2/3': getPasswordStrength(value) === 'Medium',
-                    'bg-green-600 w-full': getPasswordStrength(value) === 'Strong'
-                  }"
-                />
-              </div>
-            </FormField>
-
-            <FormField name="gender" v-slot="{ componentField }">
-              <FormItem class="mb-4">
-                <FormLabel>Gender</FormLabel>
-                <Select v-bind="componentField">
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select your gender" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="male">Male</SelectItem>
-                    <SelectItem value="female">Female</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            </FormField>
-
-            <FormField name="acceptedPolicy" v-slot="{ value, handleChange }">
-              <FormItem class="mb-6">
-                <div class="flex items-center space-x-2">
-                  <FormControl>
-                    <Checkbox :model-value="value"
-                              @update:model-value="handleChange" />
-                  </FormControl>
-                  <FormLabel class="!mt-0 cursor-pointer text-xs">
-                    I agree with the Privacy Policy
-                  </FormLabel>
-                </div>
-                <FormMessage />
-              </FormItem>
-            </FormField>
-
-            <Button
-              type="submit"
-              class="w-full "
-              :disabled="isSubmitting"
-            >
-              <span v-if="isSubmitting">Processing...</span>
-              <span v-else>Create Account</span>
-            </Button>
-          </form>
-        </div>
-      </Card>
-
-      <div class="flex justify-center mt-4 text-sm text-muted-foreground">
-        <RouterLink to="/login" class="hover:text-primary transition-colors">
-          Already have an account? Log in
-        </RouterLink>
-      </div>
-    </div>
-
-    <Toast ref="toastRef" />
-  </section>
-</template>
-
 <script setup lang="ts">
-/**
- * @component RegisterView
- * @description Handles the creation of new user accounts.
- * Supports a hybrid registration model:
- * 1. **Manual:** Full profile setup with Zod validation and password strength assessment.
- * 2. **Social (OAuth):** Fast-track registration using Firebase (Google/GitHub),
- * automatically generating a fallback password and mapping provider data to the internal `User` model.
- * * @requires {@link User} Model for data structure consistency.
- * @requires {@link createUser} Service for backend persistence.
- */
-
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
-import * as z from 'zod'
-
-import Toast from '@/components/ui/custom/Toast/Toast.vue'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input, PasswordInput } from '@/components/ui/input'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from '@/components/ui/select'
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form'
-
-import User from '@/models/User'
-import { Gender } from '@/enums/Gender'
-import { createUser } from '@/services/userServices'
-import { social_login } from '@/services/authService'
-import { auth, googleProvider, githubProvider, signInWithPopup } from '@/services/firebase'
-import { getSocialAuthErrorFeedback } from '@/utils/socialAuthFeedback'
-import { useToast } from '@/composables/useToast';
-import { getPasswordStrength } from '@/utils/passwordStrength'
-import { useAppForm } from "@/composables/useAppForm";
+import { ref } from "vue"
+import { RouterLink, useRouter } from "vue-router"
+import { toast } from "vue-sonner"
+import * as z from "zod"
+import cover from "@/assets/landing/blocks.svg"
+import AuthLayout from "@/components/account/AuthLayout.vue"
+import GenderSelect from "@/components/account/GenderSelect.vue"
+import PasswordStrength from "@/components/account/PasswordStrength.vue"
+import SocialLogin from "@/components/account/SocialLogin.vue"
+import TextField from "@/components/account/TextField.vue"
+import { Button } from "@/components/ui/button"
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
+import { Notice } from "@/components/ui/notice"
+import { useAppForm } from "@/composables/useAppForm"
+import { t } from "@/i18n"
+import User from "@/models/User"
+import { accountError } from "@/services/accountErrors"
+import { createUser } from "@/services/userServices"
 
 const router = useRouter()
-const isSubmitting = ref(false)
-const { success, showError, toastRef } = useToast();
+const failure = ref("")
+const { form, clearOnInput, submit } = useAppForm(z.object({
+  firstName: z.string().trim().min(1, "account.invalid.required"),
+  lastName: z.string().trim().min(1, "account.invalid.required"),
+  email: z.string().trim().pipe(z.email("account.invalid.email")),
+  password: z.string().min(8, "account.invalid.password"),
+  gender: z.string().min(1, "account.invalid.gender"),
+  acceptedPolicy: z.boolean().refine((value) => value, "account.invalid.policy"),
+}))
 
-/**
- * Zod validation schema for the registration form.
- * Ensures data integrity before reaching the service layer.
- */
-const registerSchema = z.object({
-      firstName: z.string().min(1, "First name is required"),
-      lastName: z.string().min(1, "Last name is required"),
-      email: z.string().min(1, "Email is required").email("Invalid email format"),
-      password: z.string().min(8, "Minimum 8 characters"),
-      gender: z.string().min(1, "Select a gender"),
-      acceptedPolicy: z.boolean().refine(v => v, "You must accept the terms"),
-    });
-
-const { form, clearError } = useAppForm(registerSchema)
-
-/**
- * Form submission handler for manual registration.
- * Converts raw form values into a `User` class instance.
- */
-const onSubmit = form.handleSubmit(async (values) => {
-  isSubmitting.value = true
+const onSubmit = submit(async (values) => {
+  failure.value = ""
   try {
     await createUser(new User(values))
-    success('Account created!', 'Redirecting...')
-    setTimeout(() => router.push('/login'), 1500)
-  } catch (err: any) {
-    showError('Error', err?.response?.data?.message || 'Failed to register')
-  } finally {
-    isSubmitting.value = false
+    toast.success(t("account.created"))
+    await router.push("/login")
+  } catch (error) {
+    failure.value = accountError("signUp", error)
   }
 })
-
-/**
- * Triggers Firebase Google Auth popup.
- * On success, creates an internal user record with mapped display names.
- */
-async function registerWithGoogle() {
-  try {
-    const { user } = await signInWithPopup(auth, googleProvider)
-    await social_login(await user.getIdToken())
-    success('Account created via Google!')
-    await router.push('/login')
-  } catch (err) {
-    const feedback = getSocialAuthErrorFeedback(err, 'Error registering with Google')
-    if (feedback) showError(feedback.title, feedback.description)
-  }
-}
-
-/**
- * Triggers Firebase GitHub Auth popup.
- * Maps GitHub data to the internal schema (defaults lastName if unavailable).
- */
-async function registerWithGithub() {
-  try {
-    const { user } = await signInWithPopup(auth, githubProvider)
-    await social_login(await user.getIdToken())
-    success('Account created via GitHub!')
-    await router.push('/login')
-  } catch (err) {
-    const feedback = getSocialAuthErrorFeedback(err, 'Error registering with GitHub')
-    if (feedback) showError(feedback.title, feedback.description)
-  }
-}
 </script>
+
+<template>
+  <AuthLayout :title="t('nav.signUp')" :lede="t('account.signUpLede')" :game="{ title: 'Minecraft', color: 'green', cover }">
+    <SocialLogin />
+    <form class="grid gap-5" novalidate @submit.prevent="onSubmit" @input="clearOnInput">
+      <div class="grid items-start gap-5 sm:grid-cols-2">
+        <TextField name="firstName" autocomplete="given-name" :label="t('account.firstName')" />
+        <TextField name="lastName" autocomplete="family-name" :label="t('account.lastName')" />
+      </div>
+      <TextField name="email" type="email" autocomplete="email" :label="t('account.email')" />
+      <div class="grid gap-2">
+        <TextField name="password" type="password" autocomplete="new-password" :label="t('account.password')" :hint="t('account.passwordHint')" />
+        <PasswordStrength :password="form.values.password" />
+      </div>
+      <GenderSelect placeholder />
+      <FormField v-slot="{ value, handleChange }" name="acceptedPolicy">
+        <FormItem>
+          <div class="flex min-h-11 items-center gap-3">
+            <FormControl>
+              <input name="acceptedPolicy" type="checkbox" class="size-5 accent-primary" :checked="value" @change="handleChange(($event.target as HTMLInputElement).checked)">
+            </FormControl>
+            <FormLabel>{{ t('account.policy') }}</FormLabel>
+          </div>
+          <FormMessage />
+        </FormItem>
+      </FormField>
+      <Notice v-if="failure" variant="error">{{ failure }}</Notice>
+      <Button type="submit" size="lg" class="h-11" :disabled="form.isSubmitting.value">{{ t(form.isSubmitting.value ? 'account.creating' : 'nav.signUp') }}</Button>
+    </form>
+    <RouterLink to="/login" class="link text-sm">{{ t('account.hasAccount') }}</RouterLink>
+  </AuthLayout>
+</template>

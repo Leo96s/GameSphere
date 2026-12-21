@@ -1,4 +1,5 @@
-import { useForm, type TypedSchema } from 'vee-validate'
+import { nextTick } from 'vue'
+import { configure, useForm, type SubmissionHandler, type TypedSchema } from 'vee-validate'
 import * as z from 'zod'
 
 // Adaptador zod -> vee-validate. Substitui o @vee-validate/zod, que só suporta zod 3.
@@ -26,11 +27,14 @@ export function toTypedSchema<T extends z.ZodType>(schema: T): TypedSchema<z.inp
   }
 }
 
+// Errors show only after sending, and leave as soon as the field changes.
+configure({ validateOnBlur: false, validateOnChange: false, validateOnInput: false, validateOnModelUpdate: false })
+
 export function useAppForm<T extends z.ZodType>(schema: T) {
 
   if (!schema) {
     console.error("useAppForm: Schema is undefined!");
-    return { form: {} as any, clearError: () => {} };
+    return { form: {} as any, clearError: () => {}, clearOnInput: () => {}, submit: () => () => {} };
   }
 
   // 1. Extrair o 'shape' para os valores iniciais
@@ -55,13 +59,23 @@ export function useAppForm<T extends z.ZodType>(schema: T) {
   const form = useForm({
     validationSchema: toTypedSchema(schema),
     initialValues,
-    validateOnBlur: false,
-    validateOnChange: false,
   })
 
   const clearError = (fieldName: string) => {
     form.setFieldError(fieldName, undefined)
   }
 
-  return { form, clearError }
+  /** For the "input" event of the whole form. */
+  const clearOnInput = (event: Event) => {
+    const { name } = event.target as HTMLInputElement
+    if (name) clearError(name)
+  }
+
+  /** Runs the handler with valid values, or moves the focus to the first field with an error. */
+  const submit = (handler: SubmissionHandler<any>) => form.handleSubmit(handler, async ({ evt }) => {
+    await nextTick();
+    (evt?.target as HTMLElement | null)?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus()
+  })
+
+  return { form, clearError, clearOnInput, submit }
 }

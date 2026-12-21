@@ -15,6 +15,10 @@ public sealed class AchievementsController(AchievementService achievements) : Fe
     public async Task<IActionResult> List(int gameId, CancellationToken cancellationToken) =>
         ToActionResult(await achievements.ListAsync(CurrentUserId, gameId, cancellationToken));
 
+    [HttpGet("achievements/recent")]
+    public async Task<IActionResult> Recent(CancellationToken cancellationToken) =>
+        Ok(await achievements.ListRecentAsync(CurrentUserId, cancellationToken));
+
     [HttpGet("progress")]
     public async Task<IActionResult> Progress(CancellationToken cancellationToken) =>
         Ok(await achievements.GetProgressAsync(CurrentUserId, cancellationToken));

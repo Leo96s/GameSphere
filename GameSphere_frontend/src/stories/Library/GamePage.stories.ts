@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import GamePage from '@/features/library/GamePage.vue';
 import { setLocale } from '@/i18n';
 import api from '@/services/api';
-import { answerWith, requests, type Routes } from './apiMock';
+import { answerWith, requests, type Routes } from '../apiMock';
 
 const game = {
   id: 5, title: 'Minecraft', description: 'Blocks.', genres: ['survival'], releaseDate: '2011-11-18', cardColor: 'green', status: 'playing',

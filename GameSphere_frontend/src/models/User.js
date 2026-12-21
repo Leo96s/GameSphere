@@ -9,7 +9,7 @@ export default class User {
     this.firstName = firstName;
     this.lastName = lastName;
     this.email = email;
-    this.gender = Number(Gender[gender] ?? Gender.Other); // Converte para o formato esperado
+    this.gender = Number(Gender[gender] ?? Gender.other); // Converte para o formato esperado
   }
 
   /**

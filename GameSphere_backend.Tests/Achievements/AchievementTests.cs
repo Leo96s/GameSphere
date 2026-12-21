@@ -70,6 +70,32 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
         Assert.Equal(JsonValueKind.Null, fresh.GetProperty("lastSaveAt").ValueKind);
     }
 
+    [Fact]
+    public async Task Recent_achievements_are_only_the_last_ones_of_the_owner()
+    {
+        var (owner, other) = await StartAsync();
+        var game = await CreateGameAsync(owner, "Minecraft");
+        await UploadAsync(owner, game, Minecraft(jumps: 5000));
+        await UploadAsync(owner, game, Minecraft(jumps: 90_000));
+
+        var recent = await RecentAsync(owner);
+
+        Assert.InRange(recent.Count, 1, 6);
+        Assert.All(recent, item =>
+        {
+            Assert.Equal(game, item.GetProperty("gameId").GetInt32());
+            Assert.Equal("Minecraft", Text(item, "gameTitle"));
+            Assert.Equal("done", Text(item.GetProperty("achievement"), "state"));
+        });
+        var dates = recent.Select(item => item.GetProperty("achievement").GetProperty("earnedAt").GetDateTime()).ToList();
+        Assert.Equal(dates.OrderDescending(), dates);
+        Assert.Equal("jumps", Text(recent[0].GetProperty("achievement"), "metric"));
+        Assert.Empty(await RecentAsync(other));
+    }
+
+    private async Task<List<JsonElement>> RecentAsync(User user) =>
+        (await ReadAsync(await GetAsync(user, "/api/library/achievements/recent"))).EnumerateArray().ToList();
+
     private async Task<JsonElement> ProgressOfAsync(User user, string uri, bool isList)
     {
         using var request = CreateAuthorizedRequest(HttpMethod.Get, uri, user);

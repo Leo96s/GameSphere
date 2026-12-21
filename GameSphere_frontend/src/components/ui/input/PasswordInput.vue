@@ -5,6 +5,7 @@ import { useVModel } from "@vueuse/core"
 import { Eye, EyeOff } from "lucide-vue-next"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { t } from "@/i18n"
 
 defineOptions({ inheritAttrs: false })
 
@@ -33,12 +34,12 @@ const isVisible = ref(false)
       v-model="modelValue"
       v-bind="attrs"
       :type="isVisible ? 'text' : 'password'"
-      :class="cn('pr-9', props.class)"
+      :class="cn('pr-11', props.class)"
     />
     <button
       type="button"
-      class="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
-      :aria-label="isVisible ? 'Hide characters' : 'Show characters'"
+      class="absolute inset-y-0 right-0 flex items-center px-3.5 text-muted-foreground hover:text-foreground"
+      :aria-label="t(isVisible ? 'account.hide' : 'account.show')"
       @click="isVisible = !isVisible"
     >
       <EyeOff v-if="isVisible" class="h-4 w-4" />

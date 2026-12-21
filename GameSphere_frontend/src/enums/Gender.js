@@ -1,5 +1,5 @@
 export const Gender = Object.freeze({
-    Male: 0,
-    Female: 1,
-    Other: 2
+    male: 0,
+    female: 1,
+    other: 2
   });

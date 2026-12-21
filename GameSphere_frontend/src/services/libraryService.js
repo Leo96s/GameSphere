@@ -18,6 +18,13 @@ export const listGames = async (filters, signal) => {
 export const getPlayerProgress = async (signal) =>
   (await api.get('/library/progress', { signal, timeout: LIBRARY_TIMEOUT })).data;
 
+/** The last achievements, in any game. */
+export const getRecentAchievements = async (signal) =>
+  (await api.get('/library/achievements/recent', { signal, timeout: LIBRARY_TIMEOUT })).data;
+
+export const getStorage = async (signal) =>
+  (await api.get('/library/storage', { signal, timeout: LIBRARY_TIMEOUT })).data;
+
 export const getGame = async (gameId, signal) =>
   (await api.get(`/library/${gameId}`, { signal, timeout: LIBRARY_TIMEOUT })).data;
 

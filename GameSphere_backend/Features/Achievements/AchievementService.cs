@@ -11,6 +11,8 @@ namespace GameSphere_backend.Features.Achievements;
 /// <summary>Creates the shared achievements of each game once and records what each user completes.</summary>
 public sealed class AchievementService(AppDbContext context, GameKeys gameKeys)
 {
+    private const int RecentCount = 6;
+
     public async Task<ServiceResponse<GameAchievementsDto>> ListAsync(int userId, int gameId, CancellationToken cancellationToken)
     {
         var entry = await context.LibraryEntries.AsNoTracking()
@@ -40,6 +42,25 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys)
                 earned.TryGetValue(achievement.Id, out var earnedAt) ? earnedAt : null))
             .ToList();
         return FeatureResponse.Ok(new GameAchievementsDto(items.Count, items.Count(item => item.State == AchievementState.Done), items));
+    }
+
+    /// <summary>The last achievements in any game. Among those of the same save, the highest steps come first.</summary>
+    public async Task<IReadOnlyList<RecentAchievementDto>> ListRecentAsync(int userId, CancellationToken cancellationToken)
+    {
+        var recent = await context.EarnedAchievements.AsNoTracking()
+            .Where(earned => earned.LibraryEntry!.UserId == userId)
+            .OrderByDescending(earned => earned.EarnedAt)
+            .ThenByDescending(earned => earned.GameAchievement!.Tier)
+            .ThenBy(earned => earned.GameAchievementId)
+            .Take(RecentCount)
+            .Select(earned => new { earned.LibraryEntryId, earned.LibraryEntry!.Title, earned.GameAchievement, earned.EarnedAt })
+            .ToListAsync(cancellationToken);
+        return recent
+            .Select(earned => new RecentAchievementDto(
+                earned.LibraryEntryId,
+                earned.Title,
+                AchievementDto.From(earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt)))
+            .ToList();
     }
 
     /// <summary>The same achievement counts once, even when the user has the game twice.</summary>

@@ -23,4 +23,6 @@ public sealed record AchievementDto(
 
 public sealed record GameAchievementsDto(int Total, int Completed, IReadOnlyList<AchievementDto> Items);
 
+public sealed record RecentAchievementDto(int GameId, string GameTitle, AchievementDto Achievement);
+
 public sealed record PlayerProgressDto(long Xp, int Level, long XpInLevel, long XpForNextLevel, int Completed);

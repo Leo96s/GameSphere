@@ -5,7 +5,7 @@ import AddGamePage from '@/features/library/AddGamePage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
 import { setLocale } from '@/i18n';
 import api from '@/services/api';
-import { answerWith, requests, type Routes } from './apiMock';
+import { answerWith, requests, type Routes } from '../apiMock';
 
 const game = (id: number, title: string, cardColor: string, completed: number, total: number) => ({
   id, title, cardColor, status: 'playing', coverUrl: null, playTime: { minutes: 2868 },

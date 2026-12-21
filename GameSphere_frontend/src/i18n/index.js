@@ -49,8 +49,12 @@ export const formatDate = (value) =>
 
 export const formatHours = (minutes) => `${formatNumber((minutes ?? 0) / 60, 1)} h`;
 
-export const formatBytes = (bytes) =>
-  bytes < 1024 * 1024 ? `${formatNumber(Math.max(1, bytes / 1024))} KB` : `${formatNumber(bytes / 1024 / 1024, 1)} MB`;
+export const formatBytes = (bytes) => {
+  const kilobytes = Math.max(1, bytes / 1024);
+  if (kilobytes < 1024) return `${formatNumber(kilobytes)} KB`;
+  const megabytes = kilobytes / 1024;
+  return megabytes < 1024 ? `${formatNumber(megabytes, 1)} MB` : `${formatNumber(megabytes / 1024, 1)} GB`;
+};
 
 /** "today", "3 days ago", or the date when it is more than a month old. */
 export const formatAge = (value) => {

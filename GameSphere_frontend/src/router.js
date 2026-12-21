@@ -2,13 +2,11 @@ import { createRouter, createWebHistory } from 'vue-router';
 import AppFooter from '@/layout/AppFooter.vue';
 import AppHeader from '@/layout/AppHeader.vue';
 import Landing from '@/views/Landing/LandingPage.vue';
-import Login from '@/views/Login/Login.vue';
+import Login from '@/views/Login/LoginPage.vue';
+import RequestCodePage from '@/views/Login/RequestCodePage.vue';
+import UseCodePage from '@/views/Login/UseCodePage.vue';
 import RegisterPage from '@/views/Register/RegisterPage.vue';
 import Profile from '@/views/Profile/ProfilePage.vue';
-import SentCodePage from '@/views/Login/SentCodePage.vue';
-import ResetPassword from '@/views/Login/ResetPassword.vue';
-import AccountRecoverySentCodePage from '@/views/Login/AccountRecoverySentCodePage.vue';
-import AccountRecoveryPage from '@/views/Login/AccountRecoveryPage.vue';
 import AddGamePage from '@/features/library/AddGamePage.vue';
 import GamePage from '@/features/library/GamePage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
@@ -97,36 +95,40 @@ export const routes = [
     name: 'sentCode',
     components: {
       header: AppHeader,
-      default: SentCodePage,
+      default: RequestCodePage,
       footer: AppFooter,
     },
+    props: { default: { kind: 'password' } },
   },
   {
     path: '/forgetPassword/resetPassword',
     name: 'resetPassword',
     components: {
       header: AppHeader,
-      default: ResetPassword,
+      default: UseCodePage,
       footer: AppFooter,
     },
+    props: { default: { kind: 'password' } },
   },
   {
     path: '/recoverAccount/sentCode',
     name: 'accountRecoverySentCode',
     components: {
       header: AppHeader,
-      default: AccountRecoverySentCodePage,
+      default: RequestCodePage,
       footer: AppFooter,
     },
+    props: { default: { kind: 'account' } },
   },
   {
     path: '/recoverAccount/recover',
     name: 'accountRecover',
     components: {
       header: AppHeader,
-      default: AccountRecoveryPage,
+      default: UseCodePage,
       footer: AppFooter,
     },
+    props: { default: { kind: 'account' } },
   },
 ];
 
