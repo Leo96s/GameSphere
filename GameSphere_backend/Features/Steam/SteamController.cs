@@ -1,0 +1,49 @@
+using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Shared;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace GameSphere_backend.Features.Steam;
+
+/// <summary>The Steam account of the authenticated user.</summary>
+[ApiController]
+[Route("api/steam")]
+[Authorize(Policy = ActiveUserRequirement.PolicyName)]
+public sealed class SteamController(SteamService steam) : FeatureController
+{
+    private const int MaxAnswerBytes = 8 * 1024;
+
+    [HttpGet]
+    public async Task<IActionResult> Status(CancellationToken cancellationToken) => Ok(await steam.GetStatusAsync(CurrentUserId, cancellationToken));
+
+    [HttpDelete]
+    public async Task<IActionResult> Unlink(CancellationToken cancellationToken)
+    {
+        await steam.UnlinkAsync(CurrentUserId, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("link")]
+    public IActionResult StartLink() => ToActionResult(steam.StartLink(CurrentUserId));
+
+    /// <summary>Receives what Steam added to the address when it sent the user back.</summary>
+    [HttpPost("link/confirm")]
+    [RequestSizeLimit(MaxAnswerBytes)]
+    [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
+    public async Task<IActionResult> ConfirmLink([FromBody] Dictionary<string, string> answer, CancellationToken cancellationToken) =>
+        ToNoContent(await steam.ConfirmLinkAsync(CurrentUserId, answer, cancellationToken));
+
+    [HttpPost("sync")]
+    [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
+    public async Task<IActionResult> Sync(CancellationToken cancellationToken) => ToActionResult(await steam.SyncAsync(CurrentUserId, cancellationToken));
+
+    [HttpGet("games")]
+    [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
+    public async Task<IActionResult> Games(CancellationToken cancellationToken) => ToActionResult(await steam.ListGamesAsync(CurrentUserId, cancellationToken));
+
+    [HttpPut("games/{appId:int}/library/{gameId:int}")]
+    [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
+    public async Task<IActionResult> ChooseGame(int appId, int gameId, CancellationToken cancellationToken) =>
+        ToActionResult(await steam.ChooseGameAsync(CurrentUserId, gameId, appId, cancellationToken));
+}

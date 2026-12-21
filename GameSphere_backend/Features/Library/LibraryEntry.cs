@@ -44,9 +44,26 @@ public sealed class LibraryEntry
 
     public CatalogGame? CatalogGame { get; set; }
 
+    /// <summary>The Steam game that gives the hours. Null until one is found or chosen.</summary>
+    public int? SteamAppId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
 
     public List<PlayTimeRecord> PlayTimes { get; set; } = [];
+
+    /// <summary>Replaces the hours of one source. Needs <see cref="PlayTimes"/> loaded.</summary>
+    public void SetPlayTime(PlayTimeSource source, int minutes, DateTime now)
+    {
+        var record = PlayTimes.FirstOrDefault(candidate => candidate.Source == source);
+        if (record is null)
+        {
+            record = new PlayTimeRecord { Source = source };
+            PlayTimes.Add(record);
+        }
+
+        record.Minutes = minutes;
+        record.RecordedAt = now;
+    }
 }

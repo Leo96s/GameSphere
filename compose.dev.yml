@@ -27,6 +27,8 @@ services:
       Saves__DefaultQuotaBytes: ${SAVES_DEFAULT_QUOTA_BYTES:-1073741824}
       Catalog__ClientId: ${IGDB_CLIENT_ID:-}
       Catalog__ClientSecret: ${IGDB_CLIENT_SECRET:-}
+      Steam__ApiKey: ${STEAM_API_KEY:-}
+      Steam__SiteUrl: https://localhost:5173
     depends_on:
       migrate:
         condition: service_completed_successfully

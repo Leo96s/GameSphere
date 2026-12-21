@@ -147,6 +147,9 @@ namespace GameSphere_backend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("SteamAppId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -267,6 +270,30 @@ namespace GameSphere_backend.Migrations
                     b.HasKey("SaveFileId", "Key");
 
                     b.ToTable("SaveMetrics");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Steam.SteamAccount", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("LinkedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SteamId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("SyncedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("SteamAccounts");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Models.BackendModels.User", b =>
@@ -441,6 +468,15 @@ namespace GameSphere_backend.Migrations
                         .IsRequired();
 
                     b.Navigation("SaveFile");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Steam.SteamAccount", b =>
+                {
+                    b.HasOne("GameSphere_backend.Models.BackendModels.User", null)
+                        .WithOne()
+                        .HasForeignKey("GameSphere_backend.Features.Steam.SteamAccount", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>

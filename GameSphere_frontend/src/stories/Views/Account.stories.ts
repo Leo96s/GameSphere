@@ -8,6 +8,7 @@ import LoginPage from '@/views/Login/LoginPage.vue';
 import RequestCodePage from '@/views/Login/RequestCodePage.vue';
 import UseCodePage from '@/views/Login/UseCodePage.vue';
 import ProfilePage from '@/views/Profile/ProfilePage.vue';
+import SteamLinkPage from '@/views/Profile/SteamLinkPage.vue';
 import RegisterPage from '@/views/Register/RegisterPage.vue';
 import { answerWith, requests, type Routes } from '../apiMock';
 
@@ -18,10 +19,11 @@ const profile: Routes = {
   'get /library/progress': { data: { xp: 1000, level: 4, xpInLevel: 250, xpForNextLevel: 350, completed: 13 } },
   'get /library/achievements/recent': { data: [{ gameId: 5, gameTitle: 'Minecraft', achievement }] },
   'get /library/medals': { data: [{ id: 'games', value: 6, tier: 1, goals: [5, 15, 40] }, { id: 'rpg', value: 0, tier: 0, goals: [3, 8, 20] }] },
+  'get /steam': { data: { isAvailable: true, isLinked: false, syncedAt: null } },
   'get /library/storage': { data: { usedBytes: 2_097_152, quotaBytes: 1_073_741_824, games: [{ gameId: 5, title: 'Minecraft', bytes: 2_097_152 }] } },
 };
 
-const paths = ['/', '/login', '/register', '/library', '/library/add', '/library/:id', '/medals', '/forgetPassword/sentCode', '/forgetPassword/resetPassword', '/recoverAccount/sentCode', '/recoverAccount/recover'];
+const paths = ['/', '/login', '/register', '/library', '/library/add', '/library/:id', '/medals', '/profile', '/forgetPassword/sentCode', '/forgetPassword/resetPassword', '/recoverAccount/sentCode', '/recoverAccount/recover'];
 const meta: Meta = {
   title: 'Views/Account',
   parameters: { layout: 'fullscreen' },
@@ -199,5 +201,62 @@ export const EditAccount: StoryObj = {
     await userEvent.type(ask.getByLabelText('Current password'), 'wrong');
     await userEvent.click(ask.getByRole('button', { name: 'Deactivate account' }));
     await ask.findByText('The current password is not right.');
+  },
+};
+
+export const Steam: StoryObj = {
+  render: () => {
+    let isLinked = true;
+    return profilePage({
+      ...profile,
+      'get /steam': () => ({ data: { isAvailable: true, isLinked, syncedAt: isLinked ? new Date().toISOString() : null } }),
+      'post /steam/sync': { status: 503, data: { code: 'steam_unavailable' } },
+      'post /steam/link': { status: 503, data: { code: 'steam_unavailable' } },
+      'delete /steam': () => { isLinked = false; return { status: 204 }; },
+    })();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Account' }));
+    const steam = within(await canvas.findByRole('region', { name: 'Steam' }));
+    await steam.findByText(/Hours read: today/);
+    await userEvent.click(steam.getByRole('button', { name: 'Update now' }));
+    await steam.findByText('Steam did not answer. Your hours stayed as they were.');
+
+    await userEvent.click(steam.getByRole('button', { name: 'Disconnect Steam' }));
+    const ask = await dialog();
+    ask.getByText(/The hours that came from Steam are deleted/);
+    await userEvent.click(ask.getByRole('button', { name: 'Disconnect Steam' }));
+    await steam.findByRole('button', { name: 'Connect Steam' });
+  },
+};
+
+export const SteamIsOff: StoryObj = {
+  render: profilePage({ ...profile, 'get /steam': { data: { isAvailable: false, isLinked: false, syncedAt: null } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Account' }));
+    await canvas.findByRole('region', { name: 'Linked accounts' });
+    await waitFor(() => expect(requests.some(({ url }) => url === '/steam')).toBe(true));
+    expect(canvas.queryByRole('region', { name: 'Steam' })).toBeNull();
+  },
+};
+
+export const SteamConnected: StoryObj = {
+  render: page(SteamLinkPage, { 'post /steam/link/confirm': { status: 204 }, 'post /steam/sync': { data: { updated: 3 } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: 'Steam connected' });
+    await canvas.findByText(/3 games with Steam hours/);
+  },
+};
+
+export const SteamNotConfirmed: StoryObj = {
+  render: page(SteamLinkPage, { 'post /steam/link/confirm': { status: 400, data: { code: 'steam_link_invalid' } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: 'Steam was not connected' });
+    await canvas.findByText(/Start the connection again/);
+    expect(requests).toHaveLength(1);
   },
 };

@@ -1,0 +1,202 @@
+using System.Linq.Expressions;
+using GameSphere_backend.Data;
+using GameSphere_backend.Features.Achievements;
+using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.Shared;
+using GameSphere_backend.ServicesResponses;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace GameSphere_backend.Features.Steam;
+
+/// <summary>Links a Steam account and brings the hours of the games that are in the library.</summary>
+public sealed class SteamService(
+    AppDbContext context, SteamClient client, SteamLogin login, LibraryService library, IOptions<SteamOptions> options,
+    TimeProvider clock, ILogger<SteamService> logger)
+{
+    /// <summary>How long the hours stay before they are read again on their own.</summary>
+    private static readonly TimeSpan MaxAge = TimeSpan.FromHours(12);
+
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    public async Task<SteamStatusDto> GetStatusAsync(int userId, CancellationToken cancellationToken)
+    {
+        var account = await context.SteamAccounts.AsNoTracking().SingleOrDefaultAsync(Of(userId), cancellationToken);
+        return new SteamStatusDto(options.Value.IsEnabled, account is not null, account?.SyncedAt);
+    }
+
+    public ServiceResponse<SteamLinkDto> StartLink(int userId) => options.Value.IsEnabled
+        ? FeatureResponse.Ok(new SteamLinkDto(login.CreateAddress(userId)))
+        : FeatureResponse.Fail<SteamLinkDto>("Unavailable", "steam_unavailable");
+
+    public Task<ServiceResponse<bool>> ConfirmLinkAsync(int userId, IReadOnlyDictionary<string, string> answer, CancellationToken cancellationToken) =>
+        TryAsync(async () =>
+        {
+            if (await login.ReadAnswerAsync(userId, answer, cancellationToken) is not { } steamId)
+            {
+                return FeatureResponse.Fail<bool>("BadRequest", "steam_link_invalid");
+            }
+
+            // Another account can have other games, so nothing of the previous one stays.
+            await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+            await RemoveAsync(userId, cancellationToken);
+            context.SteamAccounts.Add(new SteamAccount { UserId = userId, SteamId = steamId, LinkedAt = Now });
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return FeatureResponse.Ok(true);
+        });
+
+    public async Task UnlinkAsync(int userId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+        await RemoveAsync(userId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public Task<ServiceResponse<IReadOnlyList<SteamGame>>> ListGamesAsync(int userId, CancellationToken cancellationToken) =>
+        WithGamesAsync(userId, games => Task.FromResult(FeatureResponse.Ok<IReadOnlyList<SteamGame>>(
+            games.OrderBy(game => game.Name, StringComparer.OrdinalIgnoreCase).ToList())), cancellationToken);
+
+    /// <summary>Uses the hours of a Steam game for a game of the library, whatever their titles are.</summary>
+    public async Task<ServiceResponse<LibraryEntryDto>> ChooseGameAsync(int userId, int gameId, int appId, CancellationToken cancellationToken)
+    {
+        if (await library.FindOwnedAsync(userId, gameId, cancellationToken) is not { } entry)
+        {
+            return LibraryService.NotFound();
+        }
+
+        return await WithGamesAsync(userId, async games =>
+        {
+            if (games.FirstOrDefault(game => game.AppId == appId) is not { } chosen)
+            {
+                return FeatureResponse.Fail<LibraryEntryDto>("BadRequest", "steam_game_not_found");
+            }
+
+            entry.SteamAppId = appId;
+            entry.SetPlayTime(PlayTimeSource.Steam, chosen.Minutes, Now);
+            entry.SelectedPlayTimeSource = PlayTimeSource.Steam;
+            await context.SaveChangesAsync(cancellationToken);
+            return FeatureResponse.Ok(LibraryEntryDto.From(entry));
+        }, cancellationToken);
+    }
+
+    public Task<ServiceResponse<SteamSyncDto>> SyncAsync(int userId, CancellationToken cancellationToken) =>
+        WithGamesAsync(userId, async games =>
+        {
+            await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+            if (await context.SteamAccounts.SingleOrDefaultAsync(Of(userId), cancellationToken) is not { } account)
+            {
+                // Unlinked while Steam was answering.
+                return FeatureResponse.Fail<SteamSyncDto>("Conflict", "steam_not_linked");
+            }
+
+            var entries = await context.LibraryEntries.Include(entry => entry.PlayTimes)
+                .Where(entry => entry.UserId == userId).ToListAsync(cancellationToken);
+            var byId = games.ToDictionary(game => game.AppId);
+            // Two Steam games can have the same name, such as a game and its new edition.
+            var byTitle = games.GroupBy(game => Simplify(game.Name))
+                .ToDictionary(group => group.Key, group => group.MaxBy(game => game.Minutes)!);
+            var updated = 0;
+            foreach (var entry in entries)
+            {
+                var game = entry.SteamAppId is { } appId ? byId.GetValueOrDefault(appId) : byTitle.GetValueOrDefault(Simplify(entry.Title));
+                if (game is null)
+                {
+                    continue;
+                }
+
+                entry.SteamAppId = game.AppId;
+                entry.SetPlayTime(PlayTimeSource.Steam, game.Minutes, Now);
+                // A source that the user already has keeps counting until the user chooses another.
+                entry.SelectedPlayTimeSource ??= PlayTimeSource.Steam;
+                updated++;
+            }
+
+            account.SyncedAt = Now;
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return FeatureResponse.Ok(new SteamSyncDto(updated));
+        }, cancellationToken);
+
+    /// <summary>Reads again the accounts with old hours, or with a game added after the last reading.</summary>
+    public async Task SyncOldAsync(CancellationToken cancellationToken)
+    {
+        var oldest = Now - MaxAge;
+        var users = await context.SteamAccounts
+            .Where(account => context.Users.Any(user => user.Id == account.UserId && user.isActive))
+            .Where(account => account.CheckedAt == null || account.CheckedAt < oldest
+                || context.LibraryEntries.Any(entry => entry.UserId == account.UserId && entry.CreatedAt > account.CheckedAt))
+            .OrderBy(account => account.CheckedAt)
+            .Select(account => account.UserId)
+            .ToListAsync(cancellationToken);
+        foreach (var userId in users)
+        {
+            var response = await SyncAsync(userId, cancellationToken);
+            context.ChangeTracker.Clear();
+            if (response.Message == "steam_unavailable")
+            {
+                // The others would probably fail too. The next round goes on with them.
+                return;
+            }
+        }
+    }
+
+    private async Task<ServiceResponse<T>> WithGamesAsync<T>(
+        int userId, Func<IReadOnlyList<SteamGame>, Task<ServiceResponse<T>>> use, CancellationToken cancellationToken)
+    {
+        if (await context.SteamAccounts.AsNoTracking().SingleOrDefaultAsync(Of(userId), cancellationToken) is not { } account)
+        {
+            return FeatureResponse.Fail<T>("Conflict", "steam_not_linked");
+        }
+
+        return await TryAsync(async () =>
+        {
+            // Before asking, so that an account that always fails goes to the end of the queue.
+            await context.SteamAccounts.Where(Of(userId)).ExecuteUpdateAsync(set => set.SetProperty(item => item.CheckedAt, Now), cancellationToken);
+            var games = await client.ListGamesAsync(account.SteamId, cancellationToken);
+            return games is null ? FeatureResponse.Fail<T>("Conflict", "steam_private") : await use(games);
+        });
+    }
+
+    private async Task<ServiceResponse<T>> TryAsync<T>(Func<Task<ServiceResponse<T>>> action)
+    {
+        if (!options.Value.IsEnabled)
+        {
+            return FeatureResponse.Fail<T>("Unavailable", "steam_unavailable");
+        }
+
+        try
+        {
+            return await action();
+        }
+        catch (SteamUnavailableException exception)
+        {
+            logger.LogWarning(exception, "Steam is unavailable.");
+            return FeatureResponse.Fail<T>("Unavailable", "steam_unavailable");
+        }
+    }
+
+    private async Task RemoveAsync(int userId, CancellationToken cancellationToken)
+    {
+        var entries = await context.LibraryEntries.Include(entry => entry.PlayTimes)
+            .Where(entry => entry.UserId == userId && (entry.SteamAppId != null || entry.PlayTimes.Any(record => record.Source == PlayTimeSource.Steam)))
+            .ToListAsync(cancellationToken);
+        foreach (var entry in entries)
+        {
+            entry.SteamAppId = null;
+            entry.PlayTimes.RemoveAll(record => record.Source == PlayTimeSource.Steam);
+            if (entry.SelectedPlayTimeSource == PlayTimeSource.Steam)
+            {
+                entry.SelectedPlayTimeSource = entry.PlayTimes.MaxBy(record => record.RecordedAt)?.Source;
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        await context.SteamAccounts.Where(Of(userId)).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private static Expression<Func<SteamAccount, bool>> Of(int userId) => account => account.UserId == userId;
+
+    /// <summary>Steam names can have trademark signs, which nobody types in a title.</summary>
+    private static string Simplify(string title) => GameKeys.Simplify(string.Concat(title.Where(character => character is not ('™' or '®' or '©'))));
+}

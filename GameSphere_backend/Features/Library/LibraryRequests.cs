@@ -76,3 +76,9 @@ public sealed class SetPlayTimeRequest
     [Required, Range(0, PlayTimeRecord.MaxMinutes)]
     public int? Minutes { get; set; }
 }
+
+public sealed class SelectPlayTimeRequest
+{
+    [Required]
+    public PlayTimeSource? Source { get; set; }
+}
