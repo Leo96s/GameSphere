@@ -2,6 +2,7 @@ using GameSphere_backend.Data;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Features.Saves.Readers;
+using GameSphere_backend.Features.Saves.Readers.Automatic;
 using GameSphere_backend.Features.Shared;
 using GameSphere_backend.Features.Steam;
 using GameSphere_backend.ServicesResponses;
@@ -139,6 +140,42 @@ public sealed class AchievementService(
     }
 
     /// <summary>
+    /// A game without its own reader keeps at most 40 save measures: first those already in its set, then the new ones
+    /// in the order of the dictionary. Runs inside the transaction that stores the reading, before it is stored.
+    /// </summary>
+    /// <returns>The reading with only the measures that stay.</returns>
+    public async Task<SaveReading?> LimitAsync(LibraryEntry entry, SaveReading? reading, CancellationToken cancellationToken)
+    {
+        if (reading is null || reading.ReaderId != AutomaticReader.Id || reading.Metrics.Count == 0)
+        {
+            return reading;
+        }
+
+        var key = KeyOf(entry, reading);
+        var present = new HashSet<string>();
+        if (!gameKeys.IsKnownGame(key))
+        {
+            // Held until the set has the new ones, so that simultaneous saves cannot pass the maximum.
+            await LockSetAsync(key, cancellationToken);
+            present = await context.GameAchievements
+                .Where(achievement => achievement.GameKey == key && achievement.Metric != HourLadder.Metric
+                    && achievement.Metric != SteamAchievementSets.Metric)
+                .Select(achievement => achievement.Metric)
+                .ToHashSetAsync(cancellationToken);
+        }
+
+        var added = reading.Metrics.Keys.Where(metric => !present.Contains(metric))
+            .OrderBy(CounterVocabulary.OrderOf)
+            .Take(Math.Max(0, CounterVocabulary.MaxPerGame - present.Count))
+            .ToHashSet();
+        return reading with
+        {
+            Metrics = reading.Metrics.Where(metric => present.Contains(metric.Key) || added.Contains(metric.Key))
+                .ToDictionary(metric => metric.Key, metric => metric.Value),
+        };
+    }
+
+    /// <summary>
     /// Records what a save completes. Runs inside the transaction that stores the save, with the
     /// user locked and the entry tracked.
     /// </summary>
@@ -146,13 +183,14 @@ public sealed class AchievementService(
     public async Task<IReadOnlyList<AchievementDto>> ApplyAsync(
         LibraryEntry entry, SaveReading? reading, DateTime earnedAt, CancellationToken cancellationToken)
     {
-        if (reading is null || reading.Metrics.Count == 0)
+        // An automatic reading is only empty when the set of the game is full, and the game is still fixed.
+        if (reading is null || (reading.Metrics.Count == 0 && reading.ReaderId != AutomaticReader.Id))
         {
             return [];
         }
 
         // From here on the game is fixed, so changing the title does not change the achievements.
-        entry.GameKey ??= reading.GameTitle is null ? gameKeys.FromTitle(entry.Title) : reading.ReaderId;
+        entry.GameKey = KeyOf(entry, reading);
         if (gameKeys.IsKnownGame(entry.GameKey) && entry.GameKey != reading.ReaderId)
         {
             // Loose counters from an unknown file say nothing about a game that has its own reader.
@@ -251,8 +289,7 @@ public sealed class AchievementService(
     /// </summary>
     private async Task<List<GameAchievement>> GetOrCreateAsync(string key, IEnumerable<string> metrics, CancellationToken cancellationToken)
     {
-        // Until the end of the transaction, so that two first saves cannot create two sets.
-        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+        await LockSetAsync(key, cancellationToken);
         var achievements = await context.GameAchievements.Where(achievement => achievement.GameKey == key).ToListAsync(cancellationToken);
         var missing = metrics.Except(achievements.Select(achievement => achievement.Metric)).ToList();
         var created = AchievementGenerator.Generate(key, missing, Random.Shared)
@@ -262,6 +299,13 @@ public sealed class AchievementService(
         await context.SaveChangesAsync(cancellationToken);
         return [.. achievements, .. created];
     }
+
+    private string KeyOf(LibraryEntry entry, SaveReading reading) =>
+        entry.GameKey ?? (reading.GameTitle is null ? gameKeys.FromTitle(entry.Title) : reading.ReaderId);
+
+    /// <summary>Until the end of the transaction, so that two first saves cannot create two sets.</summary>
+    private Task LockSetAsync(string key, CancellationToken cancellationToken) =>
+        context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
 
     private IQueryable<SaveMetric> MetricsOf(int gameId, string key)
     {

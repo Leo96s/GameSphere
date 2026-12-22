@@ -188,6 +188,7 @@ public sealed class SaveFileService(
             await achievements.LeaveUnknownGameAsync(entry, cancellationToken);
         }
 
+        reading = await achievements.LimitAsync(entry, reading, cancellationToken);
         var now = clock.GetUtcNow().UtcDateTime;
         entry.LastSaveVersion++;
         entry.UpdatedAt = now;

@@ -28,14 +28,14 @@ Activos: saves, histórico de jogo, XP, espaço em disco, disponibilidade da API
 |---|---|---|---|---|---|---|---|---|
 | T1 | Pedidos à API | I, T | Ver, alterar ou apagar dados de outra pessoa trocando o identificador | Alta | Alto | Mitigar | Todas as consultas filtram pelo utilizador da sessão; dados alheios respondem 404 | Teste com dois utilizadores em cada rota |
 | T2 | Envio | D | Ficheiro enorme ou muitos envios esgotam disco ou memória | Alta | Alto | Mitigar | 50 MB no Nginx e na API, quota de 1 GB por conta, 10 versões, 20 envios por minuto e por conta | Testes de 413, quota cheia e 429 |
-| T3 | Leitor | D | JSON muito profundo ou lento bloqueia a API | Média | Alto | Mitigar | Só lê ficheiros até 8 MB e 64 níveis, numa passagem; sem ZIP nesta entrega | Teste com ficheiro hostil |
+| T3 | Leitor | D | Ficheiro muito profundo, muito grande depois de descomprimir ou lento bloqueia a API | Média | Alto | Mitigar | Só lê ficheiros até 8 MB; sem ZIP. A leitura automática tira no máximo três camadas (gzip, zlib, Base64, UTF-16 e XOR, este só como última), com 32 MB somando o que sai de todas (contados enquanto lê; o XOR conta quando é aceite), 64 níveis, 200 000 valores e 2 segundos. Os candidatos de XOR são validados numa amostra e partilham a mesma memória. No máximo duas leituras automáticas ao mesmo tempo. XML com DTD proibido e sem resolver externo, com o prazo verificado a cada bloco e no máximo 10 000 atributos por elemento | Testes com ficheiros hostis, bomba de descompressão, camadas a mais, atributos a mais, memória, leituras simultâneas e tempo |
 | T4 | Nome do ficheiro | T, E | `../` ou nome especial escreve fora da pasta | Média | Alto | Mitigar | Nome gerado pelo servidor, fora da pasta pública; o original serve só para mostrar | Teste com nomes perigosos |
 | T5 | Leitor | E | O conteúdo do save executa código | Baixa | Alto | Mitigar | Nunca desserializar tipos nem executar conteúdo; só números com nome saem do leitor | Revisão e testes dos leitores |
 | T6 | Descarregar | T | O browser interpreta o ficheiro como página | Média | Médio | Mitigar | `Content-Disposition: attachment`, `application/octet-stream` e `nosniff` | Teste dos cabeçalhos |
 | T7 | XP | T, S | O cliente envia progresso ou recebe XP duas vezes | Média | Médio | Mitigar | Cálculo só no servidor; índice único por conquista | Teste de reenvio e de pedidos simultâneos |
 | T8 | IGDB | I, D | Fuga da chave, destino alterado ou serviço parado | Média | Médio | Mitigar | Chave em variáveis de ambiente e nunca no endereço; destino fixo, sem redirecionamentos; 8 s de limite; título sem caracteres que alterem a pesquisa; identificador da capa validado; 4 pedidos por segundo no total e 60 por minuto e por conta; preenchimento manual. O pedido `game_time_to_beats` leva só números de jogos do catálogo, usa o mesmo limite de 4 por segundo e, ao adicionar um jogo, tem ainda um limite próprio de 5 s | Testes com catálogo em falha, título hostil e capa hostil |
 | T9 | Ficheiro de horas | T, D | CSV ou JSON gigante ou com valores absurdos | Média | Baixo | Mitigar | 256 KB, 5000 linhas, horas entre 0 e 100 000 | Testes do leitor de horas |
-| T10 | Conquistas partilhadas | T, I | Um save editado estraga as conquistas de todos, ou o título privado de alguém fica visível | Média | Médio | Mitigar | Objetivos de escalas fixas; o conjunto só cresce; jogos sem leitor próprio usam um hash do título; as metas de horas dos jogos do catálogo são identificadas pelo número do IGDB | Testes do gerador, do conjunto partilhado e da chave |
+| T10 | Conquistas partilhadas | T, I | Um save editado estraga as conquistas de todos, ou o título privado ou um nome do save fica visível | Média | Médio | Mitigar | Objetivos de escalas fixas; o conjunto só cresce; jogos sem leitor próprio usam um hash do título, só guardam chaves de um dicionário fechado e têm no máximo 40 medidas de save; as metas de horas dos jogos do catálogo são identificadas pelo número do IGDB | Testes do gerador, do dicionário, do máximo, do conjunto partilhado e da chave |
 
 ## Review e imagem de um jogo (22/12/2026)
 
@@ -64,6 +64,10 @@ DPIA necessária: não, porque não há dados especiais, decisões com efeito si
 ## Riscos aceites
 
 - Um save pode ser editado para ganhar conquistas. Aceite por Leonardo Silva em 21/12/2026, porque tudo é privado. Rever antes dos perfis públicos.
+
+- A leitura automática recusa os contadores que estão sob um nome de outras pessoas (amigos, equipa, classificações e semelhantes), mas uma lista com outro nome ainda pode dar como próprios os números de outra pessoa. Só saem números com chaves do dicionário, nunca o nome. Limitação conhecida.
+
+- Um save inventado de um jogo sem leitor próprio pode criar o conjunto partilhado com medidas que o jogo não tem, até ao máximo de 40. Aceite pelo dono em 22/12/2026, na aprovação do plano, enquanto o site for privado. Rever antes de o abrir ao público.
 
 - Se o servidor parar a meio de um envio, pode ficar no volume um ficheiro sem registo. Ninguém lhe acede pela API, mas também não é apagado com a conta. Por aceitar ou resolver com uma limpeza periódica antes de abrir o site ao público.
 

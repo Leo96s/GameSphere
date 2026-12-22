@@ -1,4 +1,5 @@
 using GameSphere_backend.Features.Saves.Readers;
+using GameSphere_backend.Features.Saves.Readers.Automatic;
 
 namespace GameSphere_backend.Features.Achievements;
 
@@ -26,7 +27,7 @@ public sealed record MetricLadder(long[] Easy, long[] Medium, long[] Hard, long[
 /// </summary>
 public static class MetricLadders
 {
-    public static readonly IReadOnlyDictionary<string, MetricLadder> All = new Dictionary<string, MetricLadder>
+    public static readonly IReadOnlyDictionary<string, MetricLadder> All = WithAutomaticScales(new()
     {
         // Dave the Diver
         [SaveMetricKeys.Fish] = new([10, 50, 120], [250, 500, 800], [1500, 2500], [5000], [10_000], [25_000]),
@@ -104,5 +105,23 @@ public static class MetricLadders
         [SaveMetricKeys.Rdr2UniqueEncounters] = new([5, 15], [30, 45], [60, 75], [90]),
         [SaveMetricKeys.Rdr2Freefalls] = new([1, 5, 15], [25, 45], [70, 100], [150], [300], [600]),
         [SaveMetricKeys.Rdr2Shacks] = new([1, 3], [5, 8], [12], [15]),
-    };
+    });
+
+    /// <summary>The metrics of the automatic reader, whose scale follows how often a game counts them.</summary>
+    private static Dictionary<string, MetricLadder> WithAutomaticScales(Dictionary<string, MetricLadder> ladders)
+    {
+        var scales = new Dictionary<CounterFrequency, MetricLadder>
+        {
+            [CounterFrequency.Rare] = new([1, 3], [5, 10], [20, 35], [60], [120], [250]),
+            [CounterFrequency.Normal] = new([5, 20, 50], [100, 200], [400, 700], [1200], [2500], [5000]),
+            [CounterFrequency.Frequent] = new([25, 100, 300], [750, 1500], [3000, 6000], [12_000], [30_000], [75_000]),
+            [CounterFrequency.VeryFrequent] = new([100, 1000, 3000], [8000, 20_000], [50_000, 100_000], [250_000], [600_000], [1_500_000]),
+        };
+        foreach (var (key, frequency) in CounterVocabulary.NewScales)
+        {
+            ladders.Add(key, scales[frequency]);
+        }
+
+        return ladders;
+    }
 }

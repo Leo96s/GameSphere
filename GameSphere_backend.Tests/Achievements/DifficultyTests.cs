@@ -93,7 +93,8 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
         foreach (var (metric, ladder) in MetricLadders.All)
         {
             var highest = ladder.Steps.Select(step => step.Difficulty).ToList();
-            if (counters.Contains(metric))
+            // The counters of the automatic reader have no known maximum either.
+            if (counters.Contains(metric) || metric.StartsWith("auto:", StringComparison.Ordinal))
             {
                 Assert.Equal([AchievementDifficulty.Legendary, AchievementDifficulty.Unique], highest.TakeLast(2));
             }

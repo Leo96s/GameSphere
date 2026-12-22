@@ -61,12 +61,31 @@ public sealed class SaveRereader(
             return;
         }
 
+        var entry = await context.SaveFiles.AsNoTracking().Where(save => save.Id == saveId)
+            .Select(save => save.LibraryEntry!).SingleOrDefaultAsync(cancellationToken);
+        if (entry is null)
+        {
+            // Deleted by its owner in the meantime.
+            return;
+        }
+
+        reading = await achievements.LimitAsync(entry, reading, cancellationToken);
+        // A new reading that finds nothing does not remove what an older one found.
+        if ((reading is null || reading.Metrics.Count == 0)
+            && await context.SaveMetrics.AnyAsync(metric => metric.SaveFileId == saveId, cancellationToken))
+        {
+            await context.SaveFiles.Where(save => save.Id == saveId)
+                .ExecuteUpdateAsync(set => set.SetProperty(save => save.ReadRevision, revision), cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return;
+        }
+
         var updated = await context.SaveFiles.Where(save => save.Id == saveId).ExecuteUpdateAsync(set => set
             .SetProperty(save => save.ReaderId, reading == null ? null : reading.ReaderId)
             .SetProperty(save => save.ReadRevision, revision), cancellationToken);
         if (updated == 0)
         {
-            // Deleted by its owner in the meantime.
+            // Deleted by its owner since the check above.
             return;
         }
 

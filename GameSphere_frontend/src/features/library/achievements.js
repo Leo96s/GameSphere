@@ -1,7 +1,16 @@
 import { formatNumber, hasText, t } from '@/i18n';
 
+/** The keys of the automatic reading are "auto:concept" or "auto:concept:kind", shown as "Concept (kind)". */
+const counterName = (metric) => {
+  const [prefix, concept, kind] = metric.split(':');
+  const keys = [`counters.${concept}`, ...(kind ? [`counterKinds.${kind}`] : [])];
+  if (prefix !== 'auto' || !keys.every(hasText)) return metric;
+  const [name, qualifier] = keys.map((key) => t(key));
+  return qualifier ? `${name} (${qualifier})` : name;
+};
+
 /** A metric that the interface does not know yet still shows, with its own key. */
-export const metricName = (metric) => (hasText(`metrics.${metric}`) ? t(`metrics.${metric}`) : metric);
+export const metricName = (metric) => (hasText(`metrics.${metric}`) ? t(`metrics.${metric}`) : counterName(metric));
 
 export const groupByMetric = (items) => {
   const groups = new Map();

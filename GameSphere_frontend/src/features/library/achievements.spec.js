@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setLocale, t, hasText } from '@/i18n';
 import { closestToDone, groupByMetric, metricName, orderSteam, rarityText } from './achievements';
@@ -79,5 +81,58 @@ describe('achievements', () => {
     + 'rdr2Tracked rdr2Fish rdr2FishWeight rdr2Plants rdr2Crafted rdr2Provisions rdr2Medicine rdr2Ridden rdr2Walked '
     + 'rdr2Looted rdr2Ambushes rdr2UniqueEncounters rdr2Freefalls rdr2Shacks').split(' '))('tem texto para %s', (metric) => {
     expect(hasText(`metrics.${metric}`), t(`metrics.${metric}`)).toBe(true);
+  });
+
+  it.each([
+    ['pt', 'Abates (chefes)', 'Missões concluídas', 'leitura automática'],
+    ['en', 'Kills (bosses)', 'Missions completed', 'automatic reading'],
+  ])('compõe em %s o nome das medidas da leitura automática', (locale, bosses, missions, reader) => {
+    setLocale(locale);
+    expect(metricName('auto:kills:boss')).toBe(bosses);
+    expect(metricName('auto:missions')).toBe(missions);
+    expect(metricName('auto:brandNew:boss')).toBe('auto:brandNew:boss');
+    expect(metricName('auto:kills:brandNew')).toBe('auto:kills:brandNew');
+    expect(t('readers.auto')).toBe(reader);
+  });
+
+  it('tem texto nas duas línguas para cada conceito e qualificador do servidor', () => {
+    const source = readFileSync(resolve(process.cwd(),
+      '../GameSphere_backend/Features/Saves/Readers/Automatic/CounterVocabulary.cs'), 'utf8');
+    const concepts = [...source.matchAll(/^ +new\("(\w+)", CounterFrequency\./gm)].map((match) => match[1]);
+    const kindList = source.slice(source.indexOf('Kinds ='), source.indexOf('ScarceKinds ='));
+    const kinds = [...kindList.matchAll(/\("(\w+)", "/g)].map((match) => match[1]);
+
+    expect(concepts.length).toBeGreaterThan(55);
+    expect(kinds.length).toBeGreaterThan(20);
+    for (const locale of ['pt', 'en']) {
+      setLocale(locale);
+      expect(concepts.filter((id) => !hasText(`counters.${id}`)), `counters ${locale}`).toEqual([]);
+      expect(kinds.filter((id) => !hasText(`counterKinds.${id}`)), `counterKinds ${locale}`).toEqual([]);
+    }
+  });
+
+  it.each(['pt', 'en'])('dá um nome em %s a cada um dos dez contadores do save de exemplo', (locale) => {
+    setLocale(locale);
+    const keys = ['mobs', 'auto:kills:boss', 'deaths', 'jumps', 'auto:items', 'auto:coins', 'auto:chests',
+      'auto:missions', 'auto:walked', 'completion'];
+    const names = keys.map(metricName);
+
+    expect(names.filter((name, index) => name === keys[index])).toEqual([]);
+    expect(new Set(names).size).toBe(keys.length);
+  });
+
+  it.each(['pt', 'en'])('não repete em %s o nome entre conceitos nem entre qualificadores', (locale) => {
+    setLocale(locale);
+    const source = readFileSync(resolve(process.cwd(),
+      '../GameSphere_backend/Features/Saves/Readers/Automatic/CounterVocabulary.cs'), 'utf8');
+    const conceptList = source.slice(source.indexOf('Concept[] All ='), source.indexOf('Kinds ='));
+    const concepts = [...conceptList.matchAll(/new\("(\w+)"/g)].map((match) => match[1]);
+    const kinds = [...source.slice(source.indexOf('Kinds ='), source.indexOf('ScarceKinds ='))
+      .matchAll(/\("(\w+)", "/g)].map((match) => match[1]);
+    const names = concepts.flatMap((concept) => ['', ...kinds].map((kind) => metricName(`auto:${concept}${kind && `:${kind}`}`)));
+
+    expect(concepts.length).toBe(conceptList.split('new(').length - 1);
+    expect(names.filter((name) => name.startsWith('auto:'))).toEqual([]);
+    expect(new Set(names).size).toBe(names.length);
   });
 });

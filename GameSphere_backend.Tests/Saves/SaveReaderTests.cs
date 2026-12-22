@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using GameSphere_backend.Features.Saves.Readers;
+using GameSphere_backend.Features.Saves.Readers.Automatic;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -14,7 +15,7 @@ namespace GameSphere_backend.Tests.Saves;
 
 public sealed class SaveReaderTests
 {
-    private static readonly SaveReaderCatalog Catalog = new([new DaveTheDiverReader(), new MinecraftStatsReader(), new RedDeadRedemption2Reader(Options.Create(new RedDeadRedemption2Options())), new JsonCounterReader()]);
+    private static readonly SaveReaderCatalog Catalog = new([new DaveTheDiverReader(), new MinecraftStatsReader(), new RedDeadRedemption2Reader(Options.Create(new RedDeadRedemption2Options())), new AutomaticReader()]);
 
     [Fact]
     public void Dave_the_diver_save_gives_only_the_counters_it_proves()
@@ -71,7 +72,7 @@ public sealed class SaveReaderTests
     {
         var reading = Catalog.Read(Encoding.UTF8.GetBytes("""{"player":{"Death_Count":4,"kills":20,"coins":999},"name":"someone"}"""))!;
 
-        Assert.Equal("json", reading.ReaderId);
+        Assert.Equal("auto", reading.ReaderId);
         Assert.Null(reading.GameTitle);
         AssertMetrics(reading, new() { ["deaths"] = 4, ["mobs"] = 20 });
     }
