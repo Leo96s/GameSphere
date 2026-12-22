@@ -9,7 +9,7 @@ using Npgsql;
 namespace GameSphere_backend.Features.Library;
 
 /// <summary>Creates, lists and edits the games of one user.</summary>
-public sealed class LibraryService(AppDbContext context, CatalogService catalog, GameKeys gameKeys, HourAchievements hourAchievements, TimeProvider clock)
+public sealed class LibraryService(AppDbContext context, CatalogService catalog, HourAchievements hourAchievements, CardProgress cardProgress, TimeProvider clock)
 {
     public async Task<PagedResponse<LibraryEntryDto>> ListAsync(int userId, LibraryQuery query, CancellationToken cancellationToken)
     {
@@ -71,25 +71,8 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
     private async Task<List<LibraryEntryDto>> WithProgressAsync(List<LibraryEntry> entries, CancellationToken cancellationToken)
     {
         var ids = entries.Select(entry => entry.Id).ToList();
-        var keys = entries.ToDictionary(entry => entry.Id, entry => entry.GameKey ?? gameKeys.FromTitle(entry.Title));
-        var hourKeys = entries.ToDictionary(entry => entry.Id, entry => hourAchievements.KeyOf(entry.CatalogGameId, entry.Title));
-        var usedKeys = keys.Values.Distinct().ToList();
-        var usedHourKeys = hourKeys.Values.Distinct().ToList();
-        var hourTotals = await context.GameAchievements
-            .Where(achievement => usedHourKeys.Contains(achievement.GameKey) && achievement.Metric == HourLadder.Metric)
-            .GroupBy(achievement => achievement.GameKey)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
-        var totals = await context.GameAchievements
-            .Where(achievement => usedKeys.Contains(achievement.GameKey) && achievement.Metric != HourLadder.Metric)
-            .GroupBy(achievement => achievement.GameKey)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
-        var completed = await context.EarnedAchievements
-            .Where(earned => ids.Contains(earned.LibraryEntryId))
-            .GroupBy(earned => earned.LibraryEntryId)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+        var cards = await cardProgress.ReadAsync(
+            entries.Select(entry => new CardGame(entry.Id, entry.GameKey, entry.Title, entry.CatalogGameId)).ToList(), cancellationToken);
         var lastSaves = await context.SaveFiles
             .Where(save => ids.Contains(save.LibraryEntryId))
             .GroupBy(save => save.LibraryEntryId)
@@ -99,8 +82,8 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
         return entries.Select(entry => LibraryEntryDto.From(entry) with
         {
             Progress = new GameProgressDto(
-                completed.GetValueOrDefault(entry.Id),
-                totals.GetValueOrDefault(keys[entry.Id]) + hourTotals.GetValueOrDefault(hourKeys[entry.Id]),
+                cards[entry.Id].Completed,
+                cards[entry.Id].Total,
                 lastSaves.TryGetValue(entry.Id, out var at) ? at : null),
         }).ToList();
     }

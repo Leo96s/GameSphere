@@ -9,7 +9,7 @@ import { Tabs } from "@/components/ui/tabs"
 import { useRequest } from "@/composables/useRequest"
 import AchievementRow from "@/features/library/AchievementRow.vue"
 import MedalChip from "@/features/medals/MedalChip.vue"
-import { medalName, tierName, type Medal } from "@/features/medals/medals"
+import { bestMedals, medalName, tierName, type Medal } from "@/features/medals/medals"
 import { formatBytes, formatDate, formatNumber, t, tn } from "@/i18n"
 import { getCurrentUser } from "@/services/authService"
 import { errorMessage, getMedals, getPlayerProgress, getRecentAchievements, getStorage } from "@/services/libraryService"
@@ -38,8 +38,10 @@ loadProgress()
 const user = computed(() => userRequest.data.value ?? getCurrentUser())
 const player = computed(() => playerRequest.data.value)
 const recent = computed(() => recentRequest.data.value)
-const topMedals = computed(() => (medalsRequest.data.value as Medal[] | null)
-  ?.filter((medal) => medal.tier > 0).sort((one, other) => other.tier - one.tier).slice(0, 4))
+const topMedals = computed(() => {
+  const medals = medalsRequest.data.value as Medal[] | null
+  return medals && bestMedals(medals)
+})
 const storage = computed(() => storageRequest.data.value)
 const progressError = computed(() => playerRequest.error.value ?? recentRequest.error.value ?? medalsRequest.error.value ?? storageRequest.error.value)
 
