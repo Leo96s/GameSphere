@@ -60,7 +60,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 15. Quando um save é lido, o sistema deve atualizar o progresso e o estado: bloqueada, em curso ou concluída.
 16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade. As conquistas de save ficam sempre ganhas; as de horas seguem o critério 28.
 17. Se um save mais antigo for enviado, então o sistema deve manter as conquistas de save já ganhas. As conquistas de horas seguem as horas que contam (critério 28).
-18. O sistema deve atribuir medalhas por géneros, número de jogos, horas e conquistas.
+18. O sistema deve atribuir medalhas, com cinco níveis, pela biblioteca, horas, dedicação, épocas, conquistas, saves e géneros.
 19. O perfil deve mostrar nível, XP, medalhas e conquistas recentes.
 27. O sistema deve dar a todos os jogos conquistas de horas. A última meta é a primeira da escala que chega ao dobro do tempo total (jogo mais DLC), com um mínimo de 10 horas; nos jogos sem fim é 5000 horas e sem dados é 200 horas. Os jogos do catálogo têm as suas metas, identificadas pelo número do IGDB. Se os tempos mudarem, só se acrescentam metas; as que já existem ficam. Uma verificação ao arrancar e de hora a hora acrescenta as metas e as conquistas que ficaram por fazer, por exemplo depois de uma falha.
 28. Quando as horas que contam descem, quando a pessoa muda de fonte das horas ou desliga a Steam, o sistema deve retirar as conquistas de horas que deixam de estar certas, com o respetivo XP. Se voltarem a estar certas, então o sistema deve atribuí-las de novo.
@@ -73,6 +73,8 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - A mesma conquista conta uma vez para o XP, mesmo com o jogo repetido na biblioteca. Remover o jogo retira o XP dele.
 - Os objetivos vêm de escalas fixas, nunca dos valores do save de alguém.
 - As medalhas mostram prestígio e não dão XP. As conquistas gerais, de jogos e de horas, dão XP como as outras.
+- Cada medalha tem cinco níveis: bronze, prata, ouro, platina e diamante. As medalhas e as suas metas estão em `GameSphere_backend/Features/Medals/Medal.cs`.
+- Nas medalhas, um jogo repetido conta uma vez, com as horas mais altas. São calculadas a cada leitura, por isso podem descer quando se remove um jogo.
 - Todos os jogos têm conquistas de horas, tenham ou não leitor. As metas são 2, 5, 10, 30, 50, 80, 100, 150, 200, 500, 750, 1000, 2000 e 5000 horas. As de 2 e 5 horas só existem quando a última meta do jogo é no máximo 100 horas.
 - Dificuldade das metas de horas: de 2 a 30 fácil, de 50 a 150 média, de 200 a 500 difícil, a partir de 750 épica.
 - Conquistas gerais por número de jogos (com 1 hora ou mais): 5, 10, 25, 50, 100 e 200. Por total de horas: 50, 100, 250, 500, 1000, 2500, 5000 e 10000.
@@ -129,3 +131,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 21/12/2026: requisito do dono para a fase 2. Os jogos de fora da Steam que a pessoa juntou à Steam não vêm na API da Steam, porque só existem no PC. O `.exe` deve detetá-los, deixar escolher vários de uma vez e guardar na conta os jogos e as horas.
 - 21/12/2026: a pedido do dono, conquistas de horas para todos os jogos e conquistas gerais com XP (critérios 25 a 29, com ajustes aos critérios 2, 13, 14, 16, 17 e 21). Passam a guardar-se os tempos de jogo e os nomes dos DLC vindos do IGDB. As horas escritas à mão dão XP enquanto tudo for privado, a rever com os perfis públicos.
 - 21/12/2026: decisão do dono: a escala de horas ganha a meta de 150 horas, de dificuldade média (média: 50, 80, 100 e 150), porque 200 horas é muito para jogos como Dave the Diver (2900 min com DLC de 360 min). Cada pessoa tem as horas sincronizadas sob o bloqueio do seu utilizador, e uma verificação ao arrancar e de hora a hora trata do que falhou.
+- 22/12/2026: a pedido do dono, as medalhas passam de 11 com 3 níveis para 35 com 5, agrupadas em biblioteca, horas, dedicação, épocas, conquistas, saves e géneros (critério 18). Um jogo repetido passa a contar uma vez. A página mostra as que estão quase ganhas e permite filtrar, e o perfil mostra as melhores de grupos diferentes. As metas de bronze a ouro das 11 anteriores não mudam.

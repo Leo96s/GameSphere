@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { computed, onUnmounted } from "vue"
+import { computed, onUnmounted, ref } from "vue"
 import { RouterLink } from "vue-router"
-import ProgressCells from "@/components/game/ProgressCells.vue"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import { Notice } from "@/components/ui/notice"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useRequest } from "@/composables/useRequest"
-import { formatNumber, t } from "@/i18n"
+import { t } from "@/i18n"
 import AchievementRow, { type Achievement } from "@/features/library/AchievementRow.vue"
 import { groupByMetric } from "@/features/library/achievements"
 import { errorMessage, getGeneralAchievements, getMedals } from "@/services/libraryService"
-import MedalChip from "./MedalChip.vue"
-import { groupMedals, medalName, medalValue, tierName, TOP_TIER, type Medal } from "./medals"
+import MedalItem from "./MedalItem.vue"
+import { closestMedals, groupMedals, type Medal } from "./medals"
 
 const request = useRequest((signal: AbortSignal) => getMedals(signal))
 const general = useRequest((signal: AbortSignal) => getGeneralAchievements(signal))
@@ -25,8 +26,24 @@ const generalGroups = computed(() => groupByMetric((general.data.value ?? []) as
 
 const medals = computed<Medal[] | null>(() => request.data.value)
 const earned = computed(() => medals.value?.filter(({ tier }) => tier > 0).length ?? 0)
-/** The goal of the next tier, or the last one when there is no next. */
-const goalOf = ({ tier, goals }: Medal) => goals[Math.min(tier, goals.length - 1)]
+const closest = computed(() => closestMedals(medals.value ?? []))
+
+const group = ref("all")
+const state = ref("all")
+const STATES: Record<string, (medal: Medal) => boolean> = {
+  all: () => true,
+  earned: ({ tier }) => tier > 0,
+  missing: ({ tier }) => tier === 0,
+}
+const groups = computed(() => groupMedals(medals.value ?? []))
+const inGroup = computed(() => groups.value.filter(({ id }) => group.value === "all" || id === group.value))
+// The counts are of the chosen group, so each button says what it will show.
+const states = computed(() => Object.entries(STATES).map(([value, matches]) => ({
+  value, count: inGroup.value.flatMap((item) => item.medals).filter(matches).length,
+})))
+const shown = computed(() => inGroup.value
+  .map(({ id, medals: list }) => ({ id, medals: list.filter(STATES[state.value]) }))
+  .filter((item) => item.medals.length))
 </script>
 
 <template>
@@ -49,24 +66,38 @@ const goalOf = ({ tier, goals }: Medal) => goals[Math.min(tier, goals.length - 1
         <p>{{ t('medals.none') }}</p>
         <Button as-child size="lg"><RouterLink to="/library/add">{{ t('nav.addGame') }}</RouterLink></Button>
       </div>
-      <section v-for="group in groupMedals(medals)" :key="group.id" class="mt-10" :aria-labelledby="`medals-${group.id}`">
-        <h2 :id="`medals-${group.id}`" class="text-2xl font-extrabold">{{ t(`medals.families.${group.id}`) }}</h2>
-        <ul class="mt-4 grid gap-x-12 gap-y-8 md:grid-cols-2">
-          <li v-for="medal in group.medals" :key="medal.id" class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-6">
-            <MedalChip :medal="medal" />
-            <div class="grid gap-1">
-              <h3 class="text-lg font-extrabold">{{ medalName(medal.id) }}</h3>
-              <p>{{ tierName(medal.tier) }}. {{ medalValue(medal) }}</p>
-              <ProgressCells class="my-1" :earned="medal.tier === TOP_TIER" :ratio="medal.value / goalOf(medal)" />
-              <p class="text-sm text-muted-foreground">
-                {{ medal.tier === TOP_TIER ? t('medals.complete') : t('medals.missing', { tier: tierName(medal.tier + 1).toLowerCase(), goal: formatNumber(goalOf(medal)) }) }}
-              </p>
-              <ol class="flex flex-wrap gap-x-4 text-sm" :aria-label="t('medals.goals')">
-                <li v-for="(goal, index) in medal.goals" :key="goal" :class="index >= medal.tier && 'text-muted-foreground'">{{ tierName(index + 1) }} <strong>{{ formatNumber(goal) }}</strong></li>
-              </ol>
-            </div>
-          </li>
-        </ul>
+
+      <section v-if="closest.length" class="mt-8" aria-labelledby="closest">
+        <h2 id="closest" class="text-2xl font-extrabold">{{ t('medals.closest') }}</h2>
+        <ul class="mt-4 grid gap-8 md:grid-cols-2 lg:grid-cols-3"><MedalItem v-for="medal in closest" :key="medal.id" :medal="medal" /></ul>
+        <p v-if="closest.some((medal) => medal.group === 'dedication')" class="mt-4 text-muted-foreground">{{ t('medals.families.dedication') }}: {{ t('medals.dedicationHint') }}</p>
+      </section>
+
+      <div class="mt-10 flex flex-wrap items-end justify-between gap-4 border-t pt-6">
+        <div class="grid min-w-48 gap-1.5">
+          <Label id="medals-group">{{ t('medals.group') }}</Label>
+          <Select v-model="group">
+            <SelectTrigger class="!h-11 w-full bg-card" aria-labelledby="medals-group"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{{ t('common.all') }}</SelectItem>
+              <SelectItem v-for="item in groups" :key="item.id" :value="item.id">{{ t(`medals.families.${item.id}`) }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div role="group" :aria-label="t('medals.filter')" class="flex flex-wrap gap-2">
+          <button
+            v-for="option in states" :key="option.value" type="button" :aria-pressed="state === option.value"
+            class="min-h-11 rounded-md border border-input px-3 text-sm font-semibold aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+            @click="state = option.value"
+          >{{ t(`medals.filters.${option.value}`) }} {{ option.count }}</button>
+        </div>
+      </div>
+
+      <p v-if="!shown.length" class="mt-8">{{ t('medals.noneInFilter') }}</p>
+      <section v-for="item in shown" :key="item.id" class="mt-10" :aria-labelledby="`medals-${item.id}`">
+        <h2 :id="`medals-${item.id}`" class="text-2xl font-extrabold">{{ t(`medals.families.${item.id}`) }}</h2>
+        <p v-if="item.id === 'dedication'" class="mt-1 text-muted-foreground">{{ t('medals.dedicationHint') }}</p>
+        <ul class="mt-4 grid gap-x-12 gap-y-8 md:grid-cols-2"><MedalItem v-for="medal in item.medals" :key="medal.id" :medal="medal" /></ul>
       </section>
     </template>
     <div v-else-if="request.isSlow.value" class="mt-10 grid gap-8 md:grid-cols-2" aria-busy="true">

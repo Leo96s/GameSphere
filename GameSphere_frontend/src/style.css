@@ -113,6 +113,14 @@
   --gold-lit: #f8df8a;
   --gold-edge: #8d6a0e;
   --gold-ink: #2a1f00;
+  --platinum: #8fd6c2;
+  --platinum-lit: #d6f5ec;
+  --platinum-edge: #2f7a67;
+  --platinum-ink: #06251d;
+  --diamond: #aedbff;
+  --diamond-lit: #ecf7ff;
+  --diamond-edge: #3a72ae;
+  --diamond-ink: #08213b;
 }
 
 .dark {

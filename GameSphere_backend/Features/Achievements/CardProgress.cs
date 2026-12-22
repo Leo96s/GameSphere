@@ -1,0 +1,45 @@
+using GameSphere_backend.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace GameSphere_backend.Features.Achievements;
+
+/// <summary>What the card of a game needs to say how many of its achievements are done.</summary>
+public sealed record CardGame(int Id, string? GameKey, string Title, int? CatalogGameId);
+
+public sealed record CardCount(int Completed, int Total);
+
+/// <summary>
+/// Counts the achievements of each game of a library. The cards and the medals both use it, so that
+/// they can never disagree about a game with every achievement done.
+/// </summary>
+public sealed class CardProgress(AppDbContext context, GameKeys gameKeys, HourAchievements hourAchievements)
+{
+    /// <summary>Reads all the given games with three queries, however many games there are.</summary>
+    public async Task<Dictionary<int, CardCount>> ReadAsync(IReadOnlyList<CardGame> games, CancellationToken cancellationToken)
+    {
+        var ids = games.Select(game => game.Id).ToList();
+        var keys = games.ToDictionary(game => game.Id, game => game.GameKey ?? gameKeys.FromTitle(game.Title));
+        var hourKeys = games.ToDictionary(game => game.Id, game => hourAchievements.KeyOf(game.CatalogGameId, game.Title));
+        var usedKeys = keys.Values.Distinct().ToList();
+        var usedHourKeys = hourKeys.Values.Distinct().ToList();
+        var hourTotals = await context.GameAchievements
+            .Where(achievement => usedHourKeys.Contains(achievement.GameKey) && achievement.Metric == HourLadder.Metric)
+            .GroupBy(achievement => achievement.GameKey)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+        var totals = await context.GameAchievements
+            .Where(achievement => usedKeys.Contains(achievement.GameKey) && achievement.Metric != HourLadder.Metric)
+            .GroupBy(achievement => achievement.GameKey)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+        var completed = await context.EarnedAchievements
+            .Where(earned => ids.Contains(earned.LibraryEntryId))
+            .GroupBy(earned => earned.LibraryEntryId)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+
+        return games.ToDictionary(game => game.Id, game => new CardCount(
+            completed.GetValueOrDefault(game.Id),
+            totals.GetValueOrDefault(keys[game.Id]) + hourTotals.GetValueOrDefault(hourKeys[game.Id])));
+    }
+}

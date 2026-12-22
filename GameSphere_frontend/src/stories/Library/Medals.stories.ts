@@ -7,11 +7,14 @@ import api from '@/services/api';
 import { answerWith, type Routes } from '../apiMock';
 
 const genres = ['action', 'adventure', 'platformer', 'puzzle', 'rpg', 'simulation', 'survival'];
-const medal = (id: string, value: number, goals: number[]) => ({ id, value, goals, tier: goals.filter((goal) => value >= goal).length });
+const medal = (id: string, group: string, value: number, goals: number[]) => ({ id, group, value, goals, tier: goals.filter((goal) => value >= goal).length });
+// A few medals of each group are enough for the page.
 const list = ([games, hours, achievements, hard, genre]: number[]) => [
-  medal('games', games, [5, 15, 40]), medal('hours', hours, [50, 200, 1000]),
-  medal('achievements', achievements, [10, 50, 150]), medal('hard', hard, [3, 15, 50]),
-  ...genres.map((id, index) => medal(id, Math.max(0, genre - index), [3, 8, 20])),
+  medal('games', 'library', games, [5, 15, 40, 100, 250]), medal('hours', 'hours', hours, [50, 200, 1000, 2500, 10_000]),
+  medal('story', 'dedication', 0, [1, 5, 15, 40, 100]),
+  medal('achievements', 'achievements', achievements, [10, 50, 150, 500, 2000]), medal('hard', 'achievements', hard, [3, 15, 50, 150, 500]),
+  ...genres.map((id, index) => medal(id, 'genres', Math.max(0, genre - index), [3, 8, 20, 50, 120])),
+  medal('rpgHours', 'genres', genre * 10, [25, 100, 300, 1000, 3000]),
 ];
 
 const meta: Meta = {
@@ -40,11 +43,12 @@ export const Earned: StoryObj = {
   render: page({ 'get /library/medals': { data: list([16, 1200, 12, 2, 8]) } }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('9 of 11 earned. They reflect everything you have done. They give no XP.');
-    await canvas.findByText('Silver. 16 games in the library');
-    await canvas.findByText('Gold. 1,200 hours played');
-    await canvas.findByText('Next: gold, at 40');
-    await canvas.findByText('Not earned. 2 hard or epic achievements');
+    await canvas.findByText('10 of 13 earned. They reflect everything you have done. They give no XP and can go down if you remove games.');
+    await canvas.findAllByText('Silver. 16 games in the library');
+    await canvas.findAllByText('Gold. 1,200 hours played');
+    await canvas.findAllByRole('heading', { name: 'RPG hours' });
+    await canvas.findAllByText('Next: gold, at 40');
+    await canvas.findAllByText('Not earned. 2 hard or epic achievements');
     expect(canvas.getByRole('heading', { name: 'Survival' })).toBeInTheDocument();
     const achievements = within(canvas.getByRole('region', { name: 'General achievements' }));
     await achievements.findByRole('heading', { name: /Games played\s*1 \/ 2/ });
@@ -52,9 +56,80 @@ export const Earned: StoryObj = {
   },
 };
 
-export const Empty: StoryObj = {
+export const AlmostEarned: StoryObj = {
+  render: page({ 'get /library/medals': { data: list([14, 190, 0, 0, 0]) } }),
+  play: async ({ canvasElement }) => {
+    const almost = within(await within(canvasElement).findByRole('region', { name: 'Almost earned' }));
+    expect(almost.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual(['Hour counter', 'Shelf']);
+    expect(almost.queryByText(/They do not prove/)).toBeNull();
+  },
+};
+
+export const AlmostEarnedDedication: StoryObj = {
+  render: page({ 'get /library/medals': { data: [medal('story', 'dedication', 4, [1, 5, 15, 40, 100])] } }),
+  play: async ({ canvasElement }) => {
+    const almost = within(await within(canvasElement).findByRole('region', { name: 'Almost earned' }));
+    almost.getByText('Dedication: They compare your hours with the IGDB average. They do not prove that you finished the game.');
+  },
+};
+
+export const Filtered: StoryObj = {
+  render: page({ 'get /library/medals': { data: list([16, 1200, 12, 2, 8]) } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const missing = await canvas.findByRole('button', { name: 'Not earned 3' });
+    await userEvent.click(missing);
+    expect(missing).toHaveAttribute('aria-pressed', 'true');
+    expect(canvas.queryByRole('region', { name: 'Library' })).toBeNull();
+    const dedication = within(canvas.getByRole('region', { name: 'Dedication' }));
+    dedication.getByRole('heading', { name: 'Story time' });
+    dedication.getByText(/They do not prove that you finished the game/);
+    await userEvent.click(canvas.getByRole('button', { name: 'Earned 10' }));
+    expect(canvas.queryByRole('region', { name: 'Dedication' })).toBeNull();
+  },
+};
+
+export const NoResult: StoryObj = {
   render: page({ 'get /library/medals': { data: list([0, 0, 0, 0, 0]) } }),
-  play: async ({ canvasElement }) => { await within(canvasElement).findByText(/No medals yet/); },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Earned 0' }));
+    await canvas.findByText('No medals with this filter.');
+  },
+};
+
+/* Only the keyboard, a group and a state together, and a group that the site does not know. */
+export const FiltersByKeyboard: StoryObj = {
+  render: page({ 'get /library/medals': { data: [...list([16, 1200, 12, 2, 8]), medal('brandNew', 'elsewhere', 0, [1, 2, 3, 4, 5])] } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const options = within(document.body);
+    (await canvas.findByRole('combobox', { name: 'Group' })).focus();
+    await userEvent.keyboard('{Enter}');
+    await options.findByRole('option', { name: 'Other' });
+    await userEvent.keyboard('{End}{Enter}');
+    await canvas.findByRole('heading', { name: 'brandNew' });
+    expect(canvas.queryByRole('region', { name: 'Library' })).toBeNull();
+    const earned = canvas.getByRole('button', { name: 'Earned 0' });
+    earned.focus();
+    await userEvent.keyboard(' ');
+    expect(earned).toHaveAttribute('aria-pressed', 'true');
+    await canvas.findByText('No medals with this filter.');
+    await userEvent.tab();
+    expect(canvas.getByRole('button', { name: 'Not earned 1' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('region', { name: 'Other' });
+  },
+};
+
+/* Every account starts at level 1, which is not progress towards anything. */
+export const Empty: StoryObj = {
+  render: page({ 'get /library/medals': { data: [...list([0, 0, 0, 0, 0]), medal('level', 'achievements', 1, [5, 10, 25, 50, 100])] } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(/No medals yet/);
+    expect(canvas.queryByRole('region', { name: 'Almost earned' })).toBeNull();
+  },
 };
 
 export const Failure: StoryObj = {
@@ -65,6 +140,6 @@ export const Failure: StoryObj = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Try again' }));
-    await canvas.findByText('Bronze. 5 games in the library');
+    await canvas.findAllByText('Bronze. 5 games in the library');
   },
 };

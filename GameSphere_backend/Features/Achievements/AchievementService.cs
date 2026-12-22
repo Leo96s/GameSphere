@@ -66,9 +66,13 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys, 
             .ToList();
     }
 
-    public async Task<PlayerProgressDto> GetProgressAsync(int userId, CancellationToken cancellationToken)
+    public async Task<PlayerProgressDto> GetProgressAsync(int userId, CancellationToken cancellationToken) =>
+        await GetProgressAsync(userId, await CountByDifficultyAsync(userId, cancellationToken), cancellationToken);
+
+    /// <summary>For a caller that has the counts already, so that they are not read twice.</summary>
+    public async Task<PlayerProgressDto> GetProgressAsync(
+        int userId, IReadOnlyDictionary<AchievementDifficulty, int> completed, CancellationToken cancellationToken)
     {
-        var completed = await CountByDifficultyAsync(userId, cancellationToken);
         var xp = completed.Sum(group => (long)AchievementXp.Of(group.Key) * group.Value)
             + (await general.ListAsync(userId, cancellationToken)).Where(goal => goal.State == AchievementState.Done).Sum(goal => (long)goal.Xp);
         var level = PlayerLevel.From(xp);
