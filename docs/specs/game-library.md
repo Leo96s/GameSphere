@@ -49,6 +49,10 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 10. O sistema deve tentar, por ordem: leitor do jogo, formatos conhecidos (JSON, Unreal), conquistas da Steam e horas jogadas.
 11. O sistema deve mostrar de que fonte veio cada progresso.
+30. O sistema deve dar a cada jogo ligado à Steam as conquistas oficiais desse jogo. As já ganhas entram na primeira leitura, com a data da Steam. Se a Steam não der a data, fica a da leitura.
+31. O sistema deve fixar a dificuldade de cada conquista da Steam na primeira leitura, pela percentagem de jogadores que a têm: 50% ou mais é fácil, de 20% a 50% média, de 5% a 20% difícil e menos de 5% épica. Se não houver percentagem, então a conquista espera pela leitura seguinte. O conjunto é partilhado por todos, é lido de novo ao fim de 7 dias e só ganha conquistas, nunca as perde.
+32. Se a Steam falhar num jogo ou o perfil for privado, então o sistema deve manter o que havia, ler os outros jogos e tentar de novo passada uma hora.
+33. Se uma conquista da Steam escondida estiver por ganhar, então o sistema não deve devolver o nome, a descrição nem a imagem.
 12. Se nenhum leitor funcionar, então o sistema deve guardar o save, marcá-lo "leitor em falta" e relê-lo quando esse leitor existir.
 
 ### Conquistas e nível
@@ -58,12 +62,13 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 21. Quando um save traz um dado nunca visto nesse jogo, o sistema deve acrescentar as conquistas de save desse dado, sem mudar as existentes.
 22. Se o save for de um jogo diferente do da ficha, então o sistema deve recusá-lo com o motivo.
 15. Quando um save é lido, o sistema deve atualizar o progresso e o estado: bloqueada, em curso ou concluída.
-16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade. As conquistas de save ficam sempre ganhas; as de horas seguem o critério 28.
+16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade. As conquistas de save ficam sempre ganhas; as de horas seguem o critério 28 e as da Steam o critério 34.
 17. Se um save mais antigo for enviado, então o sistema deve manter as conquistas de save já ganhas. As conquistas de horas seguem as horas que contam (critério 28).
 18. O sistema deve atribuir medalhas, com cinco níveis, pela biblioteca, horas, dedicação, épocas, conquistas, saves e géneros e, com os dados do IGDB, pelos estilos, ambientes, companhia, perspetiva, séries, estúdios e aclamados.
 19. O perfil deve mostrar nível, XP, medalhas e conquistas recentes.
 27. O sistema deve dar a todos os jogos conquistas de horas. A última meta é a primeira da escala que chega ao dobro do tempo total (jogo mais DLC), com um mínimo de 10 horas; nos jogos sem fim é 5000 horas e sem dados é 200 horas. Os jogos do catálogo têm as suas metas, identificadas pelo número do IGDB. Se os tempos mudarem, só se acrescentam metas; as que já existem ficam. Uma verificação ao arrancar e de hora a hora acrescenta as metas e as conquistas que ficaram por fazer, por exemplo depois de uma falha.
 28. Quando as horas que contam descem, quando a pessoa muda de fonte das horas ou desliga a Steam, o sistema deve retirar as conquistas de horas que deixam de estar certas, com o respetivo XP. Se voltarem a estar certas, então o sistema deve atribuí-las de novo.
+34. Quando a pessoa desliga a Steam, liga-a de novo ou muda o jogo da Steam de uma ficha, o sistema deve apagar as conquistas que vieram de lá, com o respetivo XP. Além da remoção do jogo da biblioteca (critério 20), em mais nenhum caso as retira.
 29. O sistema deve dar conquistas gerais, com XP, pelo número de jogos com 1 hora ou mais e pelo total de horas da biblioteca. Um jogo repetido conta uma vez, com as horas mais altas.
 
 ## Regras aprovadas
@@ -114,7 +119,8 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - Red Dead Redemption 2: título legível (capítulo e percentagem); o resto parece cifrado em blocos de 16 bytes. Precisa de um teste de viabilidade. Se falhar, usa-se o título, a Steam e as horas.
 - Atualizações dos jogos podem partir leitores: cada leitor tem testes com saves de exemplo sem dados pessoais.
 - Um save pode ser editado. É aceitável enquanto tudo for privado; volta a ser avaliado com os perfis públicos.
-- A Steam só devolve jogos e horas de perfis públicos.
+- A Steam só devolve jogos, horas e conquistas de perfis públicos.
+- Há programas que desbloqueiam conquistas na Steam. É aceitável enquanto tudo for privado; volta a ser avaliado com os perfis públicos.
 
 ## Perguntas em aberto
 
@@ -136,3 +142,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 21/12/2026: decisão do dono: a escala de horas ganha a meta de 150 horas, de dificuldade média (média: 50, 80, 100 e 150), porque 200 horas é muito para jogos como Dave the Diver (2900 min com DLC de 360 min). Cada pessoa tem as horas sincronizadas sob o bloqueio do seu utilizador, e uma verificação ao arrancar e de hora a hora trata do que falhou.
 - 22/12/2026: a pedido do dono, as medalhas passam de 11 com 3 níveis para 35 com 5, agrupadas em biblioteca, horas, dedicação, épocas, conquistas, saves e géneros (critério 18). Um jogo repetido passa a contar uma vez. A página mostra as que estão quase ganhas e permite filtrar, e o perfil mostra as melhores de grupos diferentes. As metas de bronze a ouro das 11 anteriores não mudam.
 - 22/12/2026: a pedido do dono, mais 40 medalhas com dados do IGDB, num total de 75 em 14 grupos (critério 18): estilos, ambientes, companhia, perspetiva, séries, estúdios e aclamados. O catálogo passa a guardar esses dados numa coluna nova, e os jogos já guardados são preenchidos sozinhos.
+- 22/12/2026: a pedido do dono, conquistas oficiais da Steam (critérios 30 a 34, com ajustes ao critério 16). Contam para o XP, o nível, as medalhas e o cartão do jogo, com o XP das outras conquistas. São lidas em segundo plano quando o jogo é ligado ou escolhido, quando as horas dele mudam, quando a pessoa pede e uma vez por semana. Esta entrega é a do servidor; a apresentação no site vem a seguir.

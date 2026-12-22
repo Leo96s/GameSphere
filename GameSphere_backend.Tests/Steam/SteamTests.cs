@@ -23,7 +23,7 @@ using Xunit;
 
 namespace GameSphere_backend.Tests.Steam;
 
-public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFixture>
+public sealed partial class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFixture>
 {
     private const string SteamId = "76561197960287930";
     private readonly StubSteamHandler _steam = new();
@@ -51,6 +51,7 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
             options.ClientSecret = "test-secret";
         });
         services.AddHttpClient(IgdbClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _igdb);
+        ConfigureAchievementServices(services);
     }
 
     [Fact]
@@ -457,7 +458,7 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         SendAsync(user, HttpMethod.Post, "/api/steam/link/confirm", answer);
 
     /// <summary>What the browser brings back when the user accepts in Steam.</summary>
-    private static Dictionary<string, string> Answer(Uri address)
+    private static Dictionary<string, string> Answer(Uri address, string steamId = SteamId)
     {
         var returnTo = QueryHelpers.ParseQuery(address.Query)["openid.return_to"].ToString();
         return new Dictionary<string, string>
@@ -466,8 +467,8 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
             ["openid.ns"] = "http://specs.openid.net/auth/2.0",
             ["openid.mode"] = "id_res",
             ["openid.op_endpoint"] = "https://steamcommunity.com/openid/login",
-            ["openid.claimed_id"] = $"https://steamcommunity.com/openid/id/{SteamId}",
-            ["openid.identity"] = $"https://steamcommunity.com/openid/id/{SteamId}",
+            ["openid.claimed_id"] = $"https://steamcommunity.com/openid/id/{steamId}",
+            ["openid.identity"] = $"https://steamcommunity.com/openid/id/{steamId}",
             ["openid.return_to"] = returnTo,
             ["openid.response_nonce"] = "2026-12-21T10:00:00Zabc",
             ["openid.assoc_handle"] = "1234567890",

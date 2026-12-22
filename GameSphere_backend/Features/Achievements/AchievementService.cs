@@ -3,6 +3,7 @@ using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Features.Saves.Readers;
 using GameSphere_backend.Features.Shared;
+using GameSphere_backend.Features.Steam;
 using GameSphere_backend.ServicesResponses;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,9 +25,11 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys, 
 
         var key = entry.GameKey ?? gameKeys.FromTitle(entry.Title);
         var hoursKey = hourAchievements.KeyOf(entry.CatalogGameId, entry.Title);
+        var steamKey = entry.SteamAppId is { } appId ? SteamAchievementSets.KeyOf(appId) : null;
         var achievements = await context.GameAchievements.AsNoTracking()
             .Where(achievement => (achievement.GameKey == key && achievement.Metric != HourLadder.Metric)
-                || (achievement.GameKey == hoursKey && achievement.Metric == HourLadder.Metric))
+                || (achievement.GameKey == hoursKey && achievement.Metric == HourLadder.Metric)
+                || (achievement.GameKey == steamKey && achievement.Metric == SteamAchievementSets.Metric))
             .OrderBy(achievement => achievement.Metric).ThenBy(achievement => achievement.Tier)
             .ToListAsync(cancellationToken);
         var earned = await context.EarnedAchievements
@@ -37,12 +40,25 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys, 
             .Select(group => new { Metric = group.Key, Value = group.Max(metric => metric.Value) })
             .ToDictionaryAsync(metric => metric.Metric, metric => metric.Value, cancellationToken);
         best[HourLadder.Metric] = (entry.PlayTimes.FirstOrDefault(record => record.Source == entry.SelectedPlayTimeSource)?.Minutes ?? 0) / 60;
+        // Steam only says if it is done, whatever a save counts under the same name.
+        best.Remove(SteamAchievementSets.Metric);
+        var steam = await SteamDetailsAsync(achievements, cancellationToken);
+        // A hidden one that the user earned in another copy of the game is not a secret any more.
+        var hidden = steam.Values.Where(achievement => achievement.IsHidden).Select(achievement => achievement.GameAchievementId).ToList();
+        var revealed = hidden.Count == 0
+            ? []
+            : await context.EarnedAchievements
+                .Where(candidate => candidate.LibraryEntry!.UserId == userId && hidden.Contains(candidate.GameAchievementId))
+                .Select(candidate => candidate.GameAchievementId)
+                .ToHashSetAsync(cancellationToken);
 
         var items = achievements
             .Select(achievement => AchievementDto.From(
                 achievement,
                 best.GetValueOrDefault(achievement.Metric),
-                earned.TryGetValue(achievement.Id, out var earnedAt) ? earnedAt : null))
+                earned.TryGetValue(achievement.Id, out var earnedAt) ? earnedAt : null,
+                steam.GetValueOrDefault(achievement.Id),
+                revealed.Contains(achievement.Id)))
             .ToList();
         return FeatureResponse.Ok(new GameAchievementsDto(items.Count, items.Count(item => item.State == AchievementState.Done), items));
     }
@@ -58,12 +74,27 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys, 
             .Take(RecentCount)
             .Select(earned => new { earned.LibraryEntryId, earned.LibraryEntry!.Title, earned.GameAchievement, earned.EarnedAt })
             .ToListAsync(cancellationToken);
+        var steam = await SteamDetailsAsync(recent.Select(earned => earned.GameAchievement!), cancellationToken);
         return recent
             .Select(earned => new RecentAchievementDto(
                 earned.LibraryEntryId,
                 earned.Title,
-                AchievementDto.From(earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt)))
+                AchievementDto.From(
+                    earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt, steam.GetValueOrDefault(earned.GameAchievement.Id))))
             .ToList();
+    }
+
+    /// <summary>By the identifier of the achievement. Empty without asking when none came from Steam.</summary>
+    private async Task<Dictionary<int, SteamAchievement>> SteamDetailsAsync(
+        IEnumerable<GameAchievement> achievements, CancellationToken cancellationToken)
+    {
+        var ids = achievements.Where(achievement => achievement.Metric == SteamAchievementSets.Metric)
+            .Select(achievement => achievement.Id).ToList();
+        return ids.Count == 0
+            ? []
+            : await context.SteamAchievements.AsNoTracking()
+                .Where(achievement => ids.Contains(achievement.GameAchievementId))
+                .ToDictionaryAsync(achievement => achievement.GameAchievementId, cancellationToken);
     }
 
     public async Task<PlayerProgressDto> GetProgressAsync(int userId, CancellationToken cancellationToken) =>

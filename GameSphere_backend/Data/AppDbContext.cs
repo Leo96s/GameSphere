@@ -33,6 +33,10 @@ public class AppDbContext : DbContext
 
     public DbSet<SteamAccount> SteamAccounts { get; set; }
 
+    public DbSet<SteamAchievement> SteamAchievements { get; set; }
+
+    public DbSet<SteamGameReading> SteamGames { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 }
