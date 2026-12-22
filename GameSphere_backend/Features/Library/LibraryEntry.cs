@@ -47,6 +47,9 @@ public sealed class LibraryEntry
     /// <summary>The Steam game that gives the hours. Null until one is found or chosen.</summary>
     public int? SteamAppId { get; set; }
 
+    /// <summary>When the Steam achievements are read next. Null when there is nothing to read.</summary>
+    public DateTime? SteamAchievementsDueAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

@@ -24,6 +24,10 @@ public static class SteamServiceCollectionExtensions
         services.AddScoped<SteamService>();
         services.AddScoped<SteamImporter>();
         services.AddHostedService<SteamSyncWorker>();
+        services.AddScoped<SteamAchievementSets>();
+        services.AddScoped<SteamAchievementReader>();
+        services.AddSingleton<SteamAchievementsSignal>();
+        services.AddHostedService<SteamAchievementsWorker>();
         services.AddUserRateLimit(RateLimit, RequestsPerMinute);
         return services;
     }

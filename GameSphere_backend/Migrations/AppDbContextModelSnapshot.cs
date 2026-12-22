@@ -171,6 +171,9 @@ namespace GameSphere_backend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTime?>("SteamAchievementsDueAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("SteamAppId")
                         .HasColumnType("integer");
 
@@ -318,6 +321,72 @@ namespace GameSphere_backend.Migrations
                     b.HasKey("UserId");
 
                     b.ToTable("SteamAccounts");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Steam.SteamAchievement", b =>
+                {
+                    b.Property<int>("GameAchievementId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ApiName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("AppId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DescriptionEn")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("DescriptionPt")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("IconGray")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("NamePt")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<double>("Percent")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("GameAchievementId");
+
+                    b.HasIndex("AppId", "ApiName")
+                        .IsUnique();
+
+                    b.ToTable("SteamAchievements");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Steam.SteamGameReading", b =>
+                {
+                    b.Property<int>("AppId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("AchievementsReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AppId");
+
+                    b.ToTable("SteamGames", (string)null);
                 });
 
             modelBuilder.Entity("GameSphere_backend.Models.BackendModels.User", b =>
@@ -501,6 +570,17 @@ namespace GameSphere_backend.Migrations
                         .HasForeignKey("GameSphere_backend.Features.Steam.SteamAccount", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Steam.SteamAchievement", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Achievements.GameAchievement", "GameAchievement")
+                        .WithOne()
+                        .HasForeignKey("GameSphere_backend.Features.Steam.SteamAchievement", "GameAchievementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GameAchievement");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>

@@ -225,7 +225,7 @@ export const Steam: StoryObj = {
 
     await userEvent.click(steam.getByRole('button', { name: 'Disconnect Steam' }));
     const ask = await dialog();
-    ask.getByText(/The hours that came from Steam are deleted/);
+    ask.getByText(/The hours and achievements that came from Steam are deleted/);
     await userEvent.click(ask.getByRole('button', { name: 'Disconnect Steam' }));
     await steam.findByRole('button', { name: 'Connect Steam' });
   },

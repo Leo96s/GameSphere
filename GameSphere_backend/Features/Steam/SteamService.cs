@@ -12,7 +12,7 @@ namespace GameSphere_backend.Features.Steam;
 /// <summary>Links a Steam account and brings the hours of the games that are in the library.</summary>
 public sealed class SteamService(
     AppDbContext context, SteamClient client, SteamLogin login, LibraryService library, HourAchievements hourAchievements, IOptions<SteamOptions> options,
-    TimeProvider clock, ILogger<SteamService> logger)
+    SteamAchievementsSignal achievements, TimeProvider clock, ILogger<SteamService> logger)
 {
     /// <summary>How long the hours stay before they are read again on their own.</summary>
     private static readonly TimeSpan MaxAge = TimeSpan.FromHours(12);
@@ -22,7 +22,10 @@ public sealed class SteamService(
     public async Task<SteamStatusDto> GetStatusAsync(int userId, CancellationToken cancellationToken)
     {
         var account = await context.SteamAccounts.AsNoTracking().SingleOrDefaultAsync(Of(userId), cancellationToken);
-        return new SteamStatusDto(options.Value.IsEnabled, account is not null, account?.SyncedAt);
+        var now = Now;
+        var pending = account is null ? 0 : await context.LibraryEntries.CountAsync(
+            entry => entry.UserId == userId && entry.SteamAppId != null && entry.SteamAchievementsDueAt <= now, cancellationToken);
+        return new SteamStatusDto(options.Value.IsEnabled, account is not null, account?.SyncedAt, pending);
     }
 
     public ServiceResponse<SteamLinkDto> StartLink(int userId) => options.Value.IsEnabled
@@ -69,7 +72,7 @@ public sealed class SteamService(
     /// <summary>Uses the hours of a Steam game for a game of the library, whatever their titles are.</summary>
     public async Task<ServiceResponse<LibraryEntryDto>> ChooseGameAsync(int userId, int gameId, int appId, CancellationToken cancellationToken)
     {
-        if (await library.FindOwnedAsync(userId, gameId, cancellationToken) is not { } entry)
+        if (await library.FindOwnedAsync(userId, gameId, cancellationToken) is null)
         {
             return LibraryService.NotFound();
         }
@@ -81,18 +84,37 @@ public sealed class SteamService(
                 return FeatureResponse.Fail<LibraryEntryDto>("BadRequest", "steam_game_not_found");
             }
 
+            await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+            // Read again, because it can have changed while Steam was answering.
+            context.ChangeTracker.Clear();
+            if (await library.FindOwnedAsync(userId, gameId, cancellationToken) is not { } entry)
+            {
+                return LibraryService.NotFound();
+            }
+
             entry.SteamAppId = appId;
+            entry.SteamAchievementsDueAt = Now;
             entry.SetPlayTime(PlayTimeSource.Steam, chosen.Minutes, Now);
             entry.SelectedPlayTimeSource = PlayTimeSource.Steam;
-            await using var transaction = await context.LockUserAsync(userId, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
+            // The achievements of the game that was there before leave with it.
+            var key = SteamAchievementSets.KeyOf(appId);
+            await context.EarnedAchievements
+                .Where(earned => earned.LibraryEntryId == gameId
+                    && earned.GameAchievement!.Metric == SteamAchievementSets.Metric && earned.GameAchievement.GameKey != key)
+                .ExecuteDeleteAsync(cancellationToken);
             await hourAchievements.SyncAsync(entry.Id, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            achievements.Raise();
             return FeatureResponse.Ok(LibraryEntryDto.From(entry));
         }, cancellationToken);
     }
 
+    /// <summary>The person asked, so the achievements of every linked game are read again.</summary>
     public Task<ServiceResponse<SteamSyncDto>> SyncAsync(int userId, CancellationToken cancellationToken) =>
+        SyncAsync(userId, asked: true, cancellationToken);
+
+    private Task<ServiceResponse<SteamSyncDto>> SyncAsync(int userId, bool asked, CancellationToken cancellationToken) =>
         WithGamesAsync(userId, async games =>
         {
             await using var transaction = await context.LockUserAsync(userId, cancellationToken);
@@ -109,12 +131,31 @@ public sealed class SteamService(
             var byTitle = games.GroupBy(game => Simplify(game.Name))
                 .ToDictionary(group => group.Key, group => group.MaxBy(game => game.Minutes)!);
             var updated = 0;
+            var marked = false;
+            void Mark(LibraryEntry entry)
+            {
+                entry.SteamAchievementsDueAt = Now;
+                marked = true;
+            }
+
             foreach (var entry in entries)
             {
                 var game = entry.SteamAppId is { } appId ? byId.GetValueOrDefault(appId) : byTitle.GetValueOrDefault(Simplify(entry.Title));
                 if (game is null)
                 {
+                    if (asked && entry.SteamAppId is not null)
+                    {
+                        Mark(entry);
+                    }
+
                     continue;
+                }
+
+                // Automatically, only a game that is new here or was played can have new achievements.
+                if (asked || entry.SteamAppId is null
+                    || entry.PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Steam)?.Minutes != game.Minutes)
+                {
+                    Mark(entry);
                 }
 
                 entry.SteamAppId = game.AppId;
@@ -128,6 +169,11 @@ public sealed class SteamService(
             await context.SaveChangesAsync(cancellationToken);
             await hourAchievements.SyncUserAsync(userId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            if (marked)
+            {
+                achievements.Raise();
+            }
+
             return FeatureResponse.Ok(new SteamSyncDto(updated));
         }, cancellationToken);
 
@@ -144,7 +190,7 @@ public sealed class SteamService(
             .ToListAsync(cancellationToken);
         foreach (var userId in users)
         {
-            var response = await SyncAsync(userId, cancellationToken);
+            var response = await SyncAsync(userId, asked: false, cancellationToken);
             context.ChangeTracker.Clear();
             if (response.Message == "steam_unavailable")
             {
@@ -197,6 +243,7 @@ public sealed class SteamService(
         foreach (var entry in entries)
         {
             entry.SteamAppId = null;
+            entry.SteamAchievementsDueAt = null;
             entry.PlayTimes.RemoveAll(record => record.Source == PlayTimeSource.Steam);
             if (entry.SelectedPlayTimeSource == PlayTimeSource.Steam)
             {
@@ -205,6 +252,9 @@ public sealed class SteamService(
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        await context.EarnedAchievements
+            .Where(earned => earned.LibraryEntry!.UserId == userId && earned.GameAchievement!.Metric == SteamAchievementSets.Metric)
+            .ExecuteDeleteAsync(cancellationToken);
         await hourAchievements.SyncUserAsync(userId, cancellationToken);
         await context.SteamAccounts.Where(Of(userId)).ExecuteDeleteAsync(cancellationToken);
     }
