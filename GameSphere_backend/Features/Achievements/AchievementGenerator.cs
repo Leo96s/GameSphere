@@ -22,10 +22,13 @@ public static class AchievementGenerator
     {
         var tier = last?.Tier ?? 0;
         var previous = last?.Target ?? 0;
-        foreach (var (difficulty, highest) in MetricLadders.All[metric].Steps.Skip(tier))
+        var ladder = MetricLadders.All[metric];
+        foreach (var (difficulty, highest) in ladder.Steps.Skip(tier))
         {
             // Never above the highest target, and always above the achievement before it.
-            var target = Math.Max(previous + 1, Round(highest * Variations[random.Next(Variations.Length)]));
+            var target = ladder.FixedTargets
+                ? highest
+                : Math.Max(previous + 1, Round(highest * Variations[random.Next(Variations.Length)]));
             yield return new GameAchievement { GameKey = gameKey, Metric = metric, Tier = ++tier, Target = target, Difficulty = difficulty };
             previous = target;
         }

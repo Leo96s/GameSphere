@@ -1,9 +1,11 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using GameSphere_backend.Features.Saves.Readers;
 using Xunit;
 
@@ -11,7 +13,7 @@ namespace GameSphere_backend.Tests.Saves;
 
 public sealed class SaveReaderTests
 {
-    private static readonly SaveReaderCatalog Catalog = new([new DaveTheDiverReader(), new MinecraftStatsReader(), new JsonCounterReader()]);
+    private static readonly SaveReaderCatalog Catalog = new([new DaveTheDiverReader(), new MinecraftStatsReader(), new RedDeadRedemption2Reader(), new JsonCounterReader()]);
 
     [Fact]
     public void Dave_the_diver_save_gives_only_the_counters_it_proves()
@@ -138,6 +140,104 @@ public sealed class SaveReaderTests
         Assert.Null(Catalog.Read(wide));
 
         Assert.True(clock.Elapsed.TotalSeconds < 5, $"Took {clock.Elapsed}.");
+    }
+
+    [Theory]
+    [InlineData("The Long Road - Part II (55.4%) - 01/01/24 00:00:00", 55)]
+    [InlineData("(Autosave) Lantern Hill - I (63.2%) - 02/03/25 00:00:00", 63)]
+    [InlineData("(Salvamento Automático) Poeira (86.7%) - 02/03/25 00:00:00", 86)]
+    [InlineData("A Estrada (99,9%) - 01/01/24 00:00:00", 99)]
+    [InlineData("The Debt (10%) - Part (2) (42.0%) - 01/01/24 00:00:00", 42)]
+    [InlineData("New Start (0.0%) - 01/01/24 00:00:00", 0)]
+    [InlineData("The End (100.0%) - 01/01/24 00:00:00", 100)]
+    public void Red_dead_redemption_2_title_gives_the_completion_rounded_down(string title, long completion)
+    {
+        var reading = Catalog.Read(SaveSamples.RedDeadRedemption2(title))!;
+
+        Assert.Equal("red-dead-redemption-2", reading.ReaderId);
+        Assert.Equal("Red Dead Redemption 2", reading.GameTitle);
+        AssertMetrics(reading, new() { ["completion"] = completion });
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("The Long Road - 01/01/24 00:00:00")]
+    [InlineData("The Long Road (100.1%) - 01/01/24 00:00:00")]
+    [InlineData("The Long Road (50%) (101%) - 01/01/24 00:00:00")]
+    [InlineData("The Long Road (-5%) - 01/01/24 00:00:00")]
+    [InlineData("The Long Road (1.2.3%) - 01/01/24 00:00:00")]
+    [InlineData("The Long Road (99999999999999999999999999999999%) - 01/01/24")]
+    public void Red_dead_redemption_2_title_without_a_valid_percentage_has_no_reader(string title)
+    {
+        Assert.Null(Catalog.Read(SaveSamples.RedDeadRedemption2(title)));
+    }
+
+    [Fact]
+    public void Damaged_red_dead_redemption_2_save_has_no_reader()
+    {
+        var valid = SaveSamples.RedDeadRedemption2("The Long Road (55.4%)");
+        var otherHeader = valid.ToArray();
+        otherHeader[3] = 5;
+        var endless = valid.ToArray();
+        for (var index = 4 + (2 * "The Long Road (55.4%)".Length); index < 0x104; index += 2)
+        {
+            endless[index] = (byte)'a';
+        }
+
+        Assert.NotNull(Catalog.Read(valid));
+        Assert.All(
+            new[] { otherHeader, endless, valid[..3], valid[..0x40], valid[..0x10F], valid[..0x110], valid[..^1], valid[..^15] },
+            content => Assert.Null(Catalog.Read(content)));
+    }
+
+    [Theory]
+    [InlineData("100% Nature (42.0%) - 01/01/24 00:00:00", 42)]
+    [InlineData("The Long Road (10.0%) - 100% - 01/01/24 00:00:00", 10)]
+    public void Red_dead_redemption_2_counts_only_percentages_between_parentheses(string title, long completion)
+    {
+        AssertMetrics(Catalog.Read(SaveSamples.RedDeadRedemption2(title))!, new() { ["completion"] = completion });
+    }
+
+    [Fact]
+    public void Red_dead_redemption_2_title_with_invalid_utf16_still_gives_the_completion()
+    {
+        var content = SaveSamples.RedDeadRedemption2("? The Long Road (42.0%)");
+        // A lone surrogate, written by hand because the encoder and the compiler replace it.
+        content[4] = 0x00;
+        content[5] = 0xD8;
+
+        AssertMetrics(Catalog.Read(content)!, new() { ["completion"] = 42 });
+    }
+
+    [Theory]
+    [InlineData("The Long Road 87.6% - 01/01/24 00:00:00")]
+    [InlineData("The Long Road (\u0668\u0667%) - 01/01/24 00:00:00")]
+    [InlineData("The Long Road (\uFF18\uFF17.\uFF16%) - 01/01/24 00:00:00")]
+    [InlineData("The Long Road (87.6 %) - 01/01/24 00:00:00")]
+    public void Red_dead_redemption_2_title_with_another_kind_of_percentage_has_no_reader(string title)
+    {
+        Assert.Null(Catalog.Read(SaveSamples.RedDeadRedemption2(title)));
+    }
+
+    [Fact]
+    public void Red_dead_redemption_2_limits_of_the_title_and_of_the_size()
+    {
+        // 127 characters and the NUL fill the 256 bytes; one more leaves no room for the NUL.
+        var longest = new string('a', 120) + " (55%) ";
+        var full = SaveSamples.RedDeadRedemption2(longest + "a");
+
+        Assert.Equal(127, longest.Length);
+        AssertMetrics(Catalog.Read(SaveSamples.RedDeadRedemption2(longest, payloadBytes: 16))!, new() { ["completion"] = 55 });
+        Assert.Null(Catalog.Read(full));
+        Assert.Null(Catalog.Read(Array.Empty<byte>()));
+    }
+
+    [Fact]
+    public void Red_dead_redemption_2_reading_does_not_carry_the_title()
+    {
+        var reading = Catalog.Read(SaveSamples.RedDeadRedemption2("Secret Mission (87.6%) - 01/01/24 00:00:00"))!;
+
+        Assert.DoesNotContain("Secret", JsonSerializer.Serialize(reading));
     }
 
     private static void AssertMetrics(SaveReading reading, Dictionary<string, long> expected) =>

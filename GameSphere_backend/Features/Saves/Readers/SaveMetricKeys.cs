@@ -45,4 +45,5 @@ public static class SaveMetricKeys
     public const string Chests = "chests";
     public const string Enchanted = "enchanted";
     public const string Raids = "raids";
+    public const string Completion = "completion";
 }

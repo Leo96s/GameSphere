@@ -61,6 +61,31 @@ public sealed class AchievementGeneratorTests
     }
 
     [Fact]
+    public void Completion_has_the_same_ten_targets_for_everybody()
+    {
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var set = AchievementGenerator.Generate("game", [SaveMetricKeys.Completion], new Random(seed));
+
+            Assert.Equal([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], set.Select(achievement => achievement.Target));
+            Assert.Equal(
+                [.. Enumerable.Repeat(AchievementDifficulty.Easy, 3), .. Enumerable.Repeat(AchievementDifficulty.Medium, 3),
+                    .. Enumerable.Repeat(AchievementDifficulty.Hard, 3), AchievementDifficulty.Epic],
+                set.Select(achievement => achievement.Difficulty));
+        }
+    }
+
+    [Fact]
+    public void Fixed_targets_do_not_change_the_draw_of_the_other_metrics()
+    {
+        var alone = AchievementGenerator.Generate("game", [SaveMetricKeys.Deaths], new Random(7));
+        var after = AchievementGenerator.Generate("game", [SaveMetricKeys.Completion, SaveMetricKeys.Deaths], new Random(7));
+
+        Assert.Equal(alone.Select(achievement => achievement.Target),
+            after.Where(achievement => achievement.Metric == SaveMetricKeys.Deaths).Select(achievement => achievement.Target));
+    }
+
+    [Fact]
     public void Unknown_metric_gives_nothing()
     {
         Assert.Empty(Generate(["unknown"]));

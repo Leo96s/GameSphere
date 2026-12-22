@@ -10,7 +10,10 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Saves;
+using GameSphere_backend.Features.Saves.Readers;
+using GameSphere_backend.Features.Steam;
 using GameSphere_backend.Models.BackendModels;
 using GameSphere_backend.Tests.Authentication;
 using GameSphere_backend.Tests.Infrastructure;
@@ -28,6 +31,13 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    protected override void ConfigureServices(IServiceCollection services)
+    {
+        // Some tests run the work of a start themselves, so the one of the application must not run at the same time.
+        services.Remove(services.Single(service => service.ImplementationType == typeof(SaveRereadingWorker)));
+        services.Remove(services.Single(service => service.ImplementationType == typeof(HourAchievementsWorker)));
+    }
 
     [Fact]
     public async Task First_save_of_a_game_creates_the_set_and_the_next_user_gets_the_same()
@@ -289,6 +299,209 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
 
         Assert.Equal(1, await context.EarnedAchievements.CountAsync(earned => earned.GameAchievement!.Metric == "hours", Token));
         Assert.True((await ProgressAsync(user)).GetProperty("xp").GetInt64() >= xp);
+    }
+
+    [Fact]
+    public async Task Red_dead_redemption_2_save_unlocks_the_completion_reached_and_an_older_one_takes_nothing()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Red Dead Redemption 2");
+
+        var upload = await ReadAsync(await UploadAsync(user, game, SaveSamples.RedDeadRedemption2("The Long Road (87.6%)")));
+        var older = await ReadAsync(await UploadAsync(user, game, SaveSamples.RedDeadRedemption2("The Long Road (12.0%)")));
+
+        Assert.Equal("red-dead-redemption-2", Text(upload, "reader"));
+        Assert.Equal(8, upload.GetProperty("unlocked").GetArrayLength());
+        Assert.Equal(950, upload.GetProperty("unlocked").EnumerateArray().Sum(item => item.GetProperty("xp").GetInt64()));
+        Assert.Empty(older.GetProperty("unlocked").EnumerateArray());
+        var items = Items(await AchievementsAsync(user, game));
+        Assert.Equal(10, items.Count);
+        Assert.Equal(8, items.Count(item => Text(item, "state") == "done"));
+        Assert.Equal(950, (await ProgressAsync(user)).GetProperty("xp").GetInt64());
+    }
+
+    [Fact]
+    public async Task Red_dead_redemption_2_save_is_refused_in_the_game_of_another_reader()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Minecraft");
+        await UploadAsync(user, game, Minecraft(1));
+        // The title says it is this game, but the page already belongs to a game with its own reader.
+        await using var context = CreateContext();
+        await context.LibraryEntries.Where(entry => entry.Id == game).ExecuteUpdateAsync(set => set.SetProperty(entry => entry.Title, "Red Dead Redemption 2"), Token);
+
+        var response = await UploadAsync(user, game, SaveSamples.RedDeadRedemption2("The Long Road (87.6%)"));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("save_other_game", Text(await ReadAsync(response), "code"));
+    }
+
+    [Fact]
+    public async Task Red_dead_redemption_2_save_stored_without_a_reader_is_read_again_and_earns_achievements()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Red Dead Redemption 2");
+        await UploadAsync(user, game, SaveSamples.RedDeadRedemption2("The Long Road (87.6%)"));
+        await using var context = CreateContext();
+        // The state left by the version of the application that did not have this reader.
+        await context.EarnedAchievements.ExecuteDeleteAsync(Token);
+        await context.GameAchievements.ExecuteDeleteAsync(Token);
+        await context.SaveMetrics.Where(metric => metric.SaveFile!.LibraryEntryId == game).ExecuteDeleteAsync(Token);
+        await context.LibraryEntries.Where(entry => entry.Id == game).ExecuteUpdateAsync(set => set.SetProperty(entry => entry.GameKey, "title:old"), Token);
+        await context.SaveFiles.ExecuteUpdateAsync(set => set.SetProperty(save => save.ReaderId, (string?)null).SetProperty(save => save.ReadRevision, 2), Token);
+
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<SaveRereader>().RereadOutdatedAsync(Token);
+
+        Assert.Equal(950, (await ProgressAsync(user)).GetProperty("xp").GetInt64());
+        Assert.Equal(8, Items(await AchievementsAsync(user, game)).Count(item => Text(item, "state") == "done"));
+    }
+
+    [Fact]
+    public async Task Red_dead_redemption_2_game_is_created_from_a_save_and_its_set_is_shared()
+    {
+        var (first, second) = await StartAsync();
+        var newest = SaveSamples.RedDeadRedemption2("(Autosave) Secret Mission - I (87.6%) - 01/01/24 00:00:00");
+        var identity = await ReadAsync(await SendSaveAsync(first, "/api/library/identify-save", newest, "SRDR30015"));
+        var game = await CreateGameAsync(first, Text(identity, "gameTitle"));
+
+        var response = await SendSaveAsync(first, $"/api/library/{game}/saves", newest, "SRDR30015");
+        var upload = await response.Content.ReadAsStringAsync(Token);
+        var before = Items(await AchievementsAsync(first, game)).Select(item => item.GetRawText()).ToList();
+        var progress = (await ProgressAsync(first)).GetRawText();
+        await SendSaveAsync(first, $"/api/library/{game}/saves", SaveSamples.RedDeadRedemption2("The Long Road (12.0%)"), "SRDR30001");
+        var other = await CreateGameAsync(second, "red dead redemption 2");
+        await UploadAsync(second, other, SaveSamples.RedDeadRedemption2("The Long Road (100.0%)"));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.DoesNotContain("Secret Mission", upload);
+        Assert.Equal(before, Items(await AchievementsAsync(first, game)).Select(item => item.GetRawText()));
+        Assert.Equal(progress, (await ProgressAsync(first)).GetRawText());
+        var mine = Items(await AchievementsAsync(first, game));
+        var theirs = Items(await AchievementsAsync(second, other));
+        Assert.Equal(mine.Select(Definition), theirs.Select(Definition));
+        Assert.Equal(10, theirs.Count(item => Text(item, "state") == "done"));
+    }
+
+    [Theory]
+    [InlineData("The Long Road (100.1%)", 0)]
+    [InlineData("The Long Road", 0)]
+    [InlineData("The Long Road (87.6%)", 1)]
+    public async Task Damaged_red_dead_redemption_2_save_is_stored_without_progress(string title, int cut)
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Red Dead Redemption 2");
+
+        var response = await UploadAsync(user, game, SaveSamples.RedDeadRedemption2(title)[..^cut]);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var upload = await ReadAsync(response);
+        Assert.Equal(JsonValueKind.Null, upload.GetProperty("reader").ValueKind);
+        Assert.Empty(upload.GetProperty("unlocked").EnumerateArray());
+        Assert.Empty(Items(await AchievementsAsync(user, game)));
+        Assert.Equal(0, (await ProgressAsync(user)).GetProperty("xp").GetInt64());
+    }
+
+    [Fact]
+    public async Task Red_dead_redemption_2_save_keeps_the_hours_and_the_steam_achievements()
+    {
+        const int App = 1_174_180;
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Red Dead Redemption 2");
+        await AddHoursAndSteamAsync(user, game, App);
+        await using var context = CreateContext();
+        async Task<List<string>> OthersAsync() => (await AchievementsAsync(user, game)).GetProperty("items").EnumerateArray()
+            .Where(item => Text(item, "metric") != "completion").Select(item => item.GetRawText()).ToList();
+        var others = await OthersAsync();
+        var xp = (await ProgressAsync(user)).GetProperty("xp").GetInt64();
+
+        await UploadAsync(user, game, SaveSamples.RedDeadRedemption2("The Long Road (87.6%)"));
+
+        Assert.Equal(others, await OthersAsync());
+        var after = (await ProgressAsync(user)).GetRawText();
+        Assert.Equal(xp + 950, (await ProgressAsync(user)).GetProperty("xp").GetInt64());
+
+        // The state left without this reader: the save gave no game to the page. Then the application starts.
+        await context.EarnedAchievements.Where(earned => earned.GameAchievement!.Metric == SaveMetricKeys.Completion).ExecuteDeleteAsync(Token);
+        await context.GameAchievements.Where(item => item.Metric == SaveMetricKeys.Completion).ExecuteDeleteAsync(Token);
+        await context.SaveMetrics.Where(metric => metric.SaveFile!.LibraryEntryId == game).ExecuteDeleteAsync(Token);
+        await context.LibraryEntries.Where(entry => entry.Id == game).ExecuteUpdateAsync(set => set.SetProperty(entry => entry.GameKey, (string?)null), Token);
+        await context.SaveFiles.ExecuteUpdateAsync(set => set.SetProperty(save => save.ReaderId, (string?)null).SetProperty(save => save.ReadRevision, 2), Token);
+        using var scope = Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<SaveRereader>().RereadOutdatedAsync(Token);
+
+        Assert.Equal(others, await OthersAsync());
+        Assert.Equal(after, (await ProgressAsync(user)).GetRawText());
+        Assert.Equal(8, Items(await AchievementsAsync(user, game)).Count(item => Text(item, "metric") == "completion" && Text(item, "state") == "done"));
+    }
+
+    [Fact]
+    public async Task Red_dead_redemption_2_save_is_accepted_by_its_game_that_was_read_as_unknown()
+    {
+        const int App = 1_174_180;
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Indie game");
+        await AddHoursAndSteamAsync(user, game, App);
+        var xp = (await ProgressAsync(user)).GetProperty("xp").GetInt64();
+        await UploadAsync(user, game, Json("""{"deaths":300}"""));
+        Assert.True((await ProgressAsync(user)).GetProperty("xp").GetInt64() > xp);
+        // The state left by the version without this reader: the page of the game with the key of an unknown one.
+        await using var context = CreateContext();
+        await context.LibraryEntries.Where(entry => entry.Id == game).ExecuteUpdateAsync(set => set.SetProperty(entry => entry.Title, "Red Dead Redemption 2"), Token);
+        Assert.StartsWith("title:", await context.LibraryEntries.Where(entry => entry.Id == game).Select(entry => entry.GameKey).SingleAsync(Token));
+
+        var response = await UploadAsync(user, game, SaveSamples.RedDeadRedemption2("The Long Road (87.6%)"));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(950, (await ReadAsync(response)).GetProperty("unlocked").EnumerateArray().Sum(item => item.GetProperty("xp").GetInt64()));
+        Assert.Equal(xp + 950, (await ProgressAsync(user)).GetProperty("xp").GetInt64());
+        var earned = await context.EarnedAchievements.Where(item => item.LibraryEntryId == game)
+            .Select(item => item.GameAchievement!.Metric).ToListAsync(Token);
+        Assert.DoesNotContain(SaveMetricKeys.Deaths, earned);
+        Assert.Contains(HourLadder.Metric, earned);
+        Assert.Contains(SteamAchievementSets.Metric, earned);
+        Assert.Equal(8, earned.Count(metric => metric == SaveMetricKeys.Completion));
+    }
+
+    [Fact]
+    public async Task Red_dead_redemption_2_save_is_refused_in_an_unknown_game_and_takes_nothing()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Indie game");
+        await UploadAsync(user, game, Json("""{"deaths":300}"""));
+        var before = (await AchievementsAsync(user, game)).GetRawText();
+        var progress = (await ProgressAsync(user)).GetRawText();
+
+        var response = await UploadAsync(user, game, SaveSamples.RedDeadRedemption2("The Long Road (87.6%)"));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("save_other_game", Text(await ReadAsync(response), "code"));
+        Assert.Equal(before, (await AchievementsAsync(user, game)).GetRawText());
+        Assert.Equal(progress, (await ProgressAsync(user)).GetRawText());
+    }
+
+    private async Task AddHoursAndSteamAsync(User user, int game, int app)
+    {
+        using var request = CreateAuthorizedRequest(HttpMethod.Put, $"/api/library/{game}/hours", user);
+        request.Content = JsonContent.Create(new { minutes = 6000 });
+        Assert.Equal(HttpStatusCode.OK, (await Client.SendAsync(request, Token)).StatusCode);
+        await using var context = CreateContext();
+        var steam = new GameAchievement
+        {
+            GameKey = SteamAchievementSets.KeyOf(app), Metric = SteamAchievementSets.Metric, Tier = 1, Target = 1,
+            Difficulty = AchievementDifficulty.Epic,
+        };
+        context.Add(new SteamAchievement { AppId = app, ApiName = "a", NamePt = "a", NameEn = "a", GameAchievement = steam });
+        context.Add(new EarnedAchievement { LibraryEntryId = game, GameAchievement = steam, EarnedAt = DateTime.UtcNow });
+        await context.SaveChangesAsync(Token);
+        await context.LibraryEntries.Where(entry => entry.Id == game).ExecuteUpdateAsync(set => set.SetProperty(entry => entry.SteamAppId, app), Token);
+    }
+
+    private async Task<HttpResponseMessage> SendSaveAsync(User user, string uri, byte[] content, string fileName)
+    {
+        using var request = CreateAuthorizedRequest(HttpMethod.Post, uri, user);
+        request.Content = new MultipartFormDataContent { { new ByteArrayContent(content), "file", fileName } };
+        return await Client.SendAsync(request, Token);
     }
 
     // Sets are shared by every user, so each test starts without them.

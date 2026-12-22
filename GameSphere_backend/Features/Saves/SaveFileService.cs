@@ -17,6 +17,7 @@ public sealed class SaveFileService(
     ISaveStorage storage,
     SaveReaderCatalog readers,
     AchievementService achievements,
+    GameKeys gameKeys,
     IOptions<SaveOptions> options,
     TimeProvider clock,
     ILogger<SaveFileService> logger)
@@ -164,7 +165,9 @@ public sealed class SaveFileService(
             return GameNotFound<UploadedSaveDto>();
         }
 
-        if (achievements.IsOtherGame(entry, reading))
+        // A page of this game whose saves were read as an unknown one, before its reader existed, accepts it.
+        var wasUnknown = achievements.IsOtherGame(entry, reading);
+        if (wasUnknown && (achievements.HasKnownGame(entry) || gameKeys.FromTitle(entry.Title) != reading!.ReaderId))
         {
             return FeatureResponse.Fail<UploadedSaveDto>("Conflict", "save_other_game");
         }
@@ -178,6 +181,11 @@ public sealed class SaveFileService(
         if (used - replaced.Sum(save => save.SizeBytes) + file.Length > await GetQuotaAsync(userId, cancellationToken))
         {
             return FeatureResponse.Fail<UploadedSaveDto>("Conflict", "storage_full");
+        }
+
+        if (wasUnknown)
+        {
+            await achievements.LeaveUnknownGameAsync(entry, cancellationToken);
         }
 
         var now = clock.GetUtcNow().UtcDateTime;

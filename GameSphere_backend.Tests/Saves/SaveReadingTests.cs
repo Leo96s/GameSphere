@@ -45,6 +45,18 @@ public sealed class SaveReadingTests : UserAccountTestBase, IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task Identifying_a_red_dead_redemption_2_save_names_the_game_by_its_content()
+    {
+        var (owner, _) = await SeedUsersAsync();
+
+        var reading = await ReadAsync(await UploadAsync(owner, "/api/library/identify-save", SaveSamples.RedDeadRedemption2("The Long Road (87.6%)")));
+
+        Assert.Equal("Red Dead Redemption 2", reading.GetProperty("gameTitle").GetString());
+        Assert.Equal("red-dead-redemption-2", reading.GetProperty("reader").GetString());
+        Assert.Equal(87, reading.GetProperty("metrics").GetProperty("completion").GetInt64());
+    }
+
+    [Fact]
     public async Task Identifying_an_unknown_save_asks_for_the_game()
     {
         var (owner, _) = await SeedUsersAsync();
