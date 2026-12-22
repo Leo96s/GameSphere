@@ -10,6 +10,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Shared;
@@ -107,13 +108,13 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
     }
 
     [Fact]
-    public async Task Another_title_keeps_the_hours_and_their_achievements()
+    public async Task Another_status_keeps_the_hours_and_their_achievements()
     {
         var (owner, _) = await SeedUsersAsync();
         var game = await CreateAsync(owner, "Old title");
         await HoursAsync(owner, game, 600);
 
-        await ReadAsync(await SendAsync(owner, HttpMethod.Put, $"/api/library/{game}", new { title = "New title" }));
+        await ReadAsync(await SendAsync(owner, HttpMethod.Put, $"/api/library/{game}/status", new { status = "abandoned" }));
 
         Assert.Equal([10], await DoneAsync(owner, game));
         await using var context = CreateContext();
@@ -168,7 +169,9 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
         await HoursAsync(owner, game, 600);
         Assert.Equal([2, 5, 10], await DoneAsync(owner, game));
 
-        await ReadAsync(await SendAsync(owner, HttpMethod.Put, $"/api/library/{game}", new { title = "Mine", catalogId = _gameId + 1 }));
+        // No request changes the link of a game any more, so it is changed in the database.
+        await CreateAsync(owner, "Other", _gameId + 1);
+        await RelinkAsync(game, _gameId + 1);
 
         Assert.Equal([10, 30, 50, 80, 100, 150, 200, 500, 750, 1000], await GoalsAsync(owner, game));
         Assert.Equal([10], await DoneAsync(owner, game));
@@ -185,12 +188,24 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
         await HoursAsync(owner, game, 6000);
         Assert.Equal([2, 5, 10, 30, 50], await DoneAsync(owner, game));
 
-        await ReadAsync(await SendAsync(owner, HttpMethod.Put, $"/api/library/{game}", new { title = $"Mine {_gameId}" }));
+        await RelinkAsync(game, null);
 
         Assert.Equal([10, 30, 50, 80, 100, 150, 200], await GoalsAsync(owner, game));
         Assert.Equal([10, 30, 50, 80, 100], await DoneAsync(owner, game));
         Assert.DoesNotContain(await EarnedKeysAsync(game), key => key.StartsWith("igdb:", StringComparison.Ordinal));
         Assert.Equal(5, (await EarnedKeysAsync(game)).Count);
+    }
+
+    private async Task RelinkAsync(int game, int? catalogId)
+    {
+        using var scope = Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var userId = await context.LibraryEntries.Where(entry => entry.Id == game).Select(entry => entry.UserId).SingleAsync(Token);
+        await using var transaction = await context.LockUserAsync(userId, Token);
+        await context.LibraryEntries.Where(entry => entry.Id == game)
+            .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.CatalogGameId, catalogId), Token);
+        await scope.ServiceProvider.GetRequiredService<HourAchievements>().SyncAsync(game, Token);
+        await transaction.CommitAsync(Token);
     }
 
     // Criteria 27 and 28: entries that already had hours before this version.

@@ -13,14 +13,16 @@ import { Tabs } from "@/components/ui/tabs"
 import { useRequest } from "@/composables/useRequest"
 import { formatAge, formatHours, formatNumber, t, tn } from "@/i18n"
 import {
-  MAX_SAVE_BYTES, errorMessage, getAchievements, getGame, getPlayerProgress, listSaves, uploadSave,
+  MAX_SAVE_BYTES, coverSrc, errorMessage, getAchievements, getGame, getPlayerProgress, listSaves, uploadSave,
 } from "@/services/libraryService"
 import AchievementRow, { type Achievement } from "./AchievementRow.vue"
 import AchievementsTab from "./AchievementsTab.vue"
+import CoverUpload from "./CoverUpload.vue"
 import DetailsTab from "./DetailsTab.vue"
 import GameSwitcher from "./GameSwitcher.vue"
 import HoursTab from "./HoursTab.vue"
 import SavesTab from "./SavesTab.vue"
+import StatusSelect from "./StatusSelect.vue"
 
 const props = defineProps<{ id: number }>()
 
@@ -48,13 +50,30 @@ const hasSteam = computed(() => Boolean(achievements.value?.items.some((item: Ac
 const saveText = (key: string) => t(hasSteam.value ? `${key}Steam` : key)
 const isGone = computed(() => gameRequest.error.value?.response?.status === 404)
 
-/** The answer to a change does not count progress, so the page keeps what it had. Hours can earn achievements. */
-const update = (answer: any) => {
+/**
+ * Takes from the answer to a change only what that change wrote. Another change can be on its way,
+ * and an answer made before it would bring the old value back.
+ */
+const apply = (answer: any, ...fields: string[]) => {
   // A choice can be answered after the person left the page.
   if (isUnmounted) return
-  gameRequest.data.value = { ...answer, progress: answer.progress ?? game.value.progress }
+  gameRequest.data.value = { ...game.value, ...Object.fromEntries(fields.map((field) => [field, answer[field]])) }
+  // A read that began before the change would bring the old value back, so it starts again.
+  if (gameRequest.isPending.value) gameRequest.run()
+}
+const updateStatus = (answer: unknown) => apply(answer, "status")
+const updateColor = (answer: unknown) => apply(answer, "cardColor")
+const updateReview = (answer: unknown) => apply(answer, "review")
+const updateCover = (answer: unknown) => apply(answer, "coverUrl", "hasOwnCover")
+/** Hours can earn achievements. */
+const update = (answer: unknown) => {
+  if (isUnmounted) return
+  apply(answer, "playTime")
   achievementsRequest.run()
 }
+
+const failedCover = ref("")
+const needsCover = computed(() => !game.value.coverUrl || failedCover.value === coverSrc(game.value))
 
 // Steam achievements are read in the background after a game is chosen, so the page asks again about 3, 8 and 20 s later.
 // Every time: achievements on the page only prove that the shared set exists, not that the ones of this person were read.
@@ -159,13 +178,19 @@ onUnmounted(() => {
           <GameSwitcher :game-id="id" />
         </div>
         <div class="grid items-center gap-6 md:grid-cols-[250px_minmax(0,1fr)] md:gap-12">
-          <div class="slot w-[170px] rounded-xl p-4 md:w-auto" aria-hidden="true">
-            <MemoryCard :title="game.title" :color="game.cardColor" :cover-url="game.coverUrl" :completed="achievements?.completed" :total="achievements?.total" />
+          <div class="relative w-[170px] md:w-auto">
+            <div class="slot rounded-xl p-4" aria-hidden="true">
+              <MemoryCard :title="game.title" :color="game.cardColor" :cover-url="coverSrc(game)" :completed="achievements?.completed" :total="achievements?.total" @cover-failed="failedCover = coverSrc(game)" />
+            </div>
+            <CoverUpload
+              v-if="needsCover || game.hasOwnCover" :game-id="id" :title="game.title" :is-change="!needsCover" :update="updateCover"
+              :class="['flex justify-center', needsCover ? 'pointer-events-none absolute inset-x-3 top-[36%]' : 'mt-2']"
+            />
           </div>
           <div class="grid min-w-0 gap-5">
             <div>
               <h1 class="text-4xl leading-none font-black wrap-anywhere sm:text-6xl">{{ game.title }}</h1>
-              <p class="mt-3">{{ [t(`status.${game.status}`), ...game.genres.map((genre: string) => t(`genres.${genre}`))].join(', ') }}</p>
+              <p class="mt-3">{{ game.genres.map((genre: string) => t(`genres.${genre}`)).join(', ') }}</p>
             </div>
             <dl class="grid grid-cols-2 gap-x-10 gap-y-3 sm:flex sm:flex-wrap">
               <div><dt>{{ t('library.hours') }}</dt><dd>{{ formatHours(game.playTime.minutes) }}</dd></div>
@@ -177,11 +202,14 @@ onUnmounted(() => {
               <div><dt>{{ t('library.lastSave') }}</dt><dd>{{ saves ? (saves.length ? formatAge(saves[0].uploadedAt) : t('library.none')) : '-' }}</dd></div>
             </dl>
             <ProgressCells v-if="achievements?.total" class="!h-7 max-w-xl" :ratio="achievements.completed / achievements.total" />
-            <div>
-              <input :id="uploadId" type="file" class="peer sr-only" :disabled="uploaded !== null" @change="send">
-              <label :for="uploadId" :class="[buttonVariants({ size: 'lg' }), 'upload h-11 cursor-pointer peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-disabled:opacity-60']">
-                <UploadIcon aria-hidden="true" />{{ t('game.upload') }}
-              </label>
+            <div class="flex flex-wrap items-center gap-3">
+              <div>
+                <input :id="uploadId" type="file" class="peer sr-only" :disabled="uploaded !== null" @change="send">
+                <label :for="uploadId" :class="[buttonVariants({ size: 'lg' }), 'upload h-11 cursor-pointer peer-focus-visible:outline-solid peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-disabled:opacity-60']">
+                  <UploadIcon aria-hidden="true" />{{ t('game.upload') }}
+                </label>
+              </div>
+              <StatusSelect :game-id="id" :status="game.status" :update="updateStatus" />
             </div>
           </div>
         </div>
@@ -225,7 +253,7 @@ onUnmounted(() => {
           </div>
         </template>
         <template #hours><HoursTab :game-id="id" :play-time="game.playTime" :update="update" :steam-chosen="() => waitForSteam()" /></template>
-        <template #details><DetailsTab :game="game" @updated="update" /></template>
+        <template #details><DetailsTab :game="game" :update-color="updateColor" :update-review="updateReview" /></template>
       </Tabs>
     </div>
 
@@ -249,6 +277,6 @@ onUnmounted(() => {
 .slot { background: color-mix(in srgb, var(--face) 66%, black); }
 .hero dt { font-size: 14px; }
 .hero dd { font-size: 25px; font-weight: 780; font-stretch: 116%; line-height: 1.2; }
-.upload { background: var(--ink); color: color-mix(in srgb, var(--face) 60%, black); }
+.upload { outline-color: var(--ink); background: var(--ink); color: color-mix(in srgb, var(--face) 60%, black); }
 .upload:hover { background: color-mix(in srgb, var(--ink) 90%, var(--face)); }
 </style>

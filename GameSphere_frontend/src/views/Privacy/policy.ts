@@ -14,6 +14,7 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
         { name: "Steam", text: "Se ligares a tua conta, guardamos o identificador dela e, dos jogos que tens na biblioteca, as horas e as conquistas que já ganhaste, com a data. Lemos a lista dos teus jogos, mas não guardamos os outros. Nunca vemos a tua palavra-passe." },
         { name: "Biblioteca", text: "Jogos, horas, conquistas e medalhas, para te mostrar o teu progresso." },
         { name: "Saves", text: "Os ficheiros que envias e o nome deles. Um save pode trazer dados que o jogo lá pôs, como o identificador da tua conta de jogo." },
+        { name: "Reviews e imagens", text: "A nota e o texto que escreves sobre um jogo, e a imagem que lhe juntas. Só tu os vês. Guardamos a imagem tal como a envias, com os dados que ela traga, como o local onde uma fotografia foi tirada." },
         { name: "Registos técnicos", text: "O servidor regista o endereço IP e a página pedida, para detetar falhas e abusos. Por agora, estes registos não têm um prazo fixo." },
       ],
     },
@@ -29,9 +30,9 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
     {
       title: "Durante quanto tempo",
       text: [
-        "Guardamos os teus dados enquanto tiveres conta. Podes apagar um save ou um jogo quando quiseres, e desaparecem logo.",
+        "Guardamos os teus dados enquanto tiveres conta. Podes apagar um save, uma review ou um jogo quando quiseres, e desaparecem logo. Ao mudares a imagem de um jogo, apagamos a anterior. Remover o jogo apaga também a review e a imagem.",
         "Se desligares a Steam no perfil, apagamos logo o identificador, as horas e as conquistas que vieram de lá. Se escolheres outro jogo da Steam para uma ficha, apagamos as conquistas do anterior.",
-        "Se desativares a conta, tens 30 dias para a recuperar. Depois apagamos o nome, o email, os jogos e os saves. Fica só um registo sem o teu nome, com a data em que a conta foi criada.",
+        "Se desativares a conta, tens 30 dias para a recuperar. Depois apagamos o nome, o email, os jogos, os saves, as reviews e as imagens. Fica só um registo sem o teu nome, com a data em que a conta foi criada.",
         "Se entraste com Google ou GitHub, o registo no Firebase não é apagado automaticamente. Pede-nos para o apagar.",
       ],
     },
@@ -45,7 +46,7 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
     {
       title: "O que podes fazer",
       text: [
-        "No perfil podes ver e corrigir os teus dados e desativar a conta. Na página de cada jogo podes descarregar e apagar os saves.",
+        "No perfil podes ver e corrigir os teus dados e desativar a conta. Na página de cada jogo podes descarregar e apagar os saves, mudar ou apagar a review e mudar a imagem.",
         "Podes também pedir-nos uma cópia dos teus dados, que os apaguemos ou que deixemos de os usar.",
         "Se achares que não tratámos bem os teus dados, podes apresentar queixa à Comissão Nacional de Proteção de Dados, em cnpd.pt.",
       ],
@@ -61,6 +62,7 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
         { name: "Steam", text: "If you connect your account, we keep its identifier and, for the games in your library, the hours and the achievements you already have, with their date. We read the list of your games, but do not keep the others. We never see your password." },
         { name: "Library", text: "Games, hours, achievements and medals, to show you your progress." },
         { name: "Saves", text: "The files you send and their names. A save can hold data that the game put there, such as the identifier of your game account." },
+        { name: "Reviews and images", text: "The score and text you write about a game, and the image you give it. Only you can see them. We keep the image as you send it, with any data it carries, such as the place where a photo was taken." },
         { name: "Technical records", text: "The server records the IP address and the page requested, to find failures and abuse. For now these records have no fixed time limit." },
       ],
     },
@@ -76,9 +78,9 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
     {
       title: "For how long",
       text: [
-        "We keep your data while you have an account. You can delete a save or a game at any time, and they are gone at once.",
+        "We keep your data while you have an account. You can delete a save, a review or a game at any time, and they are gone at once. When you change the image of a game, we delete the previous one. Removing the game also deletes the review and the image.",
         "If you disconnect Steam in your profile, we delete at once the identifier, the hours and the achievements that came from it. If you choose another Steam game for a game of your library, we delete the achievements of the previous one.",
-        "If you deactivate your account, you have 30 days to recover it. After that we delete your name, email, games and saves. Only a record without your name stays, with the date the account was created.",
+        "If you deactivate your account, you have 30 days to recover it. After that we delete your name, email, games, saves, reviews and images. Only a record without your name stays, with the date the account was created.",
         "If you signed in with Google or GitHub, the Firebase record is not deleted automatically. Ask us to delete it.",
       ],
     },
@@ -92,7 +94,7 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
     {
       title: "What you can do",
       text: [
-        "In your profile you can see and correct your details and deactivate the account. On the page of each game you can download and delete your saves.",
+        "In your profile you can see and correct your details and deactivate the account. On the page of each game you can download and delete your saves, change or delete the review and change the image.",
         "You can also ask us for a copy of your data, to delete it or to stop using it.",
         "If you think we have not treated your data properly, you can complain to the Portuguese data protection authority (CNPD), at cnpd.pt.",
       ],

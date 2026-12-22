@@ -80,6 +80,16 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
     Limite conhecido: uma conquista que a Steam retire continua no conjunto (critério 31), por isso esse jogo pode não chegar aos 100%.
 42. Onde mostrar conquistas, o sistema deve mostrar a dificuldade numa etiqueta com o nome e uma cor própria, com o XP ao lado: fácil cinzenta, média verde, difícil azul, épica roxa, lendária dourada com brilho, única vermelha e God Gamer preta com contorno de várias cores. O texto tem contraste de 4,5:1 ou mais em claro e escuro, e o brilho para com "reduzir movimento".
 
+### Ficha do jogo
+
+43. O sistema não deve mudar o nome, a data, os géneros, a descrição nem a ligação ao catálogo de um jogo que já existe. A ficha mostra-os só para leitura e diz quando faltam. Um nome errado só se corrige removendo o jogo e criando-o de novo.
+44. Quando o dono escolhe o estado (no topo da ficha) ou a cor da caixa (nos detalhes), o sistema deve guardar logo, sem botão. Se falhar, então deve voltar ao anterior e avisar. Mudar um não desfaz o outro.
+45. Os estados são Por jogar, A jogar, Em pausa, Terminado, 100% completo, Abandonado e Arquivado, todos no filtro da biblioteca. Um jogo novo entra como "A jogar". "100% completo" conta também como terminado nas medalhas. Mudar o estado não tira horas, conquistas nem XP.
+46. O dono pode dar a cada jogo uma review, com uma nota inteira de 0 a 10, obrigatória, e um texto opcional até 4000 letras, mudá-la e apagá-la. Só ele a vê. O sistema deve recusar notas fora deste intervalo ou com casas decimais.
+47. Quando um jogo não tem imagem, ou ela não carrega, o sistema deve mostrar no cartão, na biblioteca e na ficha, um botão para juntar uma. Na ficha, a imagem do dono pode ser trocada.
+48. O sistema deve aceitar imagens JPG, PNG ou WebP até 5 MB, reconhecidas pelos primeiros bytes, e recusar o resto com o motivo. A imagem do dono ganha à do catálogo, só ele a recebe e conta para a sua quota, junto com os saves.
+49. Quando a imagem é trocada, o jogo é removido ou a conta é apagada, o sistema deve apagar o ficheiro.
+
 ## Regras aprovadas
 
 - XP por conquista: fácil 50, média 100, difícil 250, épica 600, lendária 1200, única 2500, God Gamer 5000. God Gamer só existe nas conquistas gerais.
@@ -156,4 +166,5 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 22/12/2026: a pedido do dono, mais 40 medalhas com dados do IGDB, num total de 75 em 14 grupos (critério 18): estilos, ambientes, companhia, perspetiva, séries, estúdios e aclamados. O catálogo passa a guardar esses dados numa coluna nova, e os jogos já guardados são preenchidos sozinhos.
 - 22/12/2026: a pedido do dono, conquistas oficiais da Steam (critérios 30 a 34, com ajustes ao critério 16). Contam para o XP, o nível, as medalhas e o cartão do jogo, com o XP das outras conquistas. São lidas em segundo plano quando o jogo é ligado ou escolhido, quando as horas dele mudam, quando a pessoa pede e uma vez por semana. Esta entrega é a do servidor; a apresentação no site vem a seguir.
 - 22/12/2026: apresentação das conquistas da Steam no site (critérios 35 a 38): secção própria na ficha, nome nas conquistas recentes, aviso ao trocar de jogo e jogos por ler no perfil. A pedido do dono, depois da revisão do servidor, os critérios 39 e 40: a atualização manual espera 10 minutos por jogo e nada da conta anterior é gravado.
+- 22/12/2026: a pedido do dono, ficha do jogo (critérios 43 a 49). Os detalhes deixam de se poder editar (nome, data, géneros, descrição e ligação ao catálogo); o estado passa para o topo, com quatro estados novos; e há review privada e imagem própria, que conta para a quota de 1 GB.
 - 22/12/2026: a pedido do dono, três dificuldades novas (lendária, única e God Gamer), percentagens da Steam e metas de horas reclassificadas uma vez (só sobem), metas lendárias e únicas nos dados sem máximo conhecido, mais metas gerais, dois tipos novos (jogos a 100% e jogos dedicados) e etiquetas de cor (critérios 13, 21, 31, 41 e 42). A medalha "Lendário" passa a "Épico".

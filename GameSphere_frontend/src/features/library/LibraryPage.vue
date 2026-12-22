@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref, watch } from "vue"
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from "vue"
 import { RouterLink } from "vue-router"
 import { useDebounceFn } from "@vueuse/core"
 import { PlusIcon, TriangleAlertIcon } from "lucide-vue-next"
@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { useRequest } from "@/composables/useRequest"
 import { formatNumber, formatAge, formatHours, t, tn } from "@/i18n"
-import { errorMessage, getPlayerProgress, listGames } from "@/services/libraryService"
+import { coverSrc, errorMessage, getPlayerProgress, listGames } from "@/services/libraryService"
+import CoverUpload from "./CoverUpload.vue"
 import { GENRES, STATUSES } from "./options"
 
 const NO_FILTERS = { search: "", status: "all", genre: "all" }
@@ -27,7 +28,9 @@ const games = useRequest(async (pageNumber: number, signal: AbortSignal) => {
 })
 const player = useRequest((signal: AbortSignal) => getPlayerProgress(signal))
 
+let askedPage = 1
 const load = async (pageNumber = 1) => {
+  askedPage = pageNumber
   await games.run(pageNumber)
   if (!games.error.value) page.value = pageNumber
 }
@@ -43,6 +46,26 @@ onUnmounted(() => {
 })
 
 const clearFilters = () => Object.assign(filters, NO_FILTERS)
+
+/** The address of each image that did not load, by game. */
+const failedCovers = reactive<Record<number, string>>({})
+const needsCover = (game: any) => !game.coverUrl || failedCovers[game.id] === coverSrc(game)
+
+const updateCover = async (answer: any) => {
+  const data = games.data.value
+  if (!data) return
+  const item = document.getElementById(`game-${answer.id}`)
+  const hadFocus = item?.parentElement?.contains(document.activeElement)
+  games.data.value = {
+    ...data,
+    items: data.items.map((game: any) => (game.id === answer.id ? { ...game, coverUrl: answer.coverUrl, hasOwnCover: answer.hasOwnCover } : game)),
+  }
+  // A read that began before the change would bring the old value back, so it starts again.
+  if (games.isPending.value) load(askedPage)
+  await nextTick()
+  // The button goes away with the image, so the focus moves to the card.
+  if (hadFocus && item && !item.parentElement!.contains(document.activeElement)) item.focus()
+}
 
 const items = computed(() => games.data.value?.items ?? [])
 const total = computed(() => games.data.value?.total ?? 0)
@@ -147,16 +170,21 @@ const isEmpty = computed(() => games.data.value && !items.value.length && !isFil
 
         <ul v-else-if="items.length" class="rack" :aria-busy="games.isSlow.value">
           <li v-for="game in items" :key="game.id" class="grid min-w-0 content-start gap-3">
-            <div class="hole p-[7%]">
-              <RouterLink :to="`/library/${game.id}`" class="block rounded-lg outline-offset-4 transition-transform hover:-translate-y-1 motion-reduce:transition-none">
+            <div class="hole relative p-[7%]">
+              <RouterLink :id="`game-${game.id}`" :to="`/library/${game.id}`" class="block rounded-lg outline-offset-4 transition-transform hover:-translate-y-1 motion-reduce:transition-none">
                 <MemoryCard
                   :title="game.title"
                   :color="game.cardColor"
-                  :cover-url="game.coverUrl"
+                  :cover-url="coverSrc(game)"
+                  @cover-failed="failedCovers[game.id] = coverSrc(game)"
                   :completed="game.progress.completed"
                   :total="game.progress.total"
                 />
               </RouterLink>
+              <CoverUpload
+                v-if="needsCover(game)" :game-id="game.id" :title="game.title" :update="updateCover"
+                class="pointer-events-none absolute inset-x-[10%] top-[36%] flex justify-center"
+              />
             </div>
             <dl class="facts">
               <div><dt>{{ t('library.status') }}</dt><dd>{{ t(`status.${game.status}`) }}</dd></div>

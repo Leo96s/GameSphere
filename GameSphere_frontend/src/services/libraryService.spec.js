@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import api from './api';
 import { setLocale } from '@/i18n';
-import { errorMessage, listGames, searchCatalog, uploadSave } from './libraryService';
+import {
+  coverSrc, errorMessage, listGames, searchCatalog, setStatus, uploadCover, uploadSave,
+} from './libraryService';
 
 const problem = (status, code) => ({ response: { status, data: { code } } });
 
@@ -38,6 +40,23 @@ describe('libraryService', () => {
     expect(config.timeout).toBe(60000);
     config.onUploadProgress({ loaded: 5, total: 10 });
     expect(onProgress).toHaveBeenCalledWith(0.5);
+  });
+
+  it('junta a base da API só à imagem do próprio utilizador', () => {
+    expect(coverSrc({ hasOwnCover: true, coverUrl: '/library/7/cover/abc' })).toBe(`${api.defaults.baseURL}/library/7/cover/abc`);
+    expect(coverSrc({ hasOwnCover: false, coverUrl: 'https://images.example/a.jpg' })).toBe('https://images.example/a.jpg');
+    expect(coverSrc({ hasOwnCover: false, coverUrl: null })).toBe(null);
+  });
+
+  it('muda o estado e envia a imagem, cada um no seu endereço', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: {} });
+
+    await setStatus(7, 'archived');
+    await uploadCover(7, new File(['x'], 'a.png'));
+
+    expect(put.mock.calls[0].slice(0, 2)).toEqual(['/library/7/status', { status: 'archived' }]);
+    expect(put.mock.calls[1][0]).toBe('/library/7/cover');
+    expect(put.mock.calls[1][1].get('file').name).toBe('a.png');
   });
 
   it('traduz os erros sem mostrar detalhes técnicos', () => {

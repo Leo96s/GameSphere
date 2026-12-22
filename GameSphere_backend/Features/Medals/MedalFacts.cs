@@ -54,9 +54,9 @@ public sealed class MedalFacts(AppDbContext context, AchievementService achievem
             .Group(entries, entry => entry.CatalogGameId, entry => entry.Title, entry => entry.SteamAppId, hourAchievements)
             .Select(copies => new MedalGame(
                 copies.Max(entry => entry.Minutes),
-                copies.Any(entry => entry.Status == GameStatus.Finished),
+                copies.Any(entry => entry.Status is GameStatus.Finished or GameStatus.Completed),
                 copies.SelectMany(entry => entry.Genres).ToHashSet(StringComparer.Ordinal),
-                // Each person can edit the date, and one game can only have one. A date still to come is not known.
+                // Copies of one game can have different dates, and the oldest counts. A date still to come is not known.
                 copies.Min(entry => entry.ReleaseDate <= today ? entry.ReleaseDate : null),
                 copies.Any(entry => entry.IsEndless),
                 copies.Max(entry => entry.StoryMinutes),

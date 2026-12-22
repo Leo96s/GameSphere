@@ -71,6 +71,35 @@ public sealed class LibraryQuery : IValidatableObject
     }
 }
 
+public sealed class SetStatusRequest
+{
+    [Required, EnumDataType(typeof(GameStatus))]
+    public GameStatus? Status { get; set; }
+}
+
+public sealed class SetColorRequest
+{
+    [Required, EnumDataType(typeof(CardColor))]
+    public CardColor? Color { get; set; }
+}
+
+public sealed class ReviewRequest : IValidatableObject
+{
+    [Required, Range(0, LibraryEntry.MaxReviewScore)]
+    public int? Score { get; set; }
+
+    [StringLength(LibraryEntry.MaxReviewLength)]
+    public string? Text { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Text?.Contains('\0') == true)
+        {
+            yield return new ValidationResult("The text has invalid characters.");
+        }
+    }
+}
+
 public sealed class SetPlayTimeRequest
 {
     [Required, Range(0, PlayTimeRecord.MaxMinutes)]

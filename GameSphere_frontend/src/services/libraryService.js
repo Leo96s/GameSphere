@@ -10,6 +10,7 @@ const SAVE_GAME_TIMEOUT = 16_000;
 const PAGE_SIZE = 48;
 
 export const MAX_SAVE_BYTES = 50 * 1024 * 1024;
+export const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
 export const listGames = async (filters, signal) => {
   const params = Object.fromEntries(Object.entries({ ...filters, search: filters.search?.trim(), pageSize: PAGE_SIZE })
@@ -45,8 +46,19 @@ export const listSaves = async (gameId, signal) =>
 
 export const createGame = async (game) => (await api.post('/library', game, { timeout: SAVE_GAME_TIMEOUT })).data;
 
-export const updateGame = async (gameId, game) =>
-  (await api.put(`/library/${gameId}`, game, { timeout: SAVE_GAME_TIMEOUT })).data;
+const change = async (url, body) => (await api.put(url, body, { timeout: LIBRARY_TIMEOUT })).data;
+
+export const setStatus = (gameId, status) => change(`/library/${gameId}/status`, { status });
+
+export const setColor = (gameId, color) => change(`/library/${gameId}/color`, { color });
+
+export const saveReview = (gameId, review) => change(`/library/${gameId}/review`, review);
+
+export const deleteReview = async (gameId) =>
+  (await api.delete(`/library/${gameId}/review`, { timeout: LIBRARY_TIMEOUT })).data;
+
+/** An own image has an address relative to the API, which in development is on another port. */
+export const coverSrc = (game) => (game.hasOwnCover ? `${api.defaults.baseURL}${game.coverUrl}` : game.coverUrl);
 
 export const deleteGame = (gameId) => api.delete(`/library/${gameId}`, { timeout: LIBRARY_TIMEOUT });
 
@@ -67,10 +79,10 @@ export const chooseHours = async (gameId, source) =>
 export const searchCatalog = async (title, signal) =>
   (await api.get('/catalog/games', { params: { title }, signal, timeout: CATALOG_TIMEOUT })).data;
 
-const sendFile = async (url, file, { signal, onProgress } = {}) => {
+const sendFile = async (url, file, { signal, onProgress, method = 'post' } = {}) => {
   const body = new FormData();
   body.append('file', file);
-  const response = await api.post(url, body, {
+  const response = await api[method](url, body, {
     signal,
     timeout: UPLOAD_TIMEOUT,
     onUploadProgress: (event) => event.total && onProgress?.(event.loaded / event.total),
@@ -84,6 +96,8 @@ export const identifySave = (file, options) => sendFile('/library/identify-save'
 export const uploadSave = (gameId, file, options) => sendFile(`/library/${gameId}/saves`, file, options);
 
 export const importHours = (gameId, file) => sendFile(`/library/${gameId}/hours/import`, file);
+
+export const uploadCover = (gameId, file) => sendFile(`/library/${gameId}/cover`, file, { method: 'put' });
 
 export const errorCode = (error) => error?.response?.data?.code ?? null;
 

@@ -220,17 +220,27 @@ public sealed class CatalogTests : UserAccountTestBase, IClassFixture<PostgreSql
     }
 
     [Fact]
-    public async Task Edit_can_remove_the_link_to_the_catalogue()
+    public async Task Later_changes_keep_the_link_and_an_own_image_wins_over_the_catalogue()
     {
         var (owner, _) = await SeedUsersAsync();
         _igdb.Games = $"[{Game("abc12")}]";
         var created = await ReadAsync(await SendAsync(HttpMethod.Post, "/api/library", owner, new { title = "Dave", catalogId = _gameId }));
 
-        var edited = await ReadAsync(await SendAsync(
-            HttpMethod.Put, $"/api/library/{created.GetProperty("id").GetInt32()}", owner, new { title = "Dave" }));
+        var id = created.GetProperty("id").GetInt32();
 
-        Assert.Equal(JsonValueKind.Null, edited.GetProperty("catalogId").ValueKind);
-        Assert.Equal(JsonValueKind.Null, edited.GetProperty("coverUrl").ValueKind);
+        var edited = await ReadAsync(await SendAsync(HttpMethod.Put, $"/api/library/{id}/status", owner, new { status = "finished" }));
+
+        Assert.Equal(_gameId, edited.GetProperty("catalogId").GetInt32());
+        Assert.EndsWith("/abc12.jpg", edited.GetProperty("coverUrl").GetString());
+        Assert.False(edited.GetProperty("hasOwnCover").GetBoolean());
+
+        using var request = CreateAuthorizedRequest(HttpMethod.Put, $"/api/library/{id}/cover", owner);
+        request.Content = new MultipartFormDataContent { { new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0]), "file", "a.jpg" } };
+        var covered = await ReadAsync(await Client.SendAsync(request, Token));
+
+        Assert.StartsWith($"/library/{id}/cover/", covered.GetProperty("coverUrl").GetString());
+        Assert.True(covered.GetProperty("hasOwnCover").GetBoolean());
+        Assert.Equal(_gameId, covered.GetProperty("catalogId").GetInt32());
     }
 
     [Fact]

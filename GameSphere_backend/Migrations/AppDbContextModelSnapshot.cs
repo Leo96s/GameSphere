@@ -140,6 +140,16 @@ namespace GameSphere_backend.Migrations
                     b.Property<int?>("CatalogGameId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("CoverContentType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("CoverKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("CoverSizeBytes")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -161,6 +171,16 @@ namespace GameSphere_backend.Migrations
 
                     b.Property<DateOnly?>("ReleaseDate")
                         .HasColumnType("date");
+
+                    b.Property<int?>("ReviewScore")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReviewText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("SelectedPlayTimeSource")
                         .HasMaxLength(20)
@@ -195,7 +215,10 @@ namespace GameSphere_backend.Migrations
                     b.HasIndex("UserId", "Title")
                         .IsUnique();
 
-                    b.ToTable("LibraryEntries");
+                    b.ToTable("LibraryEntries", t =>
+                        {
+                            t.HasCheckConstraint("CK_LibraryEntries_ReviewScore", "\"ReviewScore\" >= 0 AND \"ReviewScore\" <= 10");
+                        });
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Library.PlayTimeRecord", b =>

@@ -3,7 +3,7 @@ import { onUnmounted, computed } from "vue"
 import { RouterLink } from "vue-router"
 import { useRequest } from "@/composables/useRequest"
 import { t } from "@/i18n"
-import { listGames } from "@/services/libraryService"
+import { coverSrc, listGames } from "@/services/libraryService"
 
 /** Shortcut to the other games, the last changed first. If it cannot load, the link to the library is still there. */
 const props = defineProps<{ gameId: number }>()
@@ -12,7 +12,7 @@ const request = useRequest((signal: AbortSignal) => listGames({ sort: "recent" }
 request.run()
 onUnmounted(request.cancel)
 
-type Game = { id: number; title: string; cardColor: string; coverUrl: string | null }
+type Game = { id: number; title: string; cardColor: string; coverUrl: string | null; hasOwnCover: boolean }
 const others = computed<Game[]>(() => (request.data.value?.items ?? []).filter(({ id }: Game) => id !== props.gameId))
 </script>
 
@@ -20,7 +20,7 @@ const others = computed<Game[]>(() => (request.data.value?.items ?? []).filter((
   <nav v-if="others.length" class="switcher rounded-md" :aria-label="t('game.switch')">
     <RouterLink v-for="game in others" :key="game.id" :to="`/library/${game.id}`" :aria-label="game.title" :title="game.title" class="group grid h-12 w-11 shrink-0 place-items-center">
       <span class="card transition-transform group-hover:-translate-y-0.5" :style="{ background: `var(--card-${game.cardColor})` }">
-        <img v-if="game.coverUrl" :src="game.coverUrl" alt="" loading="lazy">
+        <img v-if="game.coverUrl" :src="coverSrc(game)" alt="" loading="lazy">
         <span v-else>{{ game.title.charAt(0) }}</span>
       </span>
     </RouterLink>

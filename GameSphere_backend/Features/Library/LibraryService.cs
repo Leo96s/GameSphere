@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace GameSphere_backend.Features.Library;
 
-/// <summary>Creates, lists and edits the games of one user.</summary>
+/// <summary>Creates, lists and changes the games of one user.</summary>
 public sealed class LibraryService(AppDbContext context, CatalogService catalog, HourAchievements hourAchievements, CardProgress cardProgress, TimeProvider clock)
 {
     public async Task<PagedResponse<LibraryEntryDto>> ListAsync(int userId, LibraryQuery query, CancellationToken cancellationToken)
@@ -45,16 +45,46 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
         return await SaveAsync(entry, cancellationToken);
     }
 
-    public async Task<ServiceResponse<LibraryEntryDto>> UpdateAsync(int userId, int id, LibraryEntryRequest request, CancellationToken cancellationToken)
+    // Each change writes only its own columns, in one command, so simultaneous changes keep each other.
+    public Task<ServiceResponse<LibraryEntryDto>> SetStatusAsync(int userId, int id, GameStatus status, CancellationToken cancellationToken)
     {
-        var entry = await FindOwnedAsync(userId, id, cancellationToken);
-        if (entry is null)
-        {
-            return NotFound();
-        }
+        var now = clock.GetUtcNow().UtcDateTime;
+        return ChangeAsync(userId, id, entries => entries.ExecuteUpdateAsync(set => set
+            .SetProperty(entry => entry.Status, status)
+            .SetProperty(entry => entry.UpdatedAt, now), cancellationToken), cancellationToken);
+    }
 
-        Apply(entry, request, clock.GetUtcNow().UtcDateTime);
-        return await LinkAsync(entry, request.CatalogId, cancellationToken) ?? await SaveAsync(entry, cancellationToken);
+    public Task<ServiceResponse<LibraryEntryDto>> SetColorAsync(int userId, int id, CardColor color, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        return ChangeAsync(userId, id, entries => entries.ExecuteUpdateAsync(set => set
+            .SetProperty(entry => entry.CardColor, color)
+            .SetProperty(entry => entry.UpdatedAt, now), cancellationToken), cancellationToken);
+    }
+
+    public Task<ServiceResponse<LibraryEntryDto>> SetReviewAsync(int userId, int id, int score, string? text, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        return WriteReviewAsync(userId, id, score, text?.Trim() ?? string.Empty, now, now, cancellationToken);
+    }
+
+    public Task<ServiceResponse<LibraryEntryDto>> DeleteReviewAsync(int userId, int id, CancellationToken cancellationToken) =>
+        WriteReviewAsync(userId, id, null, null, null, clock.GetUtcNow().UtcDateTime, cancellationToken);
+
+    private Task<ServiceResponse<LibraryEntryDto>> WriteReviewAsync(
+        int userId, int id, int? score, string? text, DateTime? reviewedAt, DateTime now, CancellationToken cancellationToken) =>
+        ChangeAsync(userId, id, entries => entries.ExecuteUpdateAsync(set => set
+            .SetProperty(entry => entry.ReviewScore, score)
+            .SetProperty(entry => entry.ReviewText, text)
+            .SetProperty(entry => entry.ReviewedAt, reviewedAt)
+            .SetProperty(entry => entry.UpdatedAt, now), cancellationToken), cancellationToken);
+
+    private async Task<ServiceResponse<LibraryEntryDto>> ChangeAsync(
+        int userId, int id, Func<IQueryable<LibraryEntry>, Task<int>> change, CancellationToken cancellationToken)
+    {
+        await change(context.LibraryEntries.Where(entry => entry.Id == id && entry.UserId == userId));
+        var entry = await FindOwnedAsync(userId, id, cancellationToken);
+        return entry is null ? NotFound() : FeatureResponse.Ok(LibraryEntryDto.From(entry));
     }
 
     /// <summary>Loads a game only if it belongs to the user, so another user's game looks missing.</summary>

@@ -120,7 +120,7 @@ public sealed class LibraryTests : UserAccountTestBase, IClassFixture<PostgreSql
         var responses = new[]
         {
             await SendAsync(HttpMethod.Get, $"/api/library/{id}", other),
-            await SendAsync(HttpMethod.Put, $"/api/library/{id}", other, new { title = "Stolen" }),
+            await SendAsync(HttpMethod.Put, $"/api/library/{id}/status", other, new { status = "archived" }),
             await SendAsync(HttpMethod.Put, $"/api/library/{id}/hours", other, new { minutes = 60 }),
             await ImportHoursAsync(id, other, "hours.csv", "game,hours\nMinecraft,3"),
         };
@@ -134,23 +134,19 @@ public sealed class LibraryTests : UserAccountTestBase, IClassFixture<PostgreSql
     }
 
     [Fact]
-    public async Task Owner_can_edit_a_game()
+    public async Task Owner_can_change_the_status_and_the_colour_and_nothing_else_moves()
     {
         var (owner, _) = await SeedUsersAsync();
-        var id = await CreateGameAsync(owner, "Portal");
+        var id = await CreateGameAsync(owner, "Portal", genre: "puzzle");
 
-        var response = await SendAsync(HttpMethod.Put, $"/api/library/{id}", owner, new
-        {
-            title = "Portal 2",
-            genres = new[] { "puzzle" },
-            status = "finished",
-            cardColor = "slate",
-        });
+        await SendAsync(HttpMethod.Put, $"/api/library/{id}/status", owner, new { status = "finished", title = "Portal 2" });
+        var response = await SendAsync(HttpMethod.Put, $"/api/library/{id}/color", owner, new { color = "slate", genres = new[] { "rpg" } });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var game = await ReadAsync(await SendAsync(HttpMethod.Get, $"/api/library/{id}", owner));
-        Assert.Equal("Portal 2", game.GetProperty("title").GetString());
+        Assert.Equal("Portal", game.GetProperty("title").GetString());
         Assert.Equal("finished", game.GetProperty("status").GetString());
+        Assert.Equal("slate", game.GetProperty("cardColor").GetString());
         Assert.Equal("puzzle", Assert.Single(game.GetProperty("genres").EnumerateArray()).GetString());
     }
 

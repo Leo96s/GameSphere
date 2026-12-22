@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue"
 import ProgressCells from "./ProgressCells.vue"
 
-/** A game drawn as a memory card. The cover comes from the catalogue; without one the label stays plain. */
+/** A game drawn as a memory card. Without a cover the label stays plain. */
 const props = defineProps<{
   title: string
   color: string
@@ -10,9 +10,14 @@ const props = defineProps<{
   completed?: number
   total?: number
 }>()
+const emit = defineEmits<{ coverFailed: [] }>()
 
 const coverFailed = ref(false)
 watch(() => props.coverUrl, () => { coverFailed.value = false })
+const failCover = () => {
+  coverFailed.value = true
+  emit("coverFailed")
+}
 
 const style = computed(() => ({
   "--face": `var(--card-${props.color})`,
@@ -33,7 +38,7 @@ const style = computed(() => ({
     </svg>
     <span class="label">
       <span class="art">
-        <img v-if="coverUrl && !coverFailed" :src="coverUrl" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="coverFailed = true">
+        <img v-if="coverUrl && !coverFailed" :src="coverUrl" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="failCover">
       </span>
       <span class="title">{{ title }}</span>
     </span>

@@ -8,6 +8,10 @@ public enum GameStatus
     [JsonStringEnumMemberName("playing")] Playing,
     [JsonStringEnumMemberName("finished")] Finished,
     [JsonStringEnumMemberName("paused")] Paused,
+    [JsonStringEnumMemberName("backlog")] Backlog,
+    [JsonStringEnumMemberName("completed")] Completed,
+    [JsonStringEnumMemberName("abandoned")] Abandoned,
+    [JsonStringEnumMemberName("archived")] Archived,
 }
 
 /// <summary>Colours of the memory card that represents a game.</summary>

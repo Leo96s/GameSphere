@@ -6,7 +6,7 @@ import SteamImportPage from '@/features/library/SteamImportPage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
 import { setLocale } from '@/i18n';
 import api from '@/services/api';
-import { answerWith, requests, type Routes } from '../apiMock';
+import { answerWith, requests, type Answer, type Routes } from '../apiMock';
 
 const game = (id: number, title: string, cardColor: string, completed: number, total: number) => ({
   id, title, cardColor, status: 'playing', coverUrl: null, playTime: { minutes: 2868 },
@@ -31,9 +31,9 @@ const meta: Meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [vueRouter(routes)],
   beforeEach: () => {
-    const { adapter } = api.defaults;
+    const { adapter, baseURL } = api.defaults;
     setLocale('en');
-    return () => { api.defaults.adapter = adapter; };
+    return () => Object.assign(api.defaults, { adapter, baseURL });
   },
 };
 export default meta;
@@ -54,6 +54,86 @@ export const WithGames: StoryObj = {
 
     await userEvent.type(canvas.getByLabelText('Find a game'), 'mine');
     await waitFor(() => expect(requests.at(-1)?.params).toMatchObject({ search: 'mine', page: 1 }));
+  },
+};
+
+// Images inside the story, so nothing goes to the network.
+const icon = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>';
+const covers = [game(1, 'Dave the Diver', 'sea', 1, 2), { ...game(2, 'Minecraft', 'green', 1, 2), coverUrl: icon }, { ...game(3, 'Celeste', 'pink', 0, 0), coverUrl: 'data:image/png;base64,AAAA' }];
+
+export const ImageButtonOnlyWhereItIsMissing: StoryObj = {
+  render: () => {
+    const view = page(LibraryPage, {
+      ...library,
+      'get /library': { data: { items: covers, total: 3 } },
+      'put /library/1/cover': { data: { ...covers[0], progress: null, coverUrl: icon, hasOwnCover: true } },
+    })();
+    api.defaults.baseURL = '';
+    return view;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByLabelText('Add image to Dave the Diver');
+    await canvas.findByLabelText('Add image to Celeste');
+    expect(canvas.queryByLabelText('Add image to Minecraft')).toBeNull();
+    expect(input.closest('a')).toBeNull();
+
+    // With the keyboard, right after the link of the card.
+    canvas.getByRole('link', { name: 'Dave the Diver' }).focus();
+    await userEvent.tab();
+    expect(input).toHaveFocus();
+
+    await userEvent.upload(input, new File(['x'], 'photo.png', { type: 'image/png' }));
+    await waitFor(() => expect(canvas.queryByLabelText('Add image to Dave the Diver')).toBeNull());
+    await waitFor(() => expect(canvas.getByRole('link', { name: 'Dave the Diver' })).toHaveFocus());
+    // The answer has no progress, and the card keeps the one it had.
+    expect(canvas.getAllByText('1/2')).toHaveLength(2);
+  },
+};
+
+let answerStale: (answer: Answer) => void;
+export const StaleListDoesNotUndoAnImage: StoryObj = {
+  render: () => {
+    let reads = 0;
+    let first = covers[0]!;
+    const view = page(LibraryPage, {
+      ...library,
+      // The read after the search is answered only after the image was added, with what there was before.
+      'get /library': () => (++reads === 2
+        ? new Promise<Answer>((resolve) => { answerStale = resolve; })
+        : { data: { items: [first], total: 1 } }),
+      'put /library/1/cover': () => {
+        first = { ...first, coverUrl: icon };
+        return { data: { ...first, progress: null, hasOwnCover: true } };
+      },
+    })();
+    api.defaults.baseURL = '';
+    return view;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByLabelText('Add image to Dave the Diver');
+    await userEvent.type(canvas.getByLabelText('Find a game'), 'dave');
+    await waitFor(() => expect(requests.at(-1)?.params).toMatchObject({ search: 'dave' }));
+    await userEvent.upload(input, new File(['x'], 'photo.png', { type: 'image/png' }));
+    await waitFor(() => expect(canvas.queryByLabelText('Add image to Dave the Diver')).toBeNull());
+    answerStale({ data: { items: [covers[0]], total: 1 } });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(canvas.queryByLabelText('Add image to Dave the Diver')).toBeNull();
+  },
+};
+
+export const FilterHasEveryStatus: StoryObj = {
+  render: page(LibraryPage, library),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('78/93');
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Status' }));
+    const options = await within(document.body).findAllByRole('option');
+    expect(options.map((option) => option.textContent?.trim()))
+      .toEqual(['All', 'Backlog', 'Playing', 'Paused', 'Finished', '100% completed', 'Abandoned', 'Archived']);
+    await userEvent.click(options.at(-1)!);
+    await waitFor(() => expect(requests.at(-1)?.params).toMatchObject({ status: 'archived' }));
   },
 };
 
