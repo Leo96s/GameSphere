@@ -2,9 +2,10 @@ namespace GameSphere_backend.Features.Saves.Readers;
 
 /// <summary>
 /// What could be read from a save: named numbers and nothing else. The game title is null when the
-/// format does not say which game it is.
+/// format does not say which game it is. <c>AwaitsKey</c> is set when more could be read with a key that the server does
+/// not have, so the save is read again later.
 /// </summary>
-public sealed record SaveReading(string ReaderId, string? GameTitle, IReadOnlyDictionary<string, long> Metrics);
+public sealed record SaveReading(string ReaderId, string? GameTitle, IReadOnlyDictionary<string, long> Metrics, bool AwaitsKey = false);
 
 /// <summary>Reads one save format. The content comes from the user and is never executed.</summary>
 public interface ISaveReader

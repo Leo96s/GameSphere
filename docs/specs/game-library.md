@@ -62,6 +62,10 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 12. Se nenhum leitor funcionar, então o sistema deve guardar o save, marcá-lo "leitor em falta" e relê-lo quando esse leitor existir.
 54. Quando recebe um save de PC do Red Dead Redemption 2, o sistema deve reconhecê-lo pelo conteúdo, com qualquer nome de ficheiro, e ler a última percentagem do título, arredondada para baixo.
 55. Se o save do Red Dead Redemption 2 estiver cortado ou o título não tiver uma percentagem entre 0 e 100, então o sistema deve guardá-lo sem progresso, marcado "leitor em falta".
+57. Quando o servidor tem a chave e o save do Red Dead Redemption 2 bate certo (assinatura, soma de verificação, cada tabela de estatísticas uma única vez e percentagem da tabela igual à do título), o sistema deve ler 28 estatísticas: abates, tiros na cabeça, tiros certeiros, inimigos desarmados, chapéus arrancados a tiro, execuções, golpes corpo a corpo, contra-ataques, armas arremessadas, abate mais longínquo, usos do Dead Eye, pessoas laçadas e amarradas, animais esfolados e rastreados, peixes e quilos de peixe, plantas colhidas, objetos fabricados, provisões e medicamentos usados, quilómetros a cavalo e a pé, corpos revistados, emboscadas, encontros únicos, quedas sobrevividas e cabanas descobertas.
+58. Se não houver chave, ou algo não bater certo, então o sistema deve contar só a percentagem, sem erro. Uma estatística em falta, repetida, negativa, infinita ou absurda é ignorada. Uma medida somada com algum detalhe inválido fica sem valor.
+59. Quando o sistema arranca com a chave, deve reler uma vez os saves do Red Dead Redemption 2 guardados sem ela, ou com uma chave errada depois corrigida, e dar as conquistas que faltavam. Uma releitura sem a chave certa não apaga o que já foi lido. Uma chave mal escrita não impede o arranque e é avisada, sem a mostrar.
+60. A chave não deve aparecer no repositório, nos registos nem nas respostas. Do save só se guardam os números destas medidas.
 
 ### Conquistas e nível
 
@@ -128,7 +132,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 | Métrica | Valor actual | Alvo |
 |---|---|---|
 | Jogos com leitor próprio | 0 | 3 |
-| Conquistas por jogo com leitor próprio | 0 | Pelo menos 50 (10 no Red Dead Redemption 2, porque só se lê a percentagem) |
+| Conquistas por jogo com leitor próprio | 0 | Pelo menos 50 (10 no Red Dead Redemption 2 sem a chave do save, porque só se lê a percentagem) |
 | Progresso igual ao do jogo, nos saves de teste | n/d | 100% |
 
 ## Pressupostos aprovados
@@ -146,7 +150,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - Nem todos os saves são legíveis. O critério 10 define as alternativas; o progresso nunca é inventado.
 - Dave the Diver: confirmado em 21/12/2026 que o save é JSON ofuscado por XOR com uma chave fixa.
 - Minecraft: as estatísticas de cada mundo são JSON.
-- Red Dead Redemption 2: o título do save de PC é legível e traz a última missão, a percentagem e a data, mas não o capítulo; o resto está cifrado em blocos de 16 bytes e não é lido. Só se confirmaram títulos em português e inglês.
+- Red Dead Redemption 2: o título do save de PC é legível e traz a última missão, a percentagem e a data, mas não o capítulo; o resto está cifrado em blocos de 16 bytes. As estatísticas só são lidas com a chave, que é da Rockstar, circula em ferramentas públicas e fica numa variável privada do servidor (`RDR2_SAVE_KEY`), nunca no repositório. Antes de abrir o site a outras pessoas, um jurista deve confirmar o uso da chave. Sem chave, conta só a percentagem. Só se confirmaram títulos em português e inglês, e saves de PC.
 - Atualizações dos jogos podem partir leitores: cada leitor tem testes com saves de exemplo sem dados pessoais.
 - Um save pode ser editado. É aceitável enquanto tudo for privado; volta a ser avaliado com os perfis públicos.
 - A Steam só devolve jogos, horas e conquistas de perfis públicos.
@@ -178,3 +182,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 22/12/2026: a pedido do dono, três dificuldades novas (lendária, única e God Gamer), percentagens da Steam e metas de horas reclassificadas uma vez (só sobem), metas lendárias e únicas nos dados sem máximo conhecido, mais metas gerais, dois tipos novos (jogos a 100% e jogos dedicados) e etiquetas de cor (critérios 13, 21, 31, 41 e 42). A medalha "Lendário" passa a "Épico".
 - 22/12/2026: a pedido do dono, as conquistas gerais passam a chips como os das medalhas, e há níveis novos depois de diamante: épico, lendário e único, mais God Gamer nas gerais (critérios 18 e 50 a 53). Nenhuma meta nem XP das gerais muda, as metas das medalhas até diamante ficam iguais e as medalhas continuam sem dar XP. O critério 42 passa a valer para as conquistas de um jogo e a escala de dificuldades, porque as gerais mostram o nível.
 - 22/12/2026: a pedido do dono, leitor do Red Dead Redemption 2 pela percentagem do jogo (critérios 54 a 56, com ajustes aos critérios 13 e 14: estas metas são fixas, sem sorteio). O capítulo fica de fora, porque não está no save. Uma ficha com o título do jogo, cujos saves tinham sido lidos como de um jogo desconhecido, aceita o save e troca as conquistas desses saves pelas do jogo; as horas e a Steam ficam (critério 22).
+- 22/12/2026: a pedido do dono, conquistas pelas estatísticas do Red Dead Redemption 2 (critérios 57 a 60): 28 medidas e 266 conquistas, além das 10 da percentagem. O interior do save é decifrado com uma chave privada do servidor. Os conjuntos já criados recebem-nas pelo critério 21. Ficam de fora o Red Dead Online, as consolas, as estatísticas por espécie ou arma, os objetivos de missão, o dinheiro e a honra.

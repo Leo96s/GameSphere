@@ -84,6 +84,10 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
             "fish", "harpoon", "weaponHunts", "melee", "collected", "mined", "diamonds", "debris", "crafted", "pickedUp",
             "toolsBroken", "walked", "swum", "sailed", "ridden", "glided", "mobs", "dragons", "withers", "raids", "damage",
             "jumps", "deaths", "sleeps", "trades", "bred", "fished", "chests", "enchanted", "playtime", "climbed",
+            "rdr2Kills", "rdr2Headshots", "rdr2Hits", "rdr2Disarms", "rdr2Hatshots", "rdr2Executions", "rdr2MeleeHits", "rdr2Counters",
+            "rdr2Throws", "rdr2FurthestKill", "rdr2DeadEye", "rdr2Lassoed", "rdr2Hogtied", "rdr2Skinned", "rdr2Tracked", "rdr2Fish",
+            "rdr2FishWeight", "rdr2Plants", "rdr2Crafted", "rdr2Provisions", "rdr2Medicine", "rdr2Ridden", "rdr2Walked", "rdr2Looted",
+            "rdr2Ambushes", "rdr2Freefalls",
         ];
 
         foreach (var (metric, ladder) in MetricLadders.All)

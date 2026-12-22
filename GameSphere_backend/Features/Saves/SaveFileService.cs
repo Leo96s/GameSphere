@@ -200,7 +200,7 @@ public sealed class SaveFileService(
             SizeBytes = file.Length,
             UploadedAt = now,
             ReaderId = reading?.ReaderId,
-            ReadRevision = SaveReaderCatalog.Revision,
+            ReadRevision = SaveReaderCatalog.RevisionOf(reading),
             Metrics = reading?.Metrics.Select(metric => new SaveMetric { Key = metric.Key, Value = metric.Value }).ToList() ?? [],
         };
         context.SaveFiles.RemoveRange(replaced);
