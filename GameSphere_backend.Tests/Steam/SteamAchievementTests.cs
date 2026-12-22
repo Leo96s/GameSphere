@@ -64,7 +64,7 @@ public sealed partial class SteamTests
         Assert.Equal("a portuguese", first.GetProperty("name").GetProperty("pt").GetString());
         Assert.Equal("About a english", first.GetProperty("description").GetProperty("en").GetString());
         Assert.Equal(
-            $"https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/{app}/{StubSteamHandler.IconOf("a")}.jpg",
+            $"https://shared.akamai.steamstatic.com/community_assets/images/apps/{app}/{StubSteamHandler.IconOf("a")}.jpg",
             first.GetProperty("iconUrl").GetString());
         Assert.EndsWith(StubSteamHandler.IconOf("b", gray: true) + ".jpg", items[1].GetProperty("steam").GetProperty("iconUrl").GetString());
         Assert.Equal(49.9, items[1].GetProperty("steam").GetProperty("percent").GetDouble());

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, useId } from "vue"
+import { computed, onUnmounted, ref, useId, watch } from "vue"
 import { RouterLink } from "vue-router"
 import { ArrowLeftIcon, UploadIcon } from "lucide-vue-next"
 import LevelBar from "@/components/game/LevelBar.vue"
@@ -43,13 +43,43 @@ const earnedXp = computed(() => (achievements.value?.items ?? [])
   .reduce((sum: number, item: Achievement) => sum + (item.state === "done" ? item.xp : 0), 0))
 const reader = computed(() => saves.value?.find((save: { reader: string | null }) => save.reader)?.reader ?? null)
 const partError = computed(() => achievementsRequest.error.value ?? savesRequest.error.value)
+const hasSteam = computed(() => Boolean(achievements.value?.items.some((item: Achievement) => item.metric === "steam")))
+/** What a save brings is said another way when the game already has the achievements of Steam. */
+const saveText = (key: string) => t(hasSteam.value ? `${key}Steam` : key)
 const isGone = computed(() => gameRequest.error.value?.response?.status === 404)
 
 /** The answer to a change does not count progress, so the page keeps what it had. Hours can earn achievements. */
 const update = (answer: any) => {
+  // A choice can be answered after the person left the page.
+  if (isUnmounted) return
   gameRequest.data.value = { ...answer, progress: answer.progress ?? game.value.progress }
   achievementsRequest.run()
 }
+
+// Steam achievements are read in the background after a game is chosen, so the page asks again about 3, 8 and 20 s later.
+// Every time: achievements on the page only prove that the shared set exists, not that the ones of this person were read.
+const STEAM_WAITS = [3000, 5000, 12_000]
+const isReadingSteam = ref(false)
+let steamTimer: ReturnType<typeof setTimeout> | undefined
+const stopWaitingSteam = () => {
+  clearTimeout(steamTimer)
+  steamTimer = undefined
+  isReadingSteam.value = false
+}
+const waitForSteam = (attempt = 0) => {
+  if (isUnmounted) return
+  stopWaitingSteam()
+  isReadingSteam.value = true
+  const timer = setTimeout(async () => {
+    await achievementsRequest.run()
+    // Stopped or started again while the answer was on its way.
+    if (steamTimer !== timer) return
+    if (attempt + 1 === STEAM_WAITS.length) stopWaitingSteam()
+    else waitForSteam(attempt + 1)
+  }, STEAM_WAITS[attempt])
+  steamTimer = timer
+}
+watch(() => props.id, stopWaitingSteam)
 
 const uploaded = ref<number | null>(null)
 const uploadError = ref("")
@@ -94,6 +124,7 @@ const send = async (event: Event) => {
 let isUnmounted = false
 onUnmounted(() => {
   isUnmounted = true
+  stopWaitingSteam()
   requests.forEach((request) => request.cancel())
   upload?.abort()
 })
@@ -140,7 +171,7 @@ onUnmounted(() => {
               <div><dt>{{ t('library.hours') }}</dt><dd>{{ formatHours(game.playTime.minutes) }}</dd></div>
               <div>
                 <dt>{{ t('library.achievements') }}</dt>
-                <dd>{{ achievements ? (achievements.total ? `${achievements.completed} / ${achievements.total}` : t('library.noAchievements')) : '-' }}</dd>
+                <dd>{{ achievements ? (achievements.total ? `${formatNumber(achievements.completed)} / ${formatNumber(achievements.total)}` : t('library.noAchievements')) : '-' }}</dd>
               </div>
               <div><dt>{{ t('game.xp') }}</dt><dd>{{ achievements ? formatNumber(earnedXp) : '-' }}</dd></div>
               <div><dt>{{ t('library.lastSave') }}</dt><dd>{{ saves ? (saves.length ? formatAge(saves[0].uploadedAt) : t('library.none')) : '-' }}</dd></div>
@@ -168,6 +199,8 @@ onUnmounted(() => {
         <template #action><Button variant="outline" @click="load">{{ t('actions.retry') }}</Button></template>
       </Notice>
 
+      <Notice v-if="isReadingSteam" class="mt-5 mb-3">{{ t('game.steamReading') }}</Notice>
+
       <Tabs v-model="tab" :tabs="tabs" :label="t('game.sections')">
         <template v-for="part in ['achievements', 'saves']" :key="part" #[part]>
           <Notice v-if="partError" variant="error" class="mb-5">
@@ -176,13 +209,13 @@ onUnmounted(() => {
           </Notice>
           <template v-if="achievements && saves">
             <template v-if="part === 'achievements' && achievements.total">
-              <Notice v-if="!reader" class="mb-5">{{ t(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</Notice>
+              <Notice v-if="!reader" class="mb-5">{{ saveText(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</Notice>
               <AchievementsTab :items="achievements.items" :reader="reader" />
             </template>
             <SavesTab v-else-if="part === 'saves' && saves.length" :game-id="id" :saves="saves" @changed="load" />
             <div v-else class="grid max-w-2xl gap-3">
               <h2 class="text-2xl font-extrabold">{{ saves.length ? t('game.missingTitle') : t('game.emptyTitle') }}</h2>
-              <p>{{ saves.length ? t('game.missingBody') : t('game.emptyBody') }}</p>
+              <p>{{ saveText(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</p>
               <p class="text-sm text-muted-foreground">{{ t('add.limit') }}</p>
             </div>
           </template>
@@ -191,7 +224,7 @@ onUnmounted(() => {
             <Skeleton v-for="slot in 3" :key="slot" class="h-24" />
           </div>
         </template>
-        <template #hours><HoursTab :game-id="id" :play-time="game.playTime" @updated="update" /></template>
+        <template #hours><HoursTab :game-id="id" :play-time="game.playTime" :update="update" :steam-chosen="() => waitForSteam()" /></template>
         <template #details><DetailsTab :game="game" @updated="update" /></template>
       </Tabs>
     </div>
@@ -201,7 +234,7 @@ onUnmounted(() => {
         <ul v-if="result.unlocked.length" class="max-h-72 divide-y overflow-y-auto" :aria-label="resultTitle">
           <AchievementRow v-for="item in result.unlocked" :key="item.id" :achievement="item" named />
         </ul>
-        <p v-else>{{ result.reader ? t('game.nothingNew') : t('game.missingBody') }}</p>
+        <p v-else>{{ result.reader ? t('game.nothingNew') : saveText('game.missingBody') }}</p>
         <p v-if="levelledUp && player" class="text-lg font-extrabold">{{ t('game.levelUp', { level: player.level }) }}</p>
         <LevelBar v-if="player" :level="player.level" :xp-in-level="player.xpInLevel" :xp-for-next-level="player.xpForNextLevel" />
       </template>

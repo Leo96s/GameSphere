@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3';
 import { vueRouter } from 'storybook-vue3-router';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { reactive } from 'vue';
 import { setLocale } from '@/i18n';
 import api from '@/services/api';
 import LandingPage from '@/views/Landing/LandingPage.vue';
@@ -9,8 +10,10 @@ import RequestCodePage from '@/views/Login/RequestCodePage.vue';
 import UseCodePage from '@/views/Login/UseCodePage.vue';
 import ProfilePage from '@/views/Profile/ProfilePage.vue';
 import SteamLinkPage from '@/views/Profile/SteamLinkPage.vue';
+import SteamSection from '@/views/Profile/SteamSection.vue';
 import RegisterPage from '@/views/Register/RegisterPage.vue';
 import { answerWith, requests, type Routes } from '../apiMock';
+import { fakeTimers } from '../fakeTimers';
 
 const user = { id: 9, firstName: 'Ana', lastName: 'Silva', email: 'ana@example.com', registrationDate: '2026-12-01T10:00:00Z' };
 const achievement = { id: 1, metric: 'mined', tier: 2, target: 1000, progress: 1000, state: 'done', difficulty: 'medium', xp: 100, earnedAt: '2026-12-01T10:00:00Z' };
@@ -258,5 +261,136 @@ export const SteamNotConfirmed: StoryObj = {
     await canvas.findByRole('heading', { name: 'Steam was not connected' });
     await canvas.findByText(/Start the connection again/);
     expect(requests).toHaveLength(1);
+  },
+};
+
+export const SteamRecentAchievement: StoryObj = {
+  render: profilePage({
+    ...profile,
+    'get /library/achievements/recent': { data: [{ gameId: 5, gameTitle: 'Hades', achievement: {
+      ...achievement, metric: 'steam', target: 1,
+      steam: { name: { pt: 'Fuga', en: 'Escape' }, description: null, iconUrl: null, percent: 7, isHidden: true },
+    } }] },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Escape');
+    await canvas.findByText(/7% of players/);
+    expect(canvas.queryByText(/steam:/)).toBeNull();
+  },
+};
+
+export const SteamReadingPending: StoryObj = {
+  render: () => {
+    let reads = 0;
+    return profilePage({
+      ...profile,
+      'get /steam': () => ({ data: { isAvailable: true, isLinked: true, syncedAt: new Date().toISOString(), pendingGames: ++reads === 1 ? 3 : 0 } }),
+    })();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Account' }));
+    const steam = within(await canvas.findByRole('region', { name: 'Steam' }));
+    await steam.findByText('3 games waiting for their achievements to be read.');
+    steam.getByText(/achievements are read in the background/);
+    const asked = () => requests.filter(({ url }) => url === '/steam').length;
+    // Asks again while games wait, and once more after none does.
+    await waitFor(() => expect(asked()).toBe(3), { timeout: 12_000 });
+    expect(steam.queryByText(/waiting for their achievements/)).toBeNull();
+  },
+};
+
+let timers: ReturnType<typeof fakeTimers>;
+const section = reactive({ isOpen: true });
+/** Games keep waiting for as long as the page asks. */
+const alwaysPending = () => {
+  section.isOpen = true;
+  timers = fakeTimers();
+  answerWith({ 'get /steam': { data: { isAvailable: true, isLinked: true, syncedAt: null, pendingGames: 1 } } });
+  return { components: { SteamSection }, setup: () => ({ section }), template: '<SteamSection v-if="section.isOpen" />' };
+};
+const restoreTimers = () => () => timers?.restore();
+
+export const SteamPollingStopsAfterTwoMinutes: StoryObj = {
+  beforeEach: restoreTimers,
+  render: alwaysPending,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('1 game waiting for its achievements to be read.');
+    let waited = 0;
+    while (timers.delays().length && waited < 200_000) {
+      expect(timers.delays()).toEqual([5000]);
+      waited += 5000;
+      await timers.run();
+    }
+    expect(waited).toBe(120_000);
+    expect(requests).toHaveLength(25);
+  },
+};
+
+export const SteamPollingStopsOnUnmount: StoryObj = {
+  beforeEach: restoreTimers,
+  render: alwaysPending,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText('1 game waiting for its achievements to be read.');
+    expect(timers.delays()).toEqual([5000]);
+    section.isOpen = false;
+    await waitFor(() => expect(timers.delays()).toEqual([]));
+    expect(requests).toHaveLength(1);
+  },
+};
+
+/** The first answer works and every one after it fails, until the story says otherwise. */
+let isSteamDown = false;
+const failingLater = () => {
+  section.isOpen = true;
+  isSteamDown = false;
+  timers = fakeTimers();
+  answerWith({
+    'get /steam': () => (isSteamDown ? { status: 500 } : { data: { isAvailable: true, isLinked: true, syncedAt: null, pendingGames: 1 } }),
+    'post /steam/sync': { data: { updated: 1 } },
+  });
+  return { components: { SteamSection }, setup: () => ({ section }), template: '<SteamSection v-if="section.isOpen" />' };
+};
+
+export const SteamAutomaticRefreshFailureKeepsData: StoryObj = {
+  beforeEach: restoreTimers,
+  render: failingLater,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const waiting = '1 game waiting for its achievements to be read.';
+    await canvas.findByText(waiting);
+    isSteamDown = true;
+    await timers.run();
+    expect(canvas.queryByRole('alert')).toBeNull();
+    canvas.getByText(waiting);
+    expect(timers.delays()).toEqual([5000]);
+
+    // It goes on after it works again.
+    isSteamDown = false;
+    await timers.run();
+    expect(timers.delays()).toEqual([5000]);
+
+    // Failures count in the same limit: the first visit and 24 more.
+    isSteamDown = true;
+    let turns = 0;
+    while (timers.delays().length && turns++ < 40) await timers.run();
+    expect(requests).toHaveLength(25);
+    expect(canvas.queryByRole('alert')).toBeNull();
+    canvas.getByText(waiting);
+
+    // After an action the failure shows.
+    await userEvent.click(canvas.getByRole('button', { name: 'Update now' }));
+    await canvas.findByRole('alert');
+    expect(timers.delays()).toEqual([]);
+
+    // And also after trying again.
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await canvas.findByRole('alert');
+    isSteamDown = false;
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await canvas.findByText(waiting);
+    expect(canvas.queryByRole('alert')).toBeNull();
   },
 };

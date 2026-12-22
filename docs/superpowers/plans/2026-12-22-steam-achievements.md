@@ -1,6 +1,6 @@
 # Conquistas oficiais da Steam
 
-> Estado em 22/12/2026: aprovado pelo dono, com a opção A de XP. PR 1 (servidor) feito e ensaiado com os dados do dono; a seguir, o PR 2 (site).
+> Estado em 22/12/2026: concluído. Aprovado pelo dono, com a opção A de XP, e entregue em dois PRs: servidor (PR 17) e site.
 
 **Objetivo:** cada jogo ligado à Steam mostra as conquistas oficiais; as já ganhas entram logo, com a data verdadeira, e as mais raras dão mais XP.
 **Fica de fora:** aviso na hora em que se ganha uma conquista (fase do `.exe`), perfis públicos, leitor de Red Dead Redemption 2.
@@ -44,6 +44,7 @@ Recomendo a A: uma só regra, e a mesma dificuldade vale o mesmo em todo o lado.
 - Sem conquistas: o esquema vem vazio, a raridade responde 403 e as da pessoa 400. Perfil privado: 403 com "Profile is not public". Lethal Company: 500 nas da pessoa. Nada disto pode parar os outros jogos.
 - O esquema não traz a descrição das escondidas.
 - `SaveRereader` apaga todas as conquistas do jogo menos as de horas: tem de deixar também as da Steam.
+- As imagens vêm de `shared.akamai.steamstatic.com`: o servidor que o esquema indica respondeu 404 a 193 das 3010 imagens dos jogos do dono, quase todas de conquistas mais recentes.
 - Uma conquista sem raridade conhecida espera pela leitura seguinte, em vez de ficar épica para sempre.
 
 ## Dois PRs para a `dev`

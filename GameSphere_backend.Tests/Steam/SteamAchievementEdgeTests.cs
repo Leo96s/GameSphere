@@ -137,6 +137,8 @@ public sealed partial class SteamTests
                     ? Raw("""{"playerstats":{"success":true,"achievements":[null,{},{"apiname":null,"achieved":1},{"apiname":"b","achieved":1,"unlocktime":1600000000}]}}""")
                 : null;
         };
+        // Read a moment ago, a refresh would not ask again.
+        _clock.Offset += TimeSpan.FromMinutes(11);
         await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
         await ReadAchievementsAsync(owner);
 
@@ -362,7 +364,7 @@ public sealed partial class SteamTests
         Assert.Equal(new string('x', 255), items["Long"].GetProperty("name").GetProperty("pt").GetString());
         Assert.Equal(1024, items["Long"].GetProperty("description").GetProperty("en").GetString()!.Length);
         Assert.Equal(
-            $"https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/{app}/{hash}.jpg",
+            $"https://shared.akamai.steamstatic.com/community_assets/images/apps/{app}/{hash}.jpg",
             items["Long"].GetProperty("iconUrl").GetString());
         Assert.All(new[] { items["before"], items["bare"] }, item => Assert.Equal(JsonValueKind.Null, item.GetProperty("iconUrl").ValueKind));
         Assert.Equal(JsonValueKind.Null, items["before"].GetProperty("description").ValueKind);
@@ -432,6 +434,8 @@ public sealed partial class SteamTests
         _steam.BeforePlayerAnswer = async () =>
         {
             _steam.BeforePlayerAnswer = null;
+            // A reading that takes long. Before 10 minutes the refresh would leave the game to it.
+            _clock.Offset += TimeSpan.FromMinutes(11);
             await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
         };
 
@@ -441,6 +445,7 @@ public sealed partial class SteamTests
         await ReadAchievementsAsync(owner);
         Assert.Equal(2, _steam.Count("GetPlayerAchievements", app));
         // Asked by the person, so unchanged hours do not matter.
+        _clock.Offset += TimeSpan.FromMinutes(11);
         await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
         await ReadAchievementsAsync(owner);
         Assert.Equal(3, _steam.Count("GetPlayerAchievements", app));

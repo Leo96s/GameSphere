@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setLocale, t, hasText } from '@/i18n';
-import { closestToDone, groupByMetric, metricName } from './achievements';
+import { closestToDone, groupByMetric, metricName, orderSteam, rarityText } from './achievements';
 
 const item = (id, metric, target, progress, state = 'inProgress') => ({ id, metric, target, progress, state, tier: id });
 
@@ -25,6 +25,39 @@ describe('achievements', () => {
   it('usa o nome do dado quando ainda não há texto', () => {
     expect(metricName('mined')).toBe('Blocks mined');
     expect(metricName('brandNew')).toBe('brandNew');
+  });
+
+  it('põe primeiro as ganhas, da mais recente para a mais antiga, e depois as que faltam, da mais comum para a mais rara', () => {
+    const steam = (id, percent, earnedAt = null) => ({ id, state: earnedAt ? 'done' : 'locked', earnedAt, steam: { percent } });
+    const list = [
+      steam(1, 5), steam(2, 90, '2026-01-01T10:00:00Z'), steam(3, 60), steam(4, 1, '2026-12-01T10:00:00.5Z'),
+      steam(5, 2, '2026-12-01T10:00:00Z'), steam(6, 0.05),
+    ];
+
+    expect(orderSteam(list).map(({ id }) => id)).toEqual([4, 5, 2, 3, 1, 6]);
+    expect(list.map(({ id }) => id)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('diz a raridade com uma casa decimal no máximo', () => {
+    expect(rarityText(49.96)).toBe('50% of players');
+    expect(rarityText(12.34)).toBe('12.3% of players');
+    expect(rarityText(0.1)).toBe('0.1% of players');
+    expect(rarityText(0.04)).toBe('less than 0.1% of players');
+    expect(rarityText(0)).toBe('0% of players');
+    setLocale('pt');
+    expect(rarityText(12.34)).toBe('12,3% dos jogadores');
+    expect(rarityText(0.04)).toBe('menos de 0,1% dos jogadores');
+  });
+
+  it.each([
+    [0, '0% of players', '0% dos jogadores'],
+    [0.04, 'less than 0.1% of players', 'menos de 0,1% dos jogadores'],
+    [5, '5% of players', '5% dos jogadores'],
+    [100, '100% of players', '100% dos jogadores'],
+  ])('diz a raridade de %s% em inglês e em português', (percent, en, pt) => {
+    expect(rarityText(percent)).toBe(en);
+    setLocale('pt');
+    expect(rarityText(percent)).toBe(pt);
   });
 
   // The same list as SaveMetricKeys.cs.

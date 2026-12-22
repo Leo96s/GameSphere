@@ -31,7 +31,8 @@ public sealed record SteamTextDto(string Pt, string En);
 /// <summary>What Steam says about an achievement. A hidden one has no texts or image until the user earns it.</summary>
 public sealed record SteamAchievementDto(SteamTextDto? Name, SteamTextDto? Description, string? IconUrl, double Percent, bool IsHidden)
 {
-    private const string IconsAddress = "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/";
+    // Not the server that Steam gives in its answers, which does not have the images of newer achievements.
+    private const string IconsAddress = "https://shared.akamai.steamstatic.com/community_assets/images/apps/";
 
     public static SteamAchievementDto From(SteamAchievement achievement, bool isDone, bool isRevealed)
     {
