@@ -3,7 +3,7 @@ import { setLocale, t } from '@/i18n';
 import chip from './MedalChip.vue?raw';
 import { bestMedals, closestMedals, groupMedals, medalName, medalValue, tierName } from './medals';
 
-const medal = (id, group, value, goals = [5, 15, 40, 100, 250]) => ({ id, group, value, goals, tier: goals.filter((goal) => value >= goal).length });
+const medal = (id, group, value, goals = [5, 15, 40, 100, 250, 500, 1000, 2000]) => ({ id, group, value, goals, tier: goals.filter((goal) => value >= goal).length });
 const ids = (medals) => medals.map(({ id }) => id);
 
 const GENRES = ['action', 'adventure', 'platformer', 'puzzle', 'rpg', 'simulation', 'survival'];
@@ -40,7 +40,7 @@ describe('medals', () => {
       expect(medalValue({ id, value: 2 })).not.toContain('medals.');
       expect(medalValue({ id, value: 2 }), id).not.toBe('2');
     }
-    for (let tier = 0; tier <= 5; tier += 1) expect(tierName(tier)).not.toContain('medals.');
+    for (let tier = 0; tier <= 9; tier += 1) expect(tierName(tier)).not.toContain('medals.');
   });
 
   it.each(['pt', 'en'])('tem singular para as 40 medalhas do IGDB em %s', (language) => {
@@ -86,7 +86,7 @@ describe('medals', () => {
   it('mostra as três mais perto do nível seguinte, uma por grupo', () => {
     const list = [
       medal('games', 'library', 4), medal('finished', 'library', 3), medal('hours', 'hours', 14),
-      medal('saves', 'saves', 2), medal('epic', 'achievements', 1), medal('story', 'dedication', 0), medal('complete', 'eras', 250),
+      medal('saves', 'saves', 2), medal('epic', 'achievements', 1), medal('story', 'dedication', 0), medal('complete', 'eras', 2000),
     ];
 
     expect(ids(closestMedals(list))).toEqual(['hours', 'games', 'saves']);
@@ -102,22 +102,22 @@ describe('medals', () => {
   });
 
   it.each([
-    ['pt', ['Por ganhar', 'Bronze', 'Prata', 'Ouro', 'Platina', 'Diamante']],
-    ['en', ['Not earned', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond']],
-  ])('dá nome aos cinco níveis em %s', (language, names) => {
+    ['pt', ['Por ganhar', 'Bronze', 'Prata', 'Ouro', 'Platina', 'Diamante', 'Épico', 'Lendário', 'Único', 'God Gamer']],
+    ['en', ['Not earned', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Epic', 'Legendary', 'Unique', 'God Gamer']],
+  ])('dá nome aos nove níveis em %s', (language, names) => {
     setLocale(language);
 
-    expect([0, 1, 2, 3, 4, 5].map(tierName)).toEqual(names);
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(tierName)).toEqual(names);
   });
 
   it('não sugere medalhas no topo ou a zero, e aceita menos de três', () => {
     expect(closestMedals([])).toEqual([]);
-    expect(closestMedals([medal('games', 'library', 250), medal('hours', 'hours', 9000), medal('saves', 'saves', 0)])).toEqual([]);
-    expect(ids(closestMedals([medal('games', 'library', 250), medal('finished', 'library', 1)]))).toEqual(['finished']);
+    expect(closestMedals([medal('games', 'library', 2000), medal('hours', 'hours', 9000), medal('saves', 'saves', 0)])).toEqual([]);
+    expect(ids(closestMedals([medal('games', 'library', 2000), medal('finished', 'library', 1)]))).toEqual(['finished']);
   });
 
   it('não sugere o nível enquanto é 1, que é onde todas as contas começam', () => {
-    const level = (value) => medal('level', 'achievements', value, [5, 10, 25, 50, 100]);
+    const level = (value) => medal('level', 'achievements', value, [5, 10, 25, 50, 100, 150, 200, 300]);
 
     expect(closestMedals([level(1)])).toEqual([]);
     expect(ids(closestMedals([level(2)]))).toEqual(['level']);

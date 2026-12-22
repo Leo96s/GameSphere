@@ -106,7 +106,7 @@ public sealed class AchievementService(
         int userId, IReadOnlyDictionary<AchievementDifficulty, int> completed, CancellationToken cancellationToken)
     {
         var xp = completed.Sum(group => (long)AchievementXp.Of(group.Key) * group.Value)
-            + (await general.ListAsync(userId, cancellationToken)).Where(goal => goal.State == AchievementState.Done).Sum(goal => (long)goal.Xp);
+            + (await general.ListAsync(userId, cancellationToken)).Sum(group => (long)group.EarnedXp);
         var level = PlayerLevel.From(xp);
         return new PlayerProgressDto(xp, level.Level, level.XpInLevel, level.XpForNextLevel, completed.Values.Sum());
     }

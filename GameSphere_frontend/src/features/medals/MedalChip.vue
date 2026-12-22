@@ -1,10 +1,18 @@
 <script setup lang="ts">
-import { computed } from "vue"
+import { computed, useId } from "vue"
 import { formatNumber } from "@/i18n"
-import { genreMedal, TIERS, type Medal } from "./medals"
+import { genreMedal, goalsOf, TIERS, type Goal } from "./medals"
 
-/** A chip with legs. A higher tier has more legs and more grooves, so the colour is not the only sign. */
-const props = defineProps<{ medal: Medal }>()
+/** A chip with legs. A higher tier has more legs and grooves, then stars, so the colour is not the only sign. */
+const props = defineProps<{ medal: { id: string; tier: number; goals: (number | Goal)[] } }>()
+
+const FACE = "M16 16a6 6 0 0 1 6-6h18a10 10 0 0 0 20 0h18a6 6 0 0 1 6 6v88a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z"
+const STAR = "M0-5.5 1.4-1.8 5.2-1.7 2.2.7 3.2 4.5 0 2.3-3.2 4.5-2.2.7-5.2-1.7-1.4-1.8z"
+// The outline of god gamer, with the colours of its difficulty chip.
+const RAINBOW = ["#ff5a5f", "#ffb02e", "#3ddc84", "#3fa9ff", "#c56bff"]
+// The last tier that shows grooves. The next ones keep its legs and count with stars.
+const LAST_GROOVED = 5
+const id = useId()
 
 const MOTIFS: Record<string, string> = {
   games: "M37 34h12l4 4v14H37zM45 30h12l4 4v14",
@@ -84,13 +92,25 @@ const WATCH = "M67 43a17 17 0 1 1-34 0a17 17 0 1 1 34 0M50 26v-4M45 22h10"
 const about = computed(() => genreMedal(props.medal.id))
 const motif = computed(() => MOTIFS[about.value?.genre ?? props.medal.id] ?? UNKNOWN)
 const legs = computed(() => {
-  const count = Math.max(2, props.medal.tier + 1)
+  const count = Math.min(LAST_GROOVED + 1, Math.max(2, props.medal.tier + 1))
   // Six legs need less room between them to stay beside the body.
   const step = count > 5 ? 17 : 19
   return Array.from({ length: count }, (_, index) => 55 - ((count - 1) * step) / 2 + index * step)
 })
-const grooves = computed(() => Array.from({ length: props.medal.tier }, (_, index) => 52 - props.medal.tier * 5 + index * 10))
-const goal = computed(() => formatNumber(props.medal.goals[Math.max(0, props.medal.tier - 1)]))
+const grooves = computed(() => {
+  const count = props.medal.tier > LAST_GROOVED ? 0 : props.medal.tier
+  return Array.from({ length: count }, (_, index) => 52 - count * 5 + index * 10)
+})
+const stars = computed(() => {
+  const count = Math.max(0, props.medal.tier - LAST_GROOVED)
+  return Array.from({ length: count }, (_, index) => 50 - (count - 1) * 6.5 + index * 13)
+})
+/** The goal that gave the tier, the last one when it has two. Without a tier, the one that gives the first. */
+const goal = computed(() => {
+  const goals = goalsOf(props.medal.goals)
+  const tier = props.medal.tier || goals[0].tier
+  return formatNumber(goals.filter((step) => step.tier === tier).at(-1)!.target)
+})
 // Counted without separators, which change with the language.
 const digits = computed(() => goal.value.replace(/\D/g, "").length)
 </script>
@@ -99,15 +119,24 @@ const digits = computed(() => goal.value.replace(/\D/g, "").length)
   <svg class="chip" :class="TIERS[medal.tier]" viewBox="0 0 100 124" aria-hidden="true">
     <path v-for="y in legs" :key="y" class="leg" :d="`M4 ${y}h14v10H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM82 ${y}h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H82z`" />
     <path class="depth" transform="translate(0 5)" d="M16 16a6 6 0 0 1 6-6h18a10 10 0 0 0 20 0h18a6 6 0 0 1 6 6v94a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z" />
-    <path class="face" d="M16 16a6 6 0 0 1 6-6h18a10 10 0 0 0 20 0h18a6 6 0 0 1 6 6v88a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z" />
+    <path class="face" :d="FACE" :style="TIERS[medal.tier] === 'godGamer' ? { stroke: `url(#${id})` } : undefined" />
+    <linearGradient v-if="TIERS[medal.tier] === 'godGamer'" :id="id" gradientUnits="userSpaceOnUse" x1="16" y1="10" x2="84" y2="110">
+      <stop v-for="(colour, index) in RAINBOW" :key="colour" :offset="index / (RAINBOW.length - 1)" :stop-color="colour" />
+    </linearGradient>
+    <template v-if="TIERS[medal.tier] === 'legendary'">
+      <clipPath :id="id"><path :d="FACE" /></clipPath>
+      <!-- It rests outside the face, also when motion is reduced. -->
+      <g :clip-path="`url(#${id})`"><path class="shine" d="M-18 6H2L-14 118h-20z" /></g>
+    </template>
     <path class="lit" d="M18 102V17a5 5 0 0 1 5-5h16M61.5 12H77" />
     <template v-if="about?.hours">
       <path class="motif" :d="WATCH" />
       <path class="motif small" transform="translate(50 43) scale(0.6) translate(-50 -42)" :d="motif" />
     </template>
     <path v-else class="motif" :d="motif" />
-    <text x="50" y="85" text-anchor="middle" :class="{ long: digits > 3, longest: digits > 4 }">{{ goal }}</text>
+    <text x="50" y="85" text-anchor="middle" :class="{ long: digits > 3, longest: digits > 4, huge: digits > 5 }">{{ goal }}</text>
     <path v-for="x in grooves" :key="x" class="groove" :d="`M${x} 98h6`" />
+    <path v-for="x in stars" :key="x" class="star" :d="STAR" :transform="`translate(${x} 99)`" />
   </svg>
 </template>
 
@@ -118,7 +147,17 @@ const digits = computed(() => goal.value.replace(/\D/g, "").length)
 .gold { --face: var(--gold); --lit: var(--gold-lit); --edge: var(--gold-edge); --ink: var(--gold-ink); }
 .platinum { --face: var(--platinum); --lit: var(--platinum-lit); --edge: var(--platinum-edge); --ink: var(--platinum-ink); }
 .diamond { --face: var(--diamond); --lit: var(--diamond-lit); --edge: var(--diamond-edge); --ink: var(--diamond-ink); }
+.epic { --face: var(--epic); --lit: var(--epic-lit); --edge: var(--epic-edge); --ink: var(--epic-ink); }
+.legendary { --face: var(--legendary); --lit: var(--legendary-lit); --edge: var(--legendary-edge); --ink: var(--legendary-ink); }
+.unique { --face: var(--unique); --lit: var(--unique-lit); --edge: var(--unique-edge); --ink: var(--unique-ink); }
+.godGamer { --face: var(--god-gamer); --lit: var(--god-gamer-lit); --edge: var(--god-gamer-edge); --ink: var(--god-gamer-ink); }
 .face { fill: var(--face); }
+.epic .face, .legendary .face, .unique .face { stroke: var(--edge); stroke-width: 1.5; }
+.godGamer .face { stroke-width: 3; }
+/* The animation stops while the chip is off the screen. */
+.legendary { aspect-ratio: 100 / 124; content-visibility: auto; }
+.shine { fill: var(--lit); fill-opacity: 0.7; animation: shine 5s ease-in-out infinite; }
+.star { fill: var(--ink); }
 .depth { fill: var(--edge); }
 .lit { fill: none; stroke: var(--lit); stroke-width: 2.5; stroke-linecap: round; }
 .leg { fill: var(--card-pin); stroke: var(--edge); stroke-width: 1.5; }
@@ -128,8 +167,13 @@ const digits = computed(() => goal.value.replace(/\D/g, "").length)
 text { fill: var(--ink); font-size: 22px; font-weight: 850; font-stretch: 112%; }
 text.long { font-size: 17px; }
 text.longest { font-size: 16px; font-stretch: 100%; }
+text.huge { font-size: 15px; font-stretch: 90%; }
 .none { --ink: var(--muted-foreground); --edge: var(--input); }
 .none .face { fill: var(--muted); stroke: var(--input); stroke-width: 2; stroke-dasharray: 5 4; }
 .none .leg { fill: var(--muted); }
 .none .depth, .none .lit { display: none; }
+@keyframes shine {
+  0% { transform: translateX(0); }
+  40%, 100% { transform: translateX(130px); }
+}
 </style>

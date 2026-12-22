@@ -129,17 +129,108 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
 
         var goals = await GeneralAsync(user);
 
-        Assert.Equal(goals.Count, goals.Select(goal => goal.GetProperty("id").GetInt32()).Distinct().Count());
-        Assert.Equal(goals.Count, goals.Select(goal => goal.GetProperty("tier").GetInt32()).Distinct().Count());
+        Assert.Equal(["games", "totalHours", "completeGames", "dedicatedGames"], goals.Select(group => Text(group, "id")));
+        // Target, difficulty, XP and tier of each goal. The difficulty is not sent: it is the one that gives that XP.
         Assert.Equal(
             [
-                "games 5:easy 10:easy 25:medium 50:medium 100:hard 200:epic 300:epic 500:legendary 750:legendary 1000:unique 2000:unique 5000:godGamer 10000:godGamer",
-                "totalHours 50:easy 100:easy 250:medium 500:medium 1000:hard 2500:hard 5000:epic 10000:epic 20000:legendary 50000:unique 100000:godGamer",
-                "completeGames 1:medium 3:hard 5:hard 10:epic 25:legendary 50:unique 100:godGamer",
-                "dedicatedGames 1:medium 3:hard 5:hard 10:epic 25:legendary 50:unique 100:godGamer",
+                "games 5:easy:50:1 10:easy:50:2 25:medium:100:3 50:medium:100:4 100:hard:250:5 200:epic:600:6 300:epic:600:6 " +
+                    "500:legendary:1200:7 750:legendary:1200:7 1000:unique:2500:8 2000:unique:2500:8 5000:godGamer:5000:9 10000:godGamer:5000:9",
+                "totalHours 50:easy:50:1 100:easy:50:1 250:medium:100:2 500:medium:100:3 1000:hard:250:4 2500:hard:250:5 5000:epic:600:6 " +
+                    "10000:epic:600:6 20000:legendary:1200:7 50000:unique:2500:8 100000:godGamer:5000:9",
+                "completeGames 1:medium:100:1 3:hard:250:2 5:hard:250:3 10:epic:600:6 25:legendary:1200:7 50:unique:2500:8 100:godGamer:5000:9",
+                "dedicatedGames 1:medium:100:1 3:hard:250:2 5:hard:250:3 10:epic:600:6 25:legendary:1200:7 50:unique:2500:8 100:godGamer:5000:9",
             ],
-            goals.GroupBy(goal => Text(goal, "metric")).Select(group =>
-                $"{group.Key} {string.Join(' ', group.Select(goal => $"{goal.GetProperty("target").GetInt64()}:{Text(goal, "difficulty")}"))}"));
+            goals.Select(group => $"{Text(group, "id")} {string.Join(' ', Goals(group).Select(goal =>
+                $"{goal.GetProperty("target").GetInt64()}:{DifficultyOf(goal.GetProperty("xp").GetInt32())}:{goal.GetProperty("xp").GetInt32()}:{goal.GetProperty("tier").GetInt32()}"))}"));
+        Assert.Equal([19150, 10700, 9900, 9900], goals.Select(group => group.GetProperty("totalXp").GetInt32()));
+        Assert.All(goals, group => Assert.Equal((0L, 0, 0),
+            (group.GetProperty("value").GetInt64(), group.GetProperty("tier").GetInt32(), group.GetProperty("earnedXp").GetInt32())));
+    }
+
+    [Theory]
+    // Two goals in one tier: the first gives its XP at once, and the tier only comes with the second.
+    [InlineData("totalHours", 49, 0, 0)]
+    [InlineData("totalHours", 50, 0, 50)]
+    [InlineData("totalHours", 100, 1, 100)]
+    [InlineData("totalHours", 5000, 5, 1400)]
+    [InlineData("totalHours", 10_000, 6, 2000)]
+    [InlineData("totalHours", 100_000, 9, 10_700)]
+    [InlineData("games", 200, 5, 1150)]
+    [InlineData("games", 300, 6, 1750)]
+    // Tiers that a group does not have are skipped.
+    [InlineData("completeGames", 5, 3, 600)]
+    [InlineData("completeGames", 9, 3, 600)]
+    [InlineData("completeGames", 10, 6, 1200)]
+    [InlineData("dedicatedGames", 100, 9, 9900)]
+    public void The_tier_is_the_highest_with_all_its_goals_reached(string id, long value, int tier, int earnedXp)
+    {
+        var group = GeneralAchievementDto.From(id, value);
+
+        Assert.Equal((value, tier, earnedXp), (group.Value, group.Tier, group.EarnedXp));
+    }
+
+    [Fact]
+    public void Every_general_goal_gives_its_xp_and_tier_exactly_at_its_target()
+    {
+        // Target, tier and XP of the plan: easy 50, medium 100, hard 250, epic 600, legendary 1200, unique 2500, god gamer 5000.
+        (string Id, (long Target, int Tier, int Xp)[] Goals)[] plan =
+        [
+            ("games", [(5, 1, 50), (10, 2, 50), (25, 3, 100), (50, 4, 100), (100, 5, 250), (200, 6, 600), (300, 6, 600),
+                (500, 7, 1200), (750, 7, 1200), (1000, 8, 2500), (2000, 8, 2500), (5000, 9, 5000), (10_000, 9, 5000)]),
+            ("totalHours", [(50, 1, 50), (100, 1, 50), (250, 2, 100), (500, 3, 100), (1000, 4, 250), (2500, 5, 250), (5000, 6, 600),
+                (10_000, 6, 600), (20_000, 7, 1200), (50_000, 8, 2500), (100_000, 9, 5000)]),
+            ("completeGames", [(1, 1, 100), (3, 2, 250), (5, 3, 250), (10, 6, 600), (25, 7, 1200), (50, 8, 2500), (100, 9, 5000)]),
+            ("dedicatedGames", [(1, 1, 100), (3, 2, 250), (5, 3, 250), (10, 6, 600), (25, 7, 1200), (50, 8, 2500), (100, 9, 5000)]),
+        ];
+
+        foreach (var (id, goals) in plan)
+        {
+            var values = goals.SelectMany(goal => new[] { goal.Target - 1, goal.Target }).Append(0).Append(goals[^1].Target * 3);
+            foreach (var value in values)
+            {
+                // A tier is earned when the last of its goals is reached.
+                var tier = goals.GroupBy(goal => goal.Tier).Where(group => value >= group.Max(goal => goal.Target))
+                    .Select(group => group.Key).DefaultIfEmpty().Max();
+                var xp = goals.Where(goal => value >= goal.Target).Sum(goal => goal.Xp);
+                var actual = GeneralAchievementDto.From(id, value);
+
+                Assert.Equal((id, value, value, tier, xp), (id, value, actual.Value, actual.Tier, actual.EarnedXp));
+                Assert.Equal(goals, actual.Goals.Select(goal => (goal.Target, goal.Tier, goal.Xp)));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Xp_and_level_of_several_libraries_are_the_sum_of_the_reached_goals_and_removing_a_game_lowers_them()
+    {
+        var (small, large) = await SeedUsersAsync();
+        // Seeded straight in the database, so that the only XP is that of the general goals.
+        var games = await SeedGamesAsync(small, 10, 600);
+        await SeedGamesAsync(large, 25, 6000);
+
+        // Games 5 and 10, hours 50 and 100.
+        Assert.Equal((200L, 2), await XpAndLevelAsync(small));
+        // Games up to 25 (200), hours up to 2500 (800) and dedicated games up to 25 (2400).
+        Assert.Equal((3400L, 9), await XpAndLevelAsync(large));
+
+        using (var delete = CreateAuthorizedRequest(HttpMethod.Delete, $"/api/library/{games[0]}", small))
+        {
+            using var response = await Client.SendAsync(delete, Token);
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        }
+
+        // 9 games and 90 hours: the second goal of each is lost, and the tier of hours with it.
+        var lowered = await GroupAsync(small, "totalHours");
+        Assert.Equal((90L, 0, 50),
+            (lowered.GetProperty("value").GetInt64(), lowered.GetProperty("tier").GetInt32(), lowered.GetProperty("earnedXp").GetInt32()));
+        Assert.Equal((100L, 1), await XpAndLevelAsync(small));
+        Assert.Equal((3400L, 9), await XpAndLevelAsync(large));
+    }
+
+    private async Task<(long Xp, int Level)> XpAndLevelAsync(User user)
+    {
+        var progress = await ReadAsync(user, "/api/library/progress");
+        return (progress.GetProperty("xp").GetInt64(), progress.GetProperty("level").GetInt32());
     }
 
     [Fact]
@@ -181,8 +272,14 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
         Assert.Equal(0, await ValueOfAsync(other, "completeGames"));
 
         // A new achievement, as with a DLC, takes the game out.
+        var complete = await XpAsync(user);
         await SteamSetAsync(app, 1, firstTier: 3);
         Assert.Equal(1, await ValueOfAsync(user, "completeGames"));
+        // Still one complete game, so the goal of one stays.
+        Assert.Equal(complete, await XpAsync(user));
+        await SteamSetAsync(second, 1, firstTier: 2);
+        Assert.Equal(0, await ValueOfAsync(user, "completeGames"));
+        Assert.Equal(complete - 100, await XpAsync(user));
     }
 
     [Fact]
@@ -428,12 +525,12 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
             count = target;
             Assert.Equal(("done", target), await GoalAsync(user, "completeGames", target));
             Assert.Equal(("done", target), await GoalAsync(user, "dedicatedGames", target));
-            var next = (await GeneralAsync(user)).FirstOrDefault(goal => Text(goal, "metric") == "completeGames" && goal.GetProperty("target").GetInt64() > target);
-            Assert.True(next.ValueKind == JsonValueKind.Undefined || Text(next, "state") == "inProgress");
+            // The value is exactly the target, so the next goal is still to reach.
+            Assert.Equal(target, await ValueOfAsync(user, "completeGames"));
         }
 
         var progress = await ReadAsync(user, "/api/library/progress");
-        var general = (await GeneralAsync(user)).Where(goal => Text(goal, "state") == "done").Sum(goal => goal.GetProperty("xp").GetInt64());
+        var general = (await GeneralAsync(user)).Sum(group => group.GetProperty("earnedXp").GetInt64());
         // 100 medium achievements of Steam, each one once, and the goals.
         Assert.Equal(100 * 100 + general, progress.GetProperty("xp").GetInt64());
         Assert.Equal(PlayerLevel.From(100 * 100 + general).Level, progress.GetProperty("level").GetInt32());
@@ -585,10 +682,24 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
         await context.SaveChangesAsync(Token);
     }
 
-    private async Task<(string State, long Progress)> GoalAsync(User user, string metric, long target)
+    /// <summary>The state of one goal and the value of its group, which is not capped.</summary>
+    private async Task<(string State, long Value)> GoalAsync(User user, string metric, long target)
     {
-        var goal = (await GeneralAsync(user)).Single(candidate => Text(candidate, "metric") == metric && candidate.GetProperty("target").GetInt64() == target);
-        return (Text(goal, "state"), goal.GetProperty("progress").GetInt64());
+        var group = await GroupAsync(user, metric);
+        Assert.Single(Goals(group), goal => goal.GetProperty("target").GetInt64() == target);
+        var value = group.GetProperty("value").GetInt64();
+        return (value >= target ? "done" : value > 0 ? "inProgress" : "locked", value);
+    }
+
+    private async Task<JsonElement> GroupAsync(User user, string metric) =>
+        (await GeneralAsync(user)).Single(group => Text(group, "id") == metric);
+
+    private static IEnumerable<JsonElement> Goals(JsonElement group) => group.GetProperty("goals").EnumerateArray();
+
+    private static string DifficultyOf(int xp)
+    {
+        var difficulty = Enum.GetValues<AchievementDifficulty>().Single(candidate => AchievementXp.Of(candidate) == xp);
+        return JsonSerializer.Serialize(difficulty).Trim('"');
     }
 
     private async Task<(long Games, long Hours, long Complete, long Dedicated)> ValuesAsync(User user) => (
@@ -658,9 +769,7 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
     private async Task<List<JsonElement>> GeneralAsync(User user) =>
         (await ReadAsync(user, "/api/library/achievements/general")).EnumerateArray().ToList();
 
-    /// <summary>The progress of the last goal, which is the value while it is below the target.</summary>
-    private async Task<long> ValueOfAsync(User user, string metric) =>
-        (await GeneralAsync(user)).Last(goal => Text(goal, "metric") == metric).GetProperty("progress").GetInt64();
+    private async Task<long> ValueOfAsync(User user, string metric) => (await GroupAsync(user, metric)).GetProperty("value").GetInt64();
 
     private async Task<long> XpAsync(User user) => (await ReadAsync(user, "/api/library/progress")).GetProperty("xp").GetInt64();
 

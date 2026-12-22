@@ -1,12 +1,30 @@
+import { metricName } from "@/features/library/achievements"
 import { GENRES } from "@/features/library/options"
 import { formatNumber, hasText, t, tn } from "@/i18n"
 
-/** The tier is 0 without a medal, then 1 bronze, 2 silver, 3 gold, 4 platinum and 5 diamond. */
+/**
+ * The tier is 0 without a medal, then 1 bronze, 2 silver, 3 gold, 4 platinum, 5 diamond, 6 epic, 7 legendary, 8 unique
+ * and 9 god gamer. A medal has one goal for each tier, up to unique.
+ */
 export type Medal = { id: string; group: string; value: number; tier: number; goals: number[] }
+/** A general achievement can have two goals in one tier, and no goal in another. */
+export type Goal = { target: number; tier: number }
+export type General = { id: string; value: number; tier: number; goals: Goal[]; earnedXp: number; totalXp: number }
+/** What the list shows of a medal or of a general achievement. The id is that of the drawing of the chip. */
+export type Item = {
+  id: string; name: string; valueText: string; value: number; tier: number; goals: Goal[]
+  xp?: { earned: number; total: number }
+}
 
-export const TIERS = ["none", "bronze", "silver", "gold", "platinum", "diamond"]
+export const TIERS = ["none", "bronze", "silver", "gold", "platinum", "diamond", "epic", "legendary", "unique", "godGamer"]
 
 export const tierName = (tier: number) => t(`medals.tiers.${TIERS[tier]}`)
+/** God Gamer is a name and keeps its capitals. */
+export const tierInSentence = (tier: number) => (TIERS[tier] === "godGamer" ? tierName(tier) : tierName(tier).toLowerCase())
+
+/** The plain goals of a medal are its tiers in order. */
+export const goalsOf = (goals: (number | Goal)[]): Goal[] =>
+  goals.map((goal, index) => (typeof goal === "number" ? { target: goal, tier: index + 1 } : goal))
 
 /** A genre has a medal for the number of games, with the genre as id, and one for the hours. */
 export const genreMedal = (id: string) => {
@@ -26,6 +44,21 @@ export const medalValue = ({ id, value }: Pick<Medal, "id" | "value">) => {
   const key = `medals.values.${about ? (about.hours ? "genreHours" : "genre") : id}`
   return hasText(`${key}_other`) ? tn(key, value) : formatNumber(value)
 }
+
+export const medalItem = (medal: Medal): Item => ({
+  id: medal.id, name: medalName(medal.id), valueText: medalValue(medal), value: medal.value, tier: medal.tier, goals: goalsOf(medal.goals),
+})
+
+// Their ids can be those of medals, so they have their own names, units and drawings.
+const GENERAL_MOTIFS: Record<string, string> = { games: "games", totalHours: "hours", completeGames: "fullCard", dedicatedGames: "games100h" }
+
+export const generalItem = ({ id, value, tier, goals, earnedXp, totalXp }: General): Item => ({
+  id: GENERAL_MOTIFS[id] ?? id,
+  name: metricName(id),
+  valueText: hasText(`medals.generalValues.${id}_other`) ? tn(`medals.generalValues.${id}`, value) : formatNumber(value),
+  value, tier, goals,
+  xp: { earned: earnedXp, total: totalXp },
+})
 
 const GROUPS = [
   "library", "hours", "dedication", "eras", "achievements", "saves", "genres",

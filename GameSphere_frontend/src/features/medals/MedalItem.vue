@@ -3,28 +3,43 @@ import { computed } from "vue"
 import ProgressCells from "@/components/game/ProgressCells.vue"
 import { formatNumber, t } from "@/i18n"
 import MedalChip from "./MedalChip.vue"
-import { medalName, medalValue, tierName, type Medal } from "./medals"
+import { tierInSentence, tierName, type Goal, type Item } from "./medals"
 
-const props = defineProps<{ medal: Medal }>()
+const props = defineProps<{ item: Item }>()
 
-const isTop = computed(() => props.medal.tier >= props.medal.goals.length)
-/** The goal of the next tier, or the last one when there is no next. */
-const goal = computed(() => props.medal.goals[Math.min(props.medal.tier, props.medal.goals.length - 1)])
+const next = computed(() => props.item.goals.find((goal) => props.item.value < goal.target))
+/** The next goal, or the last one when there is no next. */
+const target = computed(() => (next.value ?? props.item.goals.at(-1)!).target)
+const nextText = computed(() => {
+  const goal = next.value
+  if (!goal) return t('medals.complete')
+  // With two goals in one tier, only the second one gives it.
+  const givesTier = goal === props.item.goals.filter(({ tier }) => tier === goal.tier).at(-1)
+  return t(givesTier ? 'medals.missing' : 'medals.missingStep', { tier: tierInSentence(goal.tier), goal: formatNumber(goal.target) })
+})
+const tiers = computed(() => {
+  const byTier = new Map<number, Goal[]>()
+  for (const goal of props.item.goals) byTier.set(goal.tier, [...(byTier.get(goal.tier) ?? []), goal])
+  return [...byTier]
+})
 </script>
 
 <template>
-  <li class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-6">
-    <MedalChip :medal="medal" />
+  <li class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-x-4 gap-y-1 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-x-6">
+    <MedalChip :medal="item" class="sm:row-span-2" />
     <div class="grid gap-1">
-      <h3 class="text-lg font-extrabold">{{ medalName(medal.id) }}</h3>
-      <p>{{ tierName(medal.tier) }}. {{ medalValue(medal) }}</p>
-      <ProgressCells class="my-1" :earned="isTop" :ratio="medal.value / goal" />
-      <p class="text-sm text-muted-foreground">
-        {{ isTop ? t('medals.complete') : t('medals.missing', { tier: tierName(medal.tier + 1).toLowerCase(), goal: formatNumber(goal) }) }}
-      </p>
-      <ol class="flex flex-wrap gap-x-4 text-sm" :aria-label="t('medals.goals')">
-        <li v-for="(step, index) in medal.goals" :key="step" :class="index >= medal.tier && 'text-muted-foreground'">{{ tierName(index + 1) }} <strong>{{ formatNumber(step) }}</strong></li>
-      </ol>
+      <h3 class="text-lg font-extrabold">{{ item.name }}</h3>
+      <p>{{ tierName(item.tier) }}. {{ item.valueText }}</p>
+      <ProgressCells class="my-1" :earned="!next" :ratio="item.value / target" />
+      <p class="text-sm text-muted-foreground">{{ nextText }}</p>
+      <p v-if="item.xp" class="text-sm font-semibold">{{ t('medals.xp', { earned: formatNumber(item.xp.earned), total: formatNumber(item.xp.total) }) }}</p>
     </div>
+    <!-- Under the chip too on narrow screens, where one column beside it would be too tall. -->
+    <ol class="col-span-2 flex flex-wrap gap-x-4 text-sm sm:col-span-1 sm:col-start-2" :aria-label="t('medals.goals')">
+      <li v-for="[tier, goals] in tiers" :key="tier" :class="item.value < goals.at(-1)!.target && 'text-muted-foreground'">
+        {{ tierName(tier) }}
+        <template v-for="(goal, index) in goals" :key="goal.target">{{ index ? ` ${t('medals.and')} ` : ' ' }}<strong :class="item.value >= goal.target && 'text-foreground'">{{ formatNumber(goal.target) }}</strong></template>
+      </li>
+    </ol>
   </li>
 </template>

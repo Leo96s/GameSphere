@@ -8,11 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { useRequest } from "@/composables/useRequest"
 import { t } from "@/i18n"
-import AchievementRow, { type Achievement } from "@/features/library/AchievementRow.vue"
-import { groupByMetric } from "@/features/library/achievements"
 import { errorMessage, getGeneralAchievements, getMedals } from "@/services/libraryService"
 import MedalItem from "./MedalItem.vue"
-import { closestMedals, groupMedals, type Medal } from "./medals"
+import { closestMedals, generalItem, groupMedals, medalItem, type General, type Medal } from "./medals"
 
 const request = useRequest((signal: AbortSignal) => getMedals(signal))
 const general = useRequest((signal: AbortSignal) => getGeneralAchievements(signal))
@@ -22,7 +20,8 @@ onUnmounted(() => {
   request.cancel()
   general.cancel()
 })
-const generalGroups = computed(() => groupByMetric((general.data.value ?? []) as Achievement[]))
+// The id of the achievement is kept as the key: that of the item is its drawing.
+const generalItems = computed(() => ((general.data.value ?? []) as General[]).map((entry) => ({ key: entry.id, item: generalItem(entry) })))
 
 const medals = computed<Medal[] | null>(() => request.data.value)
 const earned = computed(() => medals.value?.filter(({ tier }) => tier > 0).length ?? 0)
@@ -72,10 +71,28 @@ const shown = computed(() => inGroup.value
 
       <section v-if="closest.length" class="mt-8" aria-labelledby="closest">
         <h2 id="closest" class="text-2xl font-extrabold">{{ t('medals.closest') }}</h2>
-        <ul class="mt-4 grid gap-8 md:grid-cols-2 lg:grid-cols-3"><MedalItem v-for="medal in closest" :key="medal.id" :medal="medal" /></ul>
+        <ul class="mt-4 grid gap-8 md:grid-cols-2 lg:grid-cols-3"><MedalItem v-for="medal in closest" :key="medal.id" :item="medalItem(medal)" /></ul>
         <p v-for="id in closestHints" :key="id" class="mt-4 text-muted-foreground">{{ t(`medals.families.${id}`) }}: {{ t(`medals.${id}Hint`) }}</p>
       </section>
+    </template>
 
+    <!-- Not before the medals: "almost there" would then be put above what the person reads. -->
+    <section v-if="medals || request.error.value" class="mt-10" aria-labelledby="general">
+      <h2 id="general" class="text-2xl font-extrabold">{{ t('medals.general') }}</h2>
+      <p class="mt-1 text-muted-foreground">{{ t('medals.generalHint') }}</p>
+      <Notice v-if="general.error.value" variant="error" class="mt-4">
+        {{ errorMessage(general.error.value) }}
+        <template #action><Button variant="outline" @click="general.run()">{{ t('actions.retry') }}</Button></template>
+      </Notice>
+      <ul v-if="generalItems.length" class="mt-4 grid gap-x-12 gap-y-8 md:grid-cols-2"><MedalItem v-for="entry in generalItems" :key="entry.key" :item="entry.item" /></ul>
+      <div v-else-if="general.isSlow.value" class="mt-4" aria-busy="true">
+        <p class="sr-only" role="status">{{ t('common.loading') }}</p>
+        <Skeleton class="h-60" />
+      </div>
+    </section>
+
+    <!-- After the general ones, so that their answer does not push these down. -->
+    <template v-if="medals && (general.data.value || general.error.value)">
       <div class="mt-10 flex flex-wrap items-end justify-between gap-4 border-t pt-6">
         <div class="grid min-w-48 gap-1.5">
           <Label id="medals-group">{{ t('medals.group') }}</Label>
@@ -100,31 +117,13 @@ const shown = computed(() => inGroup.value
       <section v-for="item in shown" :key="item.id" class="mt-10" :aria-labelledby="`medals-${item.id}`">
         <h2 :id="`medals-${item.id}`" class="text-2xl font-extrabold">{{ t(`medals.families.${item.id}`) }}</h2>
         <p v-if="HINTED.includes(item.id)" class="mt-1 text-muted-foreground">{{ t(`medals.${item.id}Hint`) }}</p>
-        <ul class="mt-4 grid gap-x-12 gap-y-8 md:grid-cols-2"><MedalItem v-for="medal in item.medals" :key="medal.id" :medal="medal" /></ul>
+        <ul class="mt-4 grid gap-x-12 gap-y-8 md:grid-cols-2"><MedalItem v-for="medal in item.medals" :key="medal.id" :item="medalItem(medal)" /></ul>
       </section>
     </template>
-    <div v-else-if="request.isSlow.value" class="mt-10 grid gap-8 md:grid-cols-2" aria-busy="true">
+    <div v-else-if="request.isSlow.value || (medals && general.isSlow.value)" class="mt-10 grid gap-8 md:grid-cols-2" aria-busy="true">
       <p class="sr-only" role="status">{{ t('common.loading') }}</p>
       <Skeleton v-for="slot in 6" :key="slot" class="h-32" />
     </div>
 
-    <section class="mt-12" aria-labelledby="general">
-      <h2 id="general" class="text-2xl font-extrabold">{{ t('medals.general') }}</h2>
-      <p class="mt-1 text-muted-foreground">{{ t('medals.generalHint') }}</p>
-      <Notice v-if="general.error.value" variant="error" class="mt-4">
-        {{ errorMessage(general.error.value) }}
-        <template #action><Button variant="outline" @click="general.run()">{{ t('actions.retry') }}</Button></template>
-      </Notice>
-      <div v-if="generalGroups.length" class="mt-4 grid items-start gap-5 md:grid-cols-2">
-        <section v-for="group in generalGroups" :key="group.metric" class="rounded-lg border bg-card px-5 py-4">
-          <h3 class="flex items-baseline justify-between gap-3 text-lg font-extrabold">{{ group.name }}<span class="text-sm font-semibold whitespace-nowrap">{{ group.completed }} / {{ group.items.length }}</span></h3>
-          <ul class="divide-y"><AchievementRow v-for="item in group.items" :key="item.id" :achievement="item" /></ul>
-        </section>
-      </div>
-      <div v-else-if="general.isSlow.value" class="mt-4" aria-busy="true">
-        <p class="sr-only" role="status">{{ t('common.loading') }}</p>
-        <Skeleton class="h-60" />
-      </div>
-    </section>
   </section>
 </template>
