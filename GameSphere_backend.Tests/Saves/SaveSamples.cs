@@ -1,5 +1,7 @@
 #nullable enable
 
+using System;
+using System.Buffers.Binary;
 using System.Linq;
 using System.Text;
 
@@ -33,6 +35,16 @@ internal static class SaveSamples
           "DataVersion": 3955
         }
         """);
+
+    public static byte[] RedDeadRedemption2(string title, int payloadBytes = 64)
+    {
+        var content = new byte[0x110 + payloadBytes];
+        content[3] = 4;
+        Encoding.Unicode.GetBytes(title, content.AsSpan(4, 0x100));
+        BinaryPrimitives.WriteInt32BigEndian(content.AsSpan(0x104), 1_704_067_200);
+        content.AsSpan(0x110).Fill(0xA7);
+        return content;
+    }
 
     public static byte[] Dave(string json) =>
         Encoding.UTF8.GetBytes(json).Select((value, index) => (byte)(value ^ "GameData"[index % 8])).ToArray();

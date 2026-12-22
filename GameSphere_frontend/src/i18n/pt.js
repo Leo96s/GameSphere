@@ -145,6 +145,7 @@ export default {
   readers: {
     minecraft: 'estatísticas do Minecraft',
     'dave-the-diver': 'save do Dave the Diver',
+    'red-dead-redemption-2': 'save do Red Dead Redemption 2',
     json: 'contadores do ficheiro JSON',
   },
   metrics: {
@@ -195,6 +196,7 @@ export default {
     chests: 'Baús abertos',
     enchanted: 'Objetos encantados',
     playtime: 'Horas no mundo',
+    completion: 'Percentagem do jogo',
   },
   landing: {
     title: 'Cada jogo é um cartão de memória',
@@ -215,7 +217,7 @@ export default {
     },
     factTexts: {
       saves: 'Até 50 MB cada um, com as últimas 10 versões de cada jogo e 1 GB por conta.',
-      games: 'Podes juntar qualquer jogo. Hoje lemos os saves do Dave the Diver e do Minecraft Java. Os outros ficam guardados até os sabermos ler.',
+      games: 'Podes juntar qualquer jogo. Hoje lemos os saves do Dave the Diver, do Minecraft Java e do Red Dead Redemption 2. Os outros ficam guardados até os sabermos ler.',
       hours: 'Escritas por ti ou lidas de um ficheiro CSV ou JSON.',
       privacy: 'Só tu vês a tua biblioteca. Podes descarregar e apagar os teus saves quando quiseres.',
       notHere: 'Loja, descarga de jogos e edição de saves.',

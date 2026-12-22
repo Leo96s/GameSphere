@@ -60,13 +60,16 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 39. Se a pessoa pedir uma atualização, o sistema não deve voltar a pedir as conquistas de um jogo lido ou tentado há menos de 10 minutos, salvo se as horas dele mudaram. Um jogo cuja leitura semanal chegue dentro de 50 a 60 minutos também conta como recente, e é lido dentro dessa hora.
 40. Se a conta Steam for desligada ou trocada enquanto a Steam responde, então o sistema não deve gravar nada da conta anterior ao escolher um jogo, atualizar ou importar.
 12. Se nenhum leitor funcionar, então o sistema deve guardar o save, marcá-lo "leitor em falta" e relê-lo quando esse leitor existir.
+54. Quando recebe um save de PC do Red Dead Redemption 2, o sistema deve reconhecê-lo pelo conteúdo, com qualquer nome de ficheiro, e ler a última percentagem do título, arredondada para baixo.
+55. Se o save do Red Dead Redemption 2 estiver cortado ou o título não tiver uma percentagem entre 0 e 100, então o sistema deve guardá-lo sem progresso, marcado "leitor em falta".
 
 ### Conquistas e nível
 
-13. Quando chega o primeiro save legível de um jogo que ninguém tinha, o sistema deve sortear várias conquistas de save por cada dado que consegue medir, de fáceis a épicas e, nos dados sem um máximo conhecido (como blocos partidos, distância ou criaturas), também lendárias e únicas. Quanto mais informação o jogo tiver, mais conquistas recebe, sem número máximo.
-14. O sistema deve guardar esse conjunto e usá-lo para todas as pessoas que adicionarem o jogo, sem o voltar a sortear. As conquistas de horas não são sorteadas: seguem o critério 27.
+13. Quando chega o primeiro save legível de um jogo que ninguém tinha, o sistema deve sortear várias conquistas de save por cada dado que consegue medir, de fáceis a épicas e, nos dados sem um máximo conhecido (como blocos partidos, distância ou criaturas), também lendárias e únicas. Quanto mais informação o jogo tiver, mais conquistas recebe, sem número máximo. Os dados com metas fixas não são sorteados (critério 56).
+14. O sistema deve guardar esse conjunto e usá-lo para todas as pessoas que adicionarem o jogo, sem o voltar a sortear. As conquistas de horas e as da percentagem do Red Dead Redemption 2 não são sorteadas: seguem os critérios 27 e 56.
 21. Quando um save traz um dado nunca visto nesse jogo, o sistema deve acrescentar as conquistas de save desse dado, sem mudar as existentes. Quando uma escala ganha metas no fim, os conjuntos já criados recebem-nas, e quem as tinha passado num save guardado fica com elas, com a data do primeiro save que lá chegou.
 22. Se o save for de um jogo diferente do da ficha, então o sistema deve recusá-lo com o motivo.
+56. O sistema deve dar pela percentagem do Red Dead Redemption 2 as metas 10, 20, 30, 40, 50, 60, 70, 80, 90 e 100, iguais para todas as pessoas: até 30 fáceis, até 60 médias, até 90 difíceis e 100 épica.
 15. Quando um save é lido, o sistema deve atualizar o progresso e o estado: bloqueada, em curso ou concluída.
 16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade. As conquistas de save ficam sempre ganhas; as de horas seguem o critério 28 e as da Steam o critério 34.
 17. Se um save mais antigo for enviado, então o sistema deve manter as conquistas de save já ganhas. As conquistas de horas seguem as horas que contam (critério 28).
@@ -118,14 +121,14 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 ## Entregas da fase 1
 
 1. Biblioteca, saves, horas por formulário e ficheiro, leitores de Dave the Diver e Minecraft, conquistas, XP e nível.
-2. Steam, escolha entre horas divergentes, medalhas e Red Dead Redemption 2 (capítulo e percentagem primeiro).
+2. Steam, escolha entre horas divergentes, medalhas e Red Dead Redemption 2 (percentagem primeiro).
 
 ## Métricas de sucesso
 
 | Métrica | Valor actual | Alvo |
 |---|---|---|
 | Jogos com leitor próprio | 0 | 3 |
-| Conquistas por jogo com leitor próprio | 0 | Pelo menos 50 |
+| Conquistas por jogo com leitor próprio | 0 | Pelo menos 50 (10 no Red Dead Redemption 2, porque só se lê a percentagem) |
 | Progresso igual ao do jogo, nos saves de teste | n/d | 100% |
 
 ## Pressupostos aprovados
@@ -143,7 +146,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - Nem todos os saves são legíveis. O critério 10 define as alternativas; o progresso nunca é inventado.
 - Dave the Diver: confirmado em 21/12/2026 que o save é JSON ofuscado por XOR com uma chave fixa.
 - Minecraft: as estatísticas de cada mundo são JSON.
-- Red Dead Redemption 2: título legível (capítulo e percentagem); o resto parece cifrado em blocos de 16 bytes. Precisa de um teste de viabilidade. Se falhar, usa-se o título, a Steam e as horas.
+- Red Dead Redemption 2: o título do save de PC é legível e traz a última missão, a percentagem e a data, mas não o capítulo; o resto está cifrado em blocos de 16 bytes e não é lido. Só se confirmaram títulos em português e inglês.
 - Atualizações dos jogos podem partir leitores: cada leitor tem testes com saves de exemplo sem dados pessoais.
 - Um save pode ser editado. É aceitável enquanto tudo for privado; volta a ser avaliado com os perfis públicos.
 - A Steam só devolve jogos, horas e conquistas de perfis públicos.
@@ -174,3 +177,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 22/12/2026: a pedido do dono, ficha do jogo (critérios 43 a 49). Os detalhes deixam de se poder editar (nome, data, géneros, descrição e ligação ao catálogo); o estado passa para o topo, com quatro estados novos; e há review privada e imagem própria, que conta para a quota de 1 GB.
 - 22/12/2026: a pedido do dono, três dificuldades novas (lendária, única e God Gamer), percentagens da Steam e metas de horas reclassificadas uma vez (só sobem), metas lendárias e únicas nos dados sem máximo conhecido, mais metas gerais, dois tipos novos (jogos a 100% e jogos dedicados) e etiquetas de cor (critérios 13, 21, 31, 41 e 42). A medalha "Lendário" passa a "Épico".
 - 22/12/2026: a pedido do dono, as conquistas gerais passam a chips como os das medalhas, e há níveis novos depois de diamante: épico, lendário e único, mais God Gamer nas gerais (critérios 18 e 50 a 53). Nenhuma meta nem XP das gerais muda, as metas das medalhas até diamante ficam iguais e as medalhas continuam sem dar XP. O critério 42 passa a valer para as conquistas de um jogo e a escala de dificuldades, porque as gerais mostram o nível.
+- 22/12/2026: a pedido do dono, leitor do Red Dead Redemption 2 pela percentagem do jogo (critérios 54 a 56, com ajustes aos critérios 13 e 14: estas metas são fixas, sem sorteio). O capítulo fica de fora, porque não está no save. Uma ficha com o título do jogo, cujos saves tinham sido lidos como de um jogo desconhecido, aceita o save e troca as conquistas desses saves pelas do jogo; as horas e a Steam ficam (critério 22).

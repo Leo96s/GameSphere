@@ -2,7 +2,6 @@ using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Saves.Readers;
 using GameSphere_backend.Features.Shared;
-using GameSphere_backend.Features.Steam;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameSphere_backend.Features.Saves;
@@ -84,11 +83,7 @@ public sealed class SaveRereader(
                 return;
             }
 
-            // The game has its own reader now, so it leaves the achievements of the unknown game.
-            // The hour and Steam achievements do not come from saves, so they stay.
-            await context.EarnedAchievements.Where(earned => earned.LibraryEntryId == entry.Id && earned.GameAchievement!.Metric != HourLadder.Metric
-                && earned.GameAchievement.Metric != SteamAchievementSets.Metric).ExecuteDeleteAsync(cancellationToken);
-            entry.GameKey = null;
+            await achievements.LeaveUnknownGameAsync(entry, cancellationToken);
         }
 
         await achievements.ApplyAsync(entry, reading, save.UploadedAt, cancellationToken);

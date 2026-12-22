@@ -60,10 +60,20 @@ describe('achievements', () => {
     expect(rarityText(percent)).toBe(pt);
   });
 
+  it.each([
+    ['pt', 'save do Red Dead Redemption 2', 'Percentagem do jogo'],
+    ['en', 'Red Dead Redemption 2 save', 'Game completion (%)'],
+  ])('diz em %s o que se lê do Red Dead Redemption 2', (locale, reader, metric) => {
+    setLocale(locale);
+    expect(t('readers.red-dead-redemption-2')).toBe(reader);
+    expect(metricName('completion')).toBe(metric);
+    expect(t('landing.factTexts.games')).toContain('Red Dead Redemption 2');
+  });
+
   // The same list as SaveMetricKeys.cs.
   it.each(('fish species depth haul missions recipes recipeUpgrades photos mined debris crafted walked mobs jumps deaths playtime '
     + 'harpoon weaponHunts melee weapons collected blockKinds diamonds craftedKinds mobKinds dragons withers pickedUp toolsBroken '
-    + 'swum sailed ridden glided climbed damage sleeps trades bred fished chests enchanted raids').split(' '))('tem texto para %s', (metric) => {
+    + 'swum sailed ridden glided climbed damage sleeps trades bred fished chests enchanted raids completion').split(' '))('tem texto para %s', (metric) => {
     expect(hasText(`metrics.${metric}`), t(`metrics.${metric}`)).toBe(true);
   });
 });

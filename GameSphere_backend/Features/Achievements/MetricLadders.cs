@@ -13,6 +13,9 @@ public sealed record MetricLadder(long[] Easy, long[] Medium, long[] Hard, long[
             .Concat(Epic.Select(target => (AchievementDifficulty.Epic, target)))
             .Concat((Legendary ?? []).Select(target => (AchievementDifficulty.Legendary, target)))
             .Concat((Unique ?? []).Select(target => (AchievementDifficulty.Unique, target)));
+
+    /// <summary>The targets are used as written, without a draw.</summary>
+    public bool FixedTargets { get; init; }
 }
 
 /// <summary>
@@ -70,5 +73,8 @@ public static class MetricLadders
         [SaveMetricKeys.Chests] = new([10, 50, 150], [400, 1000], [2500, 5000], [12_000], [25_000], [60_000]),
         [SaveMetricKeys.Enchanted] = new([1, 5, 12], [25, 50], [100, 200], [400], [1000], [2500]),
         [SaveMetricKeys.PlayTime] = new([1, 5, 15], [30, 60, 100], [200, 350], [500, 1000], [2000], [5000]),
+
+        // Red Dead Redemption 2
+        [SaveMetricKeys.Completion] = new([10, 20, 30], [40, 50, 60], [70, 80, 90], [100]) { FixedTargets = true },
     };
 }

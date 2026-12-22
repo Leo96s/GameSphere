@@ -128,6 +128,17 @@ public sealed class AchievementService(
     public bool HasKnownGame(LibraryEntry entry) => entry.GameKey is { } key && gameKeys.IsKnownGame(key);
 
     /// <summary>
+    /// For a game that has its own reader now: it leaves the achievements of the unknown game. The hour and Steam
+    /// achievements do not come from saves, so they stay. Runs inside the transaction of the caller, with the entry tracked.
+    /// </summary>
+    public async Task LeaveUnknownGameAsync(LibraryEntry entry, CancellationToken cancellationToken)
+    {
+        await context.EarnedAchievements.Where(earned => earned.LibraryEntryId == entry.Id && earned.GameAchievement!.Metric != HourLadder.Metric
+            && earned.GameAchievement.Metric != SteamAchievementSets.Metric).ExecuteDeleteAsync(cancellationToken);
+        entry.GameKey = null;
+    }
+
+    /// <summary>
     /// Records what a save completes. Runs inside the transaction that stores the save, with the
     /// user locked and the entry tracked.
     /// </summary>

@@ -25,6 +25,7 @@ public static class SavesServiceCollectionExtensions
         // The order matters: the reader for any JSON is the last attempt.
         services.AddSingleton<ISaveReader, DaveTheDiverReader>();
         services.AddSingleton<ISaveReader, MinecraftStatsReader>();
+        services.AddSingleton<ISaveReader, RedDeadRedemption2Reader>();
         services.AddSingleton<ISaveReader, JsonCounterReader>();
         services.AddSingleton<SaveReaderCatalog>();
         services.AddScoped<SaveFileService>();
