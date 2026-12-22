@@ -1,4 +1,5 @@
 using GameSphere_backend.Features.Saves.Readers;
+using GameSphere_backend.Features.Saves.Readers.Automatic;
 using GameSphere_backend.Features.Shared;
 using Microsoft.Extensions.Options;
 
@@ -27,11 +28,11 @@ public static class SavesServiceCollectionExtensions
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<RedDeadRedemption2Options>, RedDeadRedemption2OptionsValidator>();
         services.AddSingleton<ISaveStorage, DiskSaveStorage>();
-        // The order matters: the reader for any JSON is the last attempt.
+        // The order matters: the automatic reader is the last attempt.
         services.AddSingleton<ISaveReader, DaveTheDiverReader>();
         services.AddSingleton<ISaveReader, MinecraftStatsReader>();
         services.AddSingleton<ISaveReader, RedDeadRedemption2Reader>();
-        services.AddSingleton<ISaveReader, JsonCounterReader>();
+        services.AddSingleton<ISaveReader, AutomaticReader>();
         services.AddSingleton<SaveReaderCatalog>();
         services.AddScoped<SaveFileService>();
         services.AddScoped<SaveRereader>();

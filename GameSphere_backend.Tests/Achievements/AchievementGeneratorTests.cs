@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Saves.Readers;
+using GameSphere_backend.Features.Saves.Readers.Automatic;
 using GameSphere_backend.Tests.Saves;
 using Xunit;
 
@@ -13,7 +14,7 @@ namespace GameSphere_backend.Tests.Achievements;
 
 public sealed class AchievementGeneratorTests
 {
-    private static readonly SaveReaderCatalog Catalog = new([new DaveTheDiverReader(), new MinecraftStatsReader(), new JsonCounterReader()]);
+    private static readonly SaveReaderCatalog Catalog = new([new DaveTheDiverReader(), new MinecraftStatsReader(), new AutomaticReader()]);
 
     private static IEnumerable<string> AllMetrics => typeof(SaveMetricKeys)
         .GetFields(BindingFlags.Public | BindingFlags.Static).Select(constant => (string)constant.GetRawConstantValue()!);
