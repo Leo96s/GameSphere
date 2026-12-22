@@ -19,7 +19,8 @@ public sealed class IgdbClient(IHttpClientFactory clients, IOptions<CatalogOptio
     private const int SearchResults = 10;
     // IGDB can put bundles and expansions before the game itself, so more results are read than shown.
     private const int SearchCandidates = 50;
-    private const string Fields = "fields name,summary,first_release_date,genres.name,themes.name,cover.image_id,game_modes.slug,dlcs.name,expansions.name;";
+    private const string Fields = "fields name,summary,first_release_date,genres.name,themes.name,cover.image_id,game_modes.slug,dlcs.name,expansions.name,"
+        + "genres.slug,themes.slug,player_perspectives.slug,collections,involved_companies.developer,involved_companies.company.country,total_rating,total_rating_count;";
     private static readonly Uri TokenAddress = new("https://id.twitch.tv/oauth2/token");
     private static readonly Uri GamesAddress = new("https://api.igdb.com/v4/games");
     private static readonly Uri ExternalGamesAddress = new("https://api.igdb.com/v4/external_games");

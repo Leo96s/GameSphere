@@ -1,4 +1,5 @@
 using GameSphere_backend.Features.Achievements;
+using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Library;
 
 namespace GameSphere_backend.Features.Medals;
@@ -45,7 +46,83 @@ public sealed record Medal(string Id, string Group, IReadOnlyList<int> Goals, Fu
             new(genre, "genres", [3, 8, 20, 50, 120], Count(game => game.Genres.Contains(genre))),
             new($"{genre}Hours", "genres", [25, 100, 300, 1000, 3000], Hours(game => game.Genres.Contains(genre))),
         }),
+
+        Common("shooter", "styles", "shooter"),
+        // Not "tactical": on IGDB nearly all of its games are shooters, and real strategy games also have "strategy".
+        Common("strategy", "styles",
+            "strategy", "real-time-strategy-rts", "turn-based-strategy-tbs", "4x-explore-expand-exploit-and-exterminate"),
+        Common("indie", "styles", "indie"),
+        Rare("racing", "styles", "racing"),
+        Rare("sport", "styles", "sport"),
+        Rare("fighting", "styles", "fighting"),
+        Rare("hackAndSlash", "styles", "hack-and-slash-beat-em-up"),
+        Rare("cards", "styles", "card-and-board-game"),
+        Rare("narrative", "styles", "visual-novel", "point-and-click"),
+        Rare("arcade", "styles", "arcade", "pinball"),
+
+        Common("openWorld", "settings", "open-world"),
+        Common("fantasy", "settings", "fantasy"),
+        Common("scienceFiction", "settings", "science-fiction"),
+        Common("horror", "settings", "horror"),
+        Common("sandbox", "settings", "sandbox"),
+        Rare("historical", "settings", "historical"),
+        Rare("stealth", "settings", "stealth"),
+        Rare("warfare", "settings", "warfare"),
+        Rare("drama", "settings", "drama"),
+        Rare("comedy", "settings", "comedy"),
+        Rare("mystery", "settings", "mystery"),
+        Rare("business", "settings", "business"),
+
+        new("solo", "modes", [5, 15, 40, 100, 250], Tagged("single-player")),
+        Common("multiplayer", "modes", "multiplayer"),
+        Common("coop", "modes", "co-operative"),
+        Rare("splitScreen", "modes", "split-screen"),
+        Rare("mmo", "modes", "massively-multiplayer-online-mmo"),
+        Rare("battleRoyale", "modes", "battle-royale"),
+
+        Common("firstPerson", "perspectives", "first-person"),
+        Common("thirdPerson", "perspectives", "third-person"),
+        Common("topDown", "perspectives", "bird-view-slash-isometric"),
+        Rare("sideView", "perspectives", "side-view"),
+        Rare("virtualReality", "perspectives", "virtual-reality"),
+
+        new("seriesFan", "series", [2, 3, 5, 8, 12], Most(traits => traits.Collections)),
+        // IGDB puts a series inside another, so two with exactly the same games of the library are one.
+        new("seriesCollector", "series", [1, 3, 8, 15, 30], facts => GamesBy(facts, traits => traits.Collections)
+            .Where(games => games.Count() >= 2).Select(games => string.Join(',', games)).Distinct().Count()),
+
+        new("studios", "studios", [5, 15, 40, 80, 150], Different(traits => traits.Developers)),
+        new("favouriteStudio", "studios", [2, 4, 7, 12, 20], Most(traits => traits.Developers)),
+        new("countries", "studios", [3, 7, 12, 18, 25], Different(traits => traits.Countries)),
+
+        new("rated80", "acclaimed", [3, 10, 25, 60, 150], Count(game => Acclaimed(game, 80))),
+        new("rated90", "acclaimed", [1, 3, 10, 25, 50], Count(game => Acclaimed(game, 90))),
     ];
+
+    private const int MinVotes = 10;
+
+    private static Medal Common(string id, string group, params string[] tags) => new(id, group, [3, 8, 20, 50, 120], Tagged(tags));
+
+    private static Medal Rare(string id, string group, params string[] tags) => new(id, group, [1, 4, 10, 25, 60], Tagged(tags));
+
+    /// <summary>Games with any of these IGDB tags.</summary>
+    private static Func<LibraryFacts, long> Tagged(params string[] tags) =>
+        Count(game => game.Traits?.Tags.Any(tag => tags.Contains(tag)) == true);
+
+    /// <summary>For each number of the traits, the games that have it, by their place in the library.</summary>
+    private static IEnumerable<IGrouping<int, int>> GamesBy(LibraryFacts facts, Func<CatalogTraits, IReadOnlyList<int>> numbers) =>
+        facts.Games
+            .SelectMany((game, index) => (game.Traits is { } traits ? numbers(traits) : []).Select(number => (number, index)))
+            .GroupBy(pair => pair.number, pair => pair.index);
+
+    private static Func<LibraryFacts, long> Different(Func<CatalogTraits, IReadOnlyList<int>> numbers) =>
+        facts => GamesBy(facts, numbers).Count();
+
+    private static Func<LibraryFacts, long> Most(Func<CatalogTraits, IReadOnlyList<int>> numbers) =>
+        facts => GamesBy(facts, numbers).Select(games => games.Count()).DefaultIfEmpty().Max();
+
+    private static bool Acclaimed(MedalGame game, double rating) =>
+        game.Traits is { Votes: >= MinVotes } traits && traits.Rating >= rating;
 
     private static Func<LibraryFacts, long> Count(Func<MedalGame, bool> counts) => facts => facts.Games.Count(counts);
 

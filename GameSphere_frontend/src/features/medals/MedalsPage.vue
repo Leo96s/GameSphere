@@ -27,6 +27,9 @@ const generalGroups = computed(() => groupByMetric((general.data.value ?? []) as
 const medals = computed<Medal[] | null>(() => request.data.value)
 const earned = computed(() => medals.value?.filter(({ tier }) => tier > 0).length ?? 0)
 const closest = computed(() => closestMedals(medals.value ?? []))
+// The groups with something to explain.
+const HINTED = ["dedication", "acclaimed"]
+const closestHints = computed(() => HINTED.filter((id) => closest.value.some((medal) => medal.group === id)))
 
 const group = ref("all")
 const state = ref("all")
@@ -70,7 +73,7 @@ const shown = computed(() => inGroup.value
       <section v-if="closest.length" class="mt-8" aria-labelledby="closest">
         <h2 id="closest" class="text-2xl font-extrabold">{{ t('medals.closest') }}</h2>
         <ul class="mt-4 grid gap-8 md:grid-cols-2 lg:grid-cols-3"><MedalItem v-for="medal in closest" :key="medal.id" :medal="medal" /></ul>
-        <p v-if="closest.some((medal) => medal.group === 'dedication')" class="mt-4 text-muted-foreground">{{ t('medals.families.dedication') }}: {{ t('medals.dedicationHint') }}</p>
+        <p v-for="id in closestHints" :key="id" class="mt-4 text-muted-foreground">{{ t(`medals.families.${id}`) }}: {{ t(`medals.${id}Hint`) }}</p>
       </section>
 
       <div class="mt-10 flex flex-wrap items-end justify-between gap-4 border-t pt-6">
@@ -96,7 +99,7 @@ const shown = computed(() => inGroup.value
       <p v-if="!shown.length" class="mt-8">{{ t('medals.noneInFilter') }}</p>
       <section v-for="item in shown" :key="item.id" class="mt-10" :aria-labelledby="`medals-${item.id}`">
         <h2 :id="`medals-${item.id}`" class="text-2xl font-extrabold">{{ t(`medals.families.${item.id}`) }}</h2>
-        <p v-if="item.id === 'dedication'" class="mt-1 text-muted-foreground">{{ t('medals.dedicationHint') }}</p>
+        <p v-if="HINTED.includes(item.id)" class="mt-1 text-muted-foreground">{{ t(`medals.${item.id}Hint`) }}</p>
         <ul class="mt-4 grid gap-x-12 gap-y-8 md:grid-cols-2"><MedalItem v-for="medal in item.medals" :key="medal.id" :medal="medal" /></ul>
       </section>
     </template>

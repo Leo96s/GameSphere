@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setLocale } from '@/i18n';
+import { setLocale, t } from '@/i18n';
+import chip from './MedalChip.vue?raw';
 import { bestMedals, closestMedals, groupMedals, medalName, medalValue, tierName } from './medals';
 
 const medal = (id, group, value, goals = [5, 15, 40, 100, 250]) => ({ id, group, value, goals, tier: goals.filter((goal) => value >= goal).length });
@@ -12,20 +13,59 @@ const ALL = [
   'before2000', 'years2000', 'years2010', 'years2020', 'achievements', 'hard', 'epic', 'fullCard', 'level', 'saves',
   ...GENRES.flatMap((genre) => [genre, `${genre}Hours`]),
 ];
+// The medals from the IGDB data, by group.
+const CATALOGUE = {
+  styles: ['shooter', 'strategy', 'indie', 'racing', 'sport', 'fighting', 'hackAndSlash', 'cards', 'narrative', 'arcade'],
+  settings: ['openWorld', 'fantasy', 'scienceFiction', 'horror', 'sandbox', 'historical', 'stealth', 'warfare', 'drama', 'comedy', 'mystery', 'business'],
+  modes: ['solo', 'multiplayer', 'coop', 'splitScreen', 'mmo', 'battleRoyale'],
+  perspectives: ['firstPerson', 'thirdPerson', 'topDown', 'sideView', 'virtualReality'],
+  series: ['seriesFan', 'seriesCollector'],
+  studios: ['studios', 'favouriteStudio', 'countries'],
+  acclaimed: ['rated80', 'rated90'],
+};
+ALL.push(...Object.values(CATALOGUE).flat());
+/** The drawings of the chip, read from its source. */
+const motifs = new Map([...chip.match(/const MOTIFS[^\n]*\{\n([\s\S]*?)\n\}/)[1].matchAll(/^\s*(\w+): "([^"]+)",$/gm)].map(([, id, path]) => [id, path]));
 
 describe('medals', () => {
   beforeEach(() => setLocale('en'));
 
-  it.each(['pt', 'en'])('tem nome e valor próprios para as 35 medalhas em %s', (language) => {
+  it.each(['pt', 'en'])('tem nome e valor próprios para as 75 medalhas em %s', (language) => {
     setLocale(language);
     const names = ALL.map(medalName);
 
-    expect(new Set(names).size).toBe(35);
+    expect(new Set(names).size).toBe(75);
     for (const id of ALL) {
       expect(names).not.toContain(id);
       expect(medalValue({ id, value: 2 })).not.toContain('medals.');
+      expect(medalValue({ id, value: 2 }), id).not.toBe('2');
     }
     for (let tier = 0; tier <= 5; tier += 1) expect(tierName(tier)).not.toContain('medals.');
+  });
+
+  it.each(['pt', 'en'])('tem singular para as 40 medalhas do IGDB em %s', (language) => {
+    setLocale(language);
+    const added = Object.values(CATALOGUE).flat();
+
+    expect(added).toHaveLength(40);
+    for (const id of added) {
+      expect(medalValue({ id, value: 1 }), id).toMatch(/^1 \S/);
+    }
+  });
+
+  it('tem um desenho diferente para cada medalha', () => {
+    const drawn = ALL.filter((id) => !id.endsWith('Hours') || id === 'endlessHours');
+
+    for (const id of drawn) expect(motifs.has(id), id).toBe(true);
+    for (const id of drawn) expect(drawn.filter((other) => motifs.get(other) === motifs.get(id)), id).toEqual([id]);
+  });
+
+  it.each(['pt', 'en'])('tem nome para os 14 grupos em %s', (language) => {
+    setLocale(language);
+    const groups = ['library', 'hours', 'dedication', 'eras', 'achievements', 'saves', 'genres', ...Object.keys(CATALOGUE)];
+
+    expect(groupMedals([...groups].reverse().map((group) => medal(group, group, 0))).map(({ id }) => id)).toEqual(groups);
+    for (const group of groups) expect(t(`medals.families.${group}`)).not.toContain('medals.');
   });
 
   it('mostra uma medalha e um grupo que ainda não conhece', () => {

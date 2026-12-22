@@ -500,6 +500,63 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
         Assert.Equal(goals.Count, await context.GameAchievements.CountAsync(goal => goal.Metric == HourLadder.Metric && goal.GameKey == key, Token));
     }
 
+    [Fact]
+    public async Task Traits_of_games_from_before_are_filled_after_a_failure_without_changing_goals_or_xp()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        _igdb.Games = $$"""[{"id":{{_gameId}},"name":"Before","genres":[{"slug":"shooter"}]}]""";
+        _igdb.Times = $$"""[{"game_id":{{_gameId}},"completely":72000}]""";
+        // IGDB fails on the lengths while the game is added: the traits came with the game and are kept.
+        _flaky.Mode = "fail";
+        var game = await CreateAsync(owner, "Before", _gameId);
+        Assert.Equal(["shooter"], (await TraitsAsync())!.Tags);
+        _flaky.Mode = "";
+        await RefreshAsync();
+        await HoursAsync(owner, game, 600);
+        // As the migration leaves the games that were already there.
+        await using (var context = CreateContext())
+        {
+            await context.Database.ExecuteSqlAsync($"""UPDATE "CatalogGames" SET "Traits" = NULL WHERE "Id" = {_gameId}""", Token);
+        }
+
+        var goals = await GoalsAsync(owner, game);
+        var done = await DoneAsync(owner, game);
+        var xp = await XpAsync(owner);
+        var earned = await EarnedAsync();
+        Assert.NotEmpty(done);
+        Assert.Equal(0, await ShootersAsync());
+
+        _igdb.NextGamesResponse = () => StubIgdbHandler.Json("{}", HttpStatusCode.InternalServerError);
+        await Assert.ThrowsAsync<CatalogUnavailableException>(RefreshAsync);
+        Assert.Null(await TraitsAsync());
+        Assert.Equal(0, await ShootersAsync());
+
+        await RefreshAsync();
+
+        Assert.Equal(1, await ShootersAsync());
+        Assert.Equal(goals, await GoalsAsync(owner, game));
+        Assert.Equal(done, await DoneAsync(owner, game));
+        Assert.Equal(xp, await XpAsync(owner));
+        Assert.Equal(earned, await EarnedAsync());
+
+        async Task<CatalogTraits?> TraitsAsync()
+        {
+            await using var context = CreateContext();
+            return (await context.CatalogGames.SingleAsync(known => known.Id == _gameId, Token)).Traits;
+        }
+
+        async Task<List<(int, DateTime)>> EarnedAsync()
+        {
+            await using var context = CreateContext();
+            return (await context.EarnedAchievements.Where(row => row.LibraryEntryId == game).OrderBy(row => row.GameAchievementId).ToListAsync(Token))
+                .Select(row => (row.GameAchievementId, row.EarnedAt)).ToList();
+        }
+
+        async Task<int> ShootersAsync() => Number(
+            (await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/library/medals"))).EnumerateArray()
+                .Single(medal => medal.GetProperty("id").GetString() == "shooter"), "value");
+    }
+
     private async Task RefreshAsync()
     {
         using var scope = Services.CreateScope();

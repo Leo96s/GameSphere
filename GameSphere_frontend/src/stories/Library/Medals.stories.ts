@@ -43,7 +43,7 @@ export const Earned: StoryObj = {
   render: page({ 'get /library/medals': { data: list([16, 1200, 12, 2, 8]) } }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('10 of 13 earned. They reflect everything you have done. They give no XP and can go down if you remove games.');
+    await canvas.findByText('10 of 13 earned. They reflect everything you have done. They give no XP and can go down if you remove games or if the IGDB data changes.');
     await canvas.findAllByText('Silver. 16 games in the library');
     await canvas.findAllByText('Gold. 1,200 hours played');
     await canvas.findAllByRole('heading', { name: 'RPG hours' });
@@ -53,6 +53,25 @@ export const Earned: StoryObj = {
     const achievements = within(canvas.getByRole('region', { name: 'General achievements' }));
     await achievements.findByRole('heading', { name: /Games played\s*1 \/ 2/ });
     achievements.getByText('16 / 25');
+  },
+};
+
+const everyGroup = [
+  ...list([16, 1200, 12, 2, 8]),
+  medal('years2010', 'eras', 4, [3, 8, 20, 50, 120]), medal('saves', 'saves', 1, [1, 3, 10, 25, 60]),
+  medal('shooter', 'styles', 9, [3, 8, 20, 50, 120]), medal('openWorld', 'settings', 3, [3, 8, 20, 50, 120]),
+  medal('coop', 'modes', 2, [3, 8, 20, 50, 120]), medal('firstPerson', 'perspectives', 21, [3, 8, 20, 50, 120]),
+  medal('seriesFan', 'series', 3, [2, 3, 5, 8, 12]), medal('countries', 'studios', 2, [3, 7, 12, 18, 25]),
+  medal('rated90', 'acclaimed', 0, [1, 3, 10, 25, 50]),
+];
+
+export const EveryGroup: StoryObj = {
+  render: page({ 'get /library/medals': { data: everyGroup } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const names = ['Library', 'Hours', 'Dedication', 'Eras', 'Achievements', 'Saves', 'Genres', 'Styles', 'Settings', 'Company', 'Perspective', 'Series', 'Studios', 'Acclaimed'];
+    for (const name of names) await canvas.findByRole('region', { name });
+    within(canvas.getByRole('region', { name: 'Acclaimed' })).getByText('Only games with 10 or more IGDB votes count.');
   },
 };
 

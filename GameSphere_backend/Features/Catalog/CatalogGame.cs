@@ -31,6 +31,9 @@ public sealed class CatalogGame
 
     public List<CatalogAddOn> AddOns { get; set; } = [];
 
+    /// <summary>Null until they are read.</summary>
+    public CatalogTraits? Traits { get; set; }
+
     /// <summary>Null until the length is asked for, also when there is none.</summary>
     public DateTime? LengthReadAt { get; set; }
 
@@ -52,5 +55,13 @@ public sealed class CatalogGameConfiguration : IEntityTypeConfiguration<CatalogG
             json => JsonSerializer.Deserialize<List<CatalogAddOn>>(json, JsonSerializerOptions.Default) ?? new(),
             new ValueComparer<List<CatalogAddOn>>(
                 (one, other) => one!.SequenceEqual(other!), addOns => addOns.Count, addOns => addOns.ToList()));
+        // Compared as text, because two records with equal lists are not equal.
+        builder.Property(game => game.Traits).HasColumnType("jsonb").HasConversion(
+            traits => CatalogTraits.ToJson(traits),
+            json => CatalogTraits.FromJson(json),
+            new ValueComparer<CatalogTraits?>(
+                (one, other) => CatalogTraits.ToJson(one) == CatalogTraits.ToJson(other),
+                traits => CatalogTraits.ToJson(traits).GetHashCode(),
+                traits => traits == null ? null : CatalogTraits.FromJson(CatalogTraits.ToJson(traits))));
     }
 }

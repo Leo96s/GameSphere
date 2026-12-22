@@ -27,7 +27,10 @@ export const medalValue = ({ id, value }: Pick<Medal, "id" | "value">) => {
   return hasText(`${key}_other`) ? tn(key, value) : formatNumber(value)
 }
 
-const GROUPS = ["library", "hours", "dedication", "eras", "achievements", "saves", "genres"]
+const GROUPS = [
+  "library", "hours", "dedication", "eras", "achievements", "saves", "genres",
+  "styles", "settings", "modes", "perspectives", "series", "studios", "acclaimed",
+]
 const groupOf = ({ group }: Medal) => (GROUPS.includes(group) ? group : "other")
 
 export const groupMedals = (medals: Medal[]) => [...GROUPS, "other"]

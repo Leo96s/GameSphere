@@ -114,6 +114,9 @@ namespace GameSphere_backend.Migrations
                     b.Property<int?>("StoryMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Traits")
+                        .HasColumnType("jsonb");
+
                     b.HasKey("Id");
 
                     b.HasIndex("RefreshedAt");

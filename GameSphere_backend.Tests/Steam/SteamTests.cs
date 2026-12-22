@@ -245,7 +245,7 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         var (owner, other) = await SeedUsersAsync();
         await CreateGameAsync(owner, "Celeste");
         _steam.Games = [(1868140, "DAVE THE DIVER™", 2460), (504230, "Celeste", 1200), (7, "Only on Steam", 0), (10, "Not chosen", 5)];
-        _igdb.Games = """[{"uid":"1868140","game":{"id":900001,"name":"Dave the Diver","summary":"Sushi.","first_release_date":1687910400,"genres":[{"name":"Adventure"}],"cover":{"image_id":"abc12"}}},{"uid":"x"}]""";
+        _igdb.Games = """[{"uid":"1868140","game":{"id":900001,"name":"Dave the Diver","summary":"Sushi.","first_release_date":1687910400,"genres":[{"name":"Adventure","slug":"adventure"}],"cover":{"image_id":"abc12"},"collections":[5]}},{"uid":"x"}]""";
         await LinkAsync(owner);
         var listed = (await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/steam/games"))).EnumerateArray()
             .Where(game => game.GetProperty("isInLibrary").GetBoolean()).Select(game => game.GetProperty("appId").GetInt32());
@@ -261,6 +261,14 @@ public sealed class SteamTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         AssertPlayTime(games[1], 2460, "steam", ("steam", 2460));
         AssertPlayTime(games[2], 0, "steam", ("steam", 0));
         Assert.Contains("\"1868140\"", Assert.Single(_igdb.Queries));
+        Assert.Contains(",game.involved_companies.company.country,", _igdb.Queries[0]);
+        await using (var context = CreateContext())
+        {
+            var traits = (await context.CatalogGames.SingleAsync(game => game.Id == 900001, Token)).Traits!;
+            Assert.Equal(["adventure"], traits.Tags);
+            Assert.Equal([5], traits.Collections);
+        }
+
         Assert.Equal(0, (await ReadAsync(await SendAsync(other, HttpMethod.Get, "/api/library"))).GetProperty("total").GetInt32());
 
         // Sending the same choice again adds nothing.

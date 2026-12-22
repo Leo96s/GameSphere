@@ -78,8 +78,9 @@ public sealed class CatalogService(AppDbContext context, CatalogCache catalog, I
             // Two people can choose the same new game at the same time.
             await context.Database.ExecuteSqlAsync(
                 $"""
-                INSERT INTO "CatalogGames" ("Id", "CoverImageId", "RefreshedAt", "IsEndless")
-                VALUES ({details.Id}, {details.CoverImageId}, {clock.GetUtcNow().UtcDateTime}, {details.IsEndless}) ON CONFLICT ("Id") DO NOTHING
+                INSERT INTO "CatalogGames" ("Id", "CoverImageId", "RefreshedAt", "IsEndless", "Traits")
+                VALUES ({details.Id}, {details.CoverImageId}, {clock.GetUtcNow().UtcDateTime}, {details.IsEndless},
+                    CAST({CatalogTraits.ToJson(details.Traits)} AS jsonb)) ON CONFLICT ("Id") DO NOTHING
                 """,
                 cancellationToken);
         }

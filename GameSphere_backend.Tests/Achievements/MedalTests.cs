@@ -38,7 +38,7 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
 
         var medals = await MedalsAsync(user);
 
-        Assert.Equal(35, medals.Count);
+        Assert.Equal(75, medals.Count);
         Assert.All(medals.Values, medal =>
         {
             // Every account starts at level 1.
@@ -113,8 +113,11 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         var groups = (await ReadAsync(user, "/api/library/medals")).EnumerateArray()
             .Select(medal => medal.GetProperty("group").GetString()).ToList();
 
-        Assert.Equal(["library", "hours", "dedication", "eras", "achievements", "saves", "genres"], groups.Distinct());
-        Assert.Equal([3, 6, 2, 4, 5, 1, 14], groups.GroupBy(group => group).Select(group => group.Count()));
+        Assert.Equal(
+            ["library", "hours", "dedication", "eras", "achievements", "saves", "genres",
+                "styles", "settings", "modes", "perspectives", "series", "studios", "acclaimed"],
+            groups.Distinct());
+        Assert.Equal([3, 6, 2, 4, 5, 1, 14, 10, 12, 6, 5, 2, 3, 2], groups.GroupBy(group => group).Select(group => group.Count()));
     }
 
     [Fact]
@@ -189,7 +192,7 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
     }
 
     [Fact]
-    public void The_35_medals_have_the_groups_and_goals_of_the_plan()
+    public void The_75_medals_have_the_groups_and_goals_of_the_plan()
     {
         string[] expected =
         [
@@ -205,6 +208,15 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
             {
                 $"{genre} genres 3,8,20,50,120", $"{genre}Hours genres 25,100,300,1000,3000",
             }),
+            .. Common("styles", "shooter", "strategy", "indie"),
+            .. Rare("styles", "racing", "sport", "fighting", "hackAndSlash", "cards", "narrative", "arcade"),
+            .. Common("settings", "openWorld", "fantasy", "scienceFiction", "horror", "sandbox"),
+            .. Rare("settings", "historical", "stealth", "warfare", "drama", "comedy", "mystery", "business"),
+            "solo modes 5,15,40,100,250", .. Common("modes", "multiplayer", "coop"), .. Rare("modes", "splitScreen", "mmo", "battleRoyale"),
+            .. Common("perspectives", "firstPerson", "thirdPerson", "topDown"), .. Rare("perspectives", "sideView", "virtualReality"),
+            "seriesFan series 2,3,5,8,12", "seriesCollector series 1,3,8,15,30",
+            "studios studios 5,15,40,80,150", "favouriteStudio studios 2,4,7,12,20", "countries studios 3,7,12,18,25",
+            "rated80 acclaimed 3,10,25,60,150", "rated90 acclaimed 1,3,10,25,50",
         ];
 
         Assert.Equal(expected, Medal.All.Select(medal => $"{medal.Id} {medal.Group} {string.Join(',', medal.Goals)}"));
@@ -434,6 +446,207 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("shooter", "shooter")]
+    [InlineData("strategy", "strategy real-time-strategy-rts turn-based-strategy-tbs 4x-explore-expand-exploit-and-exterminate")]
+    [InlineData("indie", "indie")]
+    [InlineData("racing", "racing")]
+    [InlineData("sport", "sport")]
+    [InlineData("fighting", "fighting")]
+    [InlineData("hackAndSlash", "hack-and-slash-beat-em-up")]
+    [InlineData("cards", "card-and-board-game")]
+    [InlineData("narrative", "visual-novel point-and-click")]
+    [InlineData("arcade", "arcade pinball")]
+    [InlineData("openWorld", "open-world")]
+    [InlineData("fantasy", "fantasy")]
+    [InlineData("scienceFiction", "science-fiction")]
+    [InlineData("horror", "horror")]
+    [InlineData("sandbox", "sandbox")]
+    [InlineData("historical", "historical")]
+    [InlineData("stealth", "stealth")]
+    [InlineData("warfare", "warfare")]
+    [InlineData("drama", "drama")]
+    [InlineData("comedy", "comedy")]
+    [InlineData("mystery", "mystery")]
+    [InlineData("business", "business")]
+    [InlineData("solo", "single-player")]
+    [InlineData("multiplayer", "multiplayer")]
+    [InlineData("coop", "co-operative")]
+    [InlineData("splitScreen", "split-screen")]
+    [InlineData("mmo", "massively-multiplayer-online-mmo")]
+    [InlineData("battleRoyale", "battle-royale")]
+    [InlineData("firstPerson", "first-person")]
+    [InlineData("thirdPerson", "third-person")]
+    [InlineData("topDown", "bird-view-slash-isometric")]
+    [InlineData("sideView", "side-view")]
+    [InlineData("virtualReality", "virtual-reality")]
+    public void A_game_with_any_of_the_tags_counts_once(string id, string slugs)
+    {
+        var tags = slugs.Split(' ');
+
+        Assert.All(tags, tag => Assert.Equal(1, ValueOf(id, Traits(new() { Tags = [tag] }))));
+        Assert.Equal(1, ValueOf(id, Traits(new() { Tags = tags })));
+        Assert.Equal(0, ValueOf(id, Traits(new() { Tags = ["something-else"] }), Traits(new()), Game()));
+    }
+
+    [Theory]
+    [InlineData("shooter tactical", 0)]
+    [InlineData("tactical strategy", 1)]
+    public void Tactical_alone_does_not_make_a_game_strategy(string slugs, long value) =>
+        Assert.Equal(value, ValueOf("strategy", Traits(new() { Tags = slugs.Split(' ') })));
+
+    [Fact]
+    public void Series_of_the_same_games_count_once_for_the_collector()
+    {
+        // 1 is Red Dead and 2 is Red Dead Redemption inside it: with the same games, they are one series.
+        var redemption = Traits(new() { Collections = [1, 2] });
+
+        Assert.Equal((0L, 0L), Series());
+        Assert.Equal((1L, 0L), Series(redemption, Game()));
+        Assert.Equal((2L, 1L), Series(redemption, redemption));
+        // Another game only in the outer series makes the two different.
+        Assert.Equal((3L, 2L), Series(redemption, redemption, Traits(new() { Collections = [1] })));
+        Assert.Equal((2L, 2L), Series(redemption, redemption, Traits(new() { Collections = [3] }), Traits(new() { Collections = [3, 4] })));
+
+        (long, long) Series(params MedalGame[] games) => (ValueOf("seriesFan", games), ValueOf("seriesCollector", games));
+    }
+
+    [Fact]
+    public void Studios_and_countries_count_once_and_the_favourite_is_the_one_with_most_games()
+    {
+        MedalGame[] games =
+        [
+            Traits(new() { Developers = [10, 11], Countries = [620] }),
+            Traits(new() { Developers = [10], Countries = [620, 392] }),
+            Traits(new() { Developers = [12] }),
+            Game(),
+        ];
+
+        Assert.Equal((3L, 2L, 2L), (ValueOf("studios", games), ValueOf("favouriteStudio", games), ValueOf("countries", games)));
+        Assert.Equal((0L, 0L, 0L), (ValueOf("studios", Game()), ValueOf("favouriteStudio", Game()), ValueOf("countries", Game())));
+        Assert.Equal(1, ValueOf("favouriteStudio", games[2]));
+    }
+
+    [Theory]
+    [InlineData(79.9, 10, 0, 0)]
+    [InlineData(80.0, 9, 0, 0)]
+    [InlineData(80.0, 10, 1, 0)]
+    [InlineData(89.9, 10, 1, 0)]
+    [InlineData(90.0, 9, 0, 0)]
+    [InlineData(90.0, 10, 1, 1)]
+    [InlineData(null, 100, 0, 0)]
+    public void Acclaim_needs_enough_votes_and_is_not_rounded(double? rating, int votes, int rated80, int rated90)
+    {
+        var game = Traits(new() { Rating = rating, Votes = votes });
+
+        Assert.Equal((rated80, rated90), (ValueOf("rated80", game), ValueOf("rated90", game)));
+    }
+
+    [Fact]
+    public async Task Catalogue_traits_count_once_per_game_and_only_for_their_owner()
+    {
+        var (owner, other) = await SeedUsersAsync();
+        var catalog = await AddCatalogGameAsync(story: 600, complete: 3000, traits: new()
+        {
+            Tags = ["shooter", "open-world", "single-player", "first-person"], Collections = [7],
+            Developers = [3], Countries = [620], Rating = 95, Votes = 10,
+        });
+        var first = await CreateGameAsync(owner, "Doom");
+        await LinkAsync(first, catalog, null, GameStatus.Playing);
+        await LinkAsync(await CreateGameAsync(owner, "Copy"), catalog, null, GameStatus.Playing);
+        // Written by hand, with the same title as a game of the catalogue.
+        await CreateGameAsync(owner, "DOOM!");
+        await CreateGameAsync(owner, "Without traits");
+        await LinkAsync(await CreateGameAsync(owner, "Never read"), await AddCatalogGameAsync(story: 600, complete: 3000), null, GameStatus.Playing);
+
+        var medals = await MedalsAsync(owner);
+
+        Assert.Equal(3L, State(medals["games"]).Value);
+        Assert.All(
+            ["shooter", "openWorld", "solo", "firstPerson", "seriesFan", "studios", "favouriteStudio", "countries", "rated80", "rated90"],
+            id => Assert.Equal((id, 1L), (id, State(medals[id]).Value)));
+        Assert.Equal(0L, State(medals["seriesCollector"]).Value);
+        Assert.All((await MedalsAsync(other)).Where(medal => medal.Key != "level"), medal => Assert.Equal(0L, State(medal.Value).Value));
+    }
+
+    [Fact]
+    public void Each_catalogue_medal_counts_up_to_exactly_each_of_its_goals()
+    {
+        var medals = Medal.All.SkipWhile(medal => medal.Group != "styles").ToList();
+
+        Assert.Equal(40, medals.Count);
+        Assert.All(medals, medal =>
+        {
+            for (var index = 0; index < 5; index++)
+            {
+                foreach (var (count, tier) in new[] { (medal.Goals[index] - 1, index), (medal.Goals[index], index + 1) })
+                {
+                    var value = ValueOf(medal.Id, LibraryWith(medal.Id, count));
+
+                    Assert.Equal((medal.Id, (long)count, tier), (medal.Id, value, MedalDto.From(medal, value).Tier));
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public void Series_that_share_only_some_games_are_two_for_the_collector()
+    {
+        MedalGame[] games =
+        [
+            Traits(new() { Collections = [1] }),
+            Traits(new() { Collections = [1, 2] }),
+            Traits(new() { Collections = [2] }),
+        ];
+
+        Assert.Equal((2L, 2L), (ValueOf("seriesFan", games), ValueOf("seriesCollector", games)));
+    }
+
+    /// <summary>A library in which the medal of the catalogue counts exactly this much.</summary>
+    private static MedalGame[] LibraryWith(string id, int count)
+    {
+        var numbers = Enumerable.Range(1, count);
+        return id switch
+        {
+            "seriesFan" => numbers.Select(_ => Traits(new() { Collections = [1] })).ToArray(),
+            "seriesCollector" => numbers.SelectMany(number => Enumerable.Repeat(Traits(new() { Collections = [number] }), 2)).ToArray(),
+            "studios" => numbers.Select(number => Traits(new() { Developers = [number] })).ToArray(),
+            "favouriteStudio" => numbers.Select(_ => Traits(new() { Developers = [1] })).ToArray(),
+            "countries" => numbers.Select(number => Traits(new() { Countries = [number] })).ToArray(),
+            "rated80" => numbers.Select(_ => Traits(new() { Rating = 80, Votes = 10 })).ToArray(),
+            "rated90" => numbers.Select(_ => Traits(new() { Rating = 90, Votes = 10 })).ToArray(),
+            _ => numbers.Select(_ => Traits(new() { Tags = [TagOf(id)] })).ToArray(),
+        };
+    }
+
+    private static string TagOf(string id) => id switch
+    {
+        "shooter" or "strategy" or "indie" or "racing" or "sport" or "fighting" or "fantasy" or "horror" or "sandbox"
+            or "historical" or "stealth" or "warfare" or "drama" or "comedy" or "mystery" or "business" or "multiplayer" or "arcade" => id,
+        "hackAndSlash" => "hack-and-slash-beat-em-up",
+        "cards" => "card-and-board-game",
+        "narrative" => "visual-novel",
+        "openWorld" => "open-world",
+        "scienceFiction" => "science-fiction",
+        "solo" => "single-player",
+        "coop" => "co-operative",
+        "splitScreen" => "split-screen",
+        "mmo" => "massively-multiplayer-online-mmo",
+        "battleRoyale" => "battle-royale",
+        "firstPerson" => "first-person",
+        "thirdPerson" => "third-person",
+        "topDown" => "bird-view-slash-isometric",
+        "sideView" => "side-view",
+        "virtualReality" => "virtual-reality",
+        _ => throw new ArgumentOutOfRangeException(nameof(id), id, "No tag for this medal."),
+    };
+
+    private static IEnumerable<string> Common(string group, params string[] ids) => ids.Select(id => $"{id} {group} 3,8,20,50,120");
+
+    private static IEnumerable<string> Rare(string group, params string[] ids) => ids.Select(id => $"{id} {group} 1,4,10,25,60");
+
+    private static MedalGame Traits(CatalogTraits traits) => Game() with { Traits = traits };
+
     /// <summary>A Minecraft world with every statistic far above the highest goal.</summary>
     private static string EverythingDone()
     {
@@ -462,12 +675,12 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
     private static long ValueOf(string id, params MedalGame[] games) =>
         Medal.All.Single(medal => medal.Id == id).Value(new LibraryFacts(games, new Dictionary<AchievementDifficulty, int>(), 1));
 
-    private async Task<int> AddCatalogGameAsync(int story, int complete, bool isEndless = false)
+    private async Task<int> AddCatalogGameAsync(int story, int complete, bool isEndless = false, CatalogTraits? traits = null)
     {
         await using var context = CreateContext();
         var game = new CatalogGame
         {
-            Id = Random.Shared.Next(1, int.MaxValue), StoryMinutes = story, CompleteMinutes = complete, IsEndless = isEndless,
+            Id = Random.Shared.Next(1, int.MaxValue), StoryMinutes = story, CompleteMinutes = complete, IsEndless = isEndless, Traits = traits,
             RefreshedAt = DateTime.UtcNow, LengthReadAt = DateTime.UtcNow,
         };
         context.CatalogGames.Add(game);
