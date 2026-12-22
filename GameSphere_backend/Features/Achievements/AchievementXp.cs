@@ -8,6 +8,9 @@ public static class AchievementXp
         AchievementDifficulty.Medium => 100,
         AchievementDifficulty.Hard => 250,
         AchievementDifficulty.Epic => 600,
+        AchievementDifficulty.Legendary => 1200,
+        AchievementDifficulty.Unique => 2500,
+        AchievementDifficulty.GodGamer => 5000,
         _ => throw new ArgumentOutOfRangeException(nameof(difficulty)),
     };
 }

@@ -55,9 +55,11 @@ const closest = computed(() => closestToDone(props.items))
         <h2 id="steam-achievements" class="text-xl font-extrabold">{{ t('game.steamTitle') }}</h2>
         <span class="text-sm font-semibold whitespace-nowrap">{{ formatNumber(steamDone) }} / {{ formatNumber(steam.length) }}</span>
       </div>
+      <!-- Rows off the screen are not drawn, so that thousands of chips do not animate. -->
       <ul ref="steamList" class="grid grid-cols-1 gap-x-8 md:grid-cols-2 lg:grid-cols-3">
         <AchievementRow
-          v-for="(item, index) in steamShown" :key="item.id" :achievement="item" class="border-b"
+          v-for="(item, index) in steamShown" :key="item.id" :achievement="item"
+          class="border-b [contain-intrinsic-size:auto_8rem] [content-visibility:auto]"
           :tabindex="index === FIRST_SHOWN ? -1 : undefined"
         />
       </ul>

@@ -11,11 +11,18 @@ public static class AchievementGenerator
     public static IReadOnlyList<GameAchievement> Generate(string gameKey, IEnumerable<string> metrics, Random random) =>
         metrics.Where(MetricLadders.All.ContainsKey).SelectMany(metric => Draw(gameKey, metric, random)).ToList();
 
-    private static IEnumerable<GameAchievement> Draw(string gameKey, string metric, Random random)
+    /// <summary>The last steps that a stored set does not have yet, after those it has.</summary>
+    public static IReadOnlyList<GameAchievement> Extend(string gameKey, IEnumerable<GameAchievement> stored, Random random) =>
+        stored.Where(achievement => MetricLadders.All.ContainsKey(achievement.Metric))
+            .GroupBy(achievement => achievement.Metric)
+            .SelectMany(group => Draw(gameKey, group.Key, random, group.MaxBy(achievement => achievement.Tier)))
+            .ToList();
+
+    private static IEnumerable<GameAchievement> Draw(string gameKey, string metric, Random random, GameAchievement? last = null)
     {
-        var tier = 0;
-        long previous = 0;
-        foreach (var (difficulty, highest) in MetricLadders.All[metric].Steps)
+        var tier = last?.Tier ?? 0;
+        var previous = last?.Target ?? 0;
+        foreach (var (difficulty, highest) in MetricLadders.All[metric].Steps.Skip(tier))
         {
             // Never above the highest target, and always above the achievement before it.
             var target = Math.Max(previous + 1, Round(highest * Variations[random.Next(Variations.Length)]));

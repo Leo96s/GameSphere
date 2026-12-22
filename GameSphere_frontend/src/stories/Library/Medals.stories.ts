@@ -48,7 +48,7 @@ export const Earned: StoryObj = {
     await canvas.findAllByText('Gold. 1,200 hours played');
     await canvas.findAllByRole('heading', { name: 'RPG hours' });
     await canvas.findAllByText('Next: gold, at 40');
-    await canvas.findAllByText('Not earned. 2 hard or epic achievements');
+    await canvas.findAllByText('Not earned. 2 achievements, hard or above');
     expect(canvas.getByRole('heading', { name: 'Survival' })).toBeInTheDocument();
     const achievements = within(canvas.getByRole('region', { name: 'General achievements' }));
     await achievements.findByRole('heading', { name: /Games played\s*1 \/ 2/ });

@@ -125,7 +125,7 @@ public sealed partial class SteamTests
         await ReadAchievementsAsync(owner);
         await ReadAchievementsAsync(owner);
 
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
         Assert.Equal(1, _steam.Count("GetPlayerAchievements", broken));
         Assert.Equal(1, _steam.Count("GetPlayerAchievements", noStats));
         _clock.Offset += TimeSpan.FromMinutes(61);
@@ -155,7 +155,7 @@ public sealed partial class SteamTests
         await ReadAchievementsAsync(owner);
 
         Assert.Equal("done", Assert.Single(await SteamItemsAsync(owner, game)).GetProperty("state").GetString());
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed partial class SteamTests
 
         var items = await SteamItemsAsync(owner, game);
         Assert.Equal(["a english", "new english", "late english"], items.Select(item => item.GetProperty("steam").GetProperty("name").GetProperty("en").GetString()));
-        Assert.Equal(["easy", "epic", "medium"], items.Select(item => item.GetProperty("difficulty").GetString()));
+        Assert.Equal(["easy", "legendary", "medium"], items.Select(item => item.GetProperty("difficulty").GetString()));
         Assert.Equal(before.GetProperty("id").GetInt32(), items[0].GetProperty("id").GetInt32());
         Assert.Equal(2, items[0].GetProperty("steam").GetProperty("percent").GetDouble());
         Assert.Equal("done", items[1].GetProperty("state").GetString());
@@ -247,13 +247,13 @@ public sealed partial class SteamTests
         Unlock(second, ("a", Unlocked));
         var game = await LinkedGameAsync(owner, first);
         await ReadAchievementsAsync(owner);
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
 
         _steam.Games = [(first, $"G{first}", 1), (second, $"G{second}", 1)];
         await ReadAsync(await ChooseGameAsync(owner, game, second));
         Assert.Equal(0, await XpAsync(owner));
         await ReadAchievementsAsync(owner);
-        Assert.Equal(600, await XpAsync(owner));
+        Assert.Equal(1300, await XpAsync(owner));
 
         await LinkAsync(owner);
         Assert.Equal(0, await XpAsync(owner));
@@ -282,7 +282,7 @@ public sealed partial class SteamTests
 
         Assert.Equal(1 + 1, _steam.Count("GetPlayerAchievements", app));
         Assert.Equal(2, _steam.Count("GetSchemaForGame", app));
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
         Assert.Equal(0, await XpAsync(other));
         Assert.Equal("done", Assert.Single(await SteamItemsAsync(owner, copy)).GetProperty("state").GetString());
         Assert.Equal("locked", Assert.Single(await SteamItemsAsync(other, foreign)).GetProperty("state").GetString());

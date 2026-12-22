@@ -98,7 +98,7 @@ public sealed class SteamAchievementSets(AppDbContext context, SteamClient clien
             double? percent = percentages.TryGetValue(name, out var value) ? value : null;
             if (!known.TryGetValue(name, out var achievement))
             {
-                // Without a percentage it would be epic for ever, so it waits for a later reading.
+                // Without a percentage it would be unique for ever, so it waits for a later reading.
                 if (percent is null)
                 {
                     continue;
@@ -144,6 +144,8 @@ public sealed class SteamAchievementSets(AppDbContext context, SteamClient clien
         >= 50 => AchievementDifficulty.Easy,
         >= 20 => AchievementDifficulty.Medium,
         >= 5 => AchievementDifficulty.Hard,
-        _ => AchievementDifficulty.Epic,
+        >= 2 => AchievementDifficulty.Epic,
+        >= 0.5 => AchievementDifficulty.Legendary,
+        _ => AchievementDifficulty.Unique,
     };
 }
