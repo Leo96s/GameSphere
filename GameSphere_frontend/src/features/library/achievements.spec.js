@@ -73,7 +73,11 @@ describe('achievements', () => {
   // The same list as SaveMetricKeys.cs.
   it.each(('fish species depth haul missions recipes recipeUpgrades photos mined debris crafted walked mobs jumps deaths playtime '
     + 'harpoon weaponHunts melee weapons collected blockKinds diamonds craftedKinds mobKinds dragons withers pickedUp toolsBroken '
-    + 'swum sailed ridden glided climbed damage sleeps trades bred fished chests enchanted raids completion').split(' '))('tem texto para %s', (metric) => {
+    + 'swum sailed ridden glided climbed damage sleeps trades bred fished chests enchanted raids completion '
+    + 'rdr2Kills rdr2Headshots rdr2Hits rdr2Disarms rdr2Hatshots rdr2Executions rdr2MeleeHits rdr2Counters rdr2Throws '
+    + 'rdr2FurthestKill rdr2DeadEye rdr2Lassoed rdr2Hogtied rdr2Skinned '
+    + 'rdr2Tracked rdr2Fish rdr2FishWeight rdr2Plants rdr2Crafted rdr2Provisions rdr2Medicine rdr2Ridden rdr2Walked '
+    + 'rdr2Looted rdr2Ambushes rdr2UniqueEncounters rdr2Freefalls rdr2Shacks').split(' '))('tem texto para %s', (metric) => {
     expect(hasText(`metrics.${metric}`), t(`metrics.${metric}`)).toBe(true);
   });
 });

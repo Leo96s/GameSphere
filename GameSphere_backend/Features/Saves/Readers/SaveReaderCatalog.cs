@@ -9,7 +9,13 @@ public sealed class SaveReaderCatalog(IEnumerable<ISaveReader> readers)
     /// Increase it when a reader is added or changed. Saves read with an older revision are read
     /// again when the application starts.
     /// </summary>
-    public const int Revision = 3;
+    public const int Revision = 4;
+
+    /// <summary>
+    /// The revision to record. A save that waits for a key stays outdated, so that every start tries it again until
+    /// the key is there.
+    /// </summary>
+    public static int RevisionOf(SaveReading? reading) => reading?.AwaitsKey == true ? Revision - 1 : Revision;
 
     /// <summary>Larger saves are stored but not read, to limit the memory and time of each upload.</summary>
     public const int MaxBytes = 8 * 1024 * 1024;

@@ -7,13 +7,14 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using GameSphere_backend.Features.Saves.Readers;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace GameSphere_backend.Tests.Saves;
 
 public sealed class SaveReaderTests
 {
-    private static readonly SaveReaderCatalog Catalog = new([new DaveTheDiverReader(), new MinecraftStatsReader(), new RedDeadRedemption2Reader(), new JsonCounterReader()]);
+    private static readonly SaveReaderCatalog Catalog = new([new DaveTheDiverReader(), new MinecraftStatsReader(), new RedDeadRedemption2Reader(Options.Create(new RedDeadRedemption2Options())), new JsonCounterReader()]);
 
     [Fact]
     public void Dave_the_diver_save_gives_only_the_counters_it_proves()

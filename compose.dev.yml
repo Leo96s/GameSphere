@@ -29,6 +29,7 @@ services:
       Catalog__ClientSecret: ${IGDB_CLIENT_SECRET:-}
       Steam__ApiKey: ${STEAM_API_KEY:-}
       Steam__SiteUrl: https://localhost:5173
+      Saves__RedDeadRedemption2__Key: ${RDR2_SAVE_KEY:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

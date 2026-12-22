@@ -1,5 +1,6 @@
 using GameSphere_backend.Features.Saves.Readers;
 using GameSphere_backend.Features.Shared;
+using Microsoft.Extensions.Options;
 
 namespace GameSphere_backend.Features.Saves;
 
@@ -21,6 +22,10 @@ public static class SavesServiceCollectionExtensions
             })
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddOptions<RedDeadRedemption2Options>()
+            .Bind(configuration.GetSection(RedDeadRedemption2Options.Section))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<RedDeadRedemption2Options>, RedDeadRedemption2OptionsValidator>();
         services.AddSingleton<ISaveStorage, DiskSaveStorage>();
         // The order matters: the reader for any JSON is the last attempt.
         services.AddSingleton<ISaveReader, DaveTheDiverReader>();

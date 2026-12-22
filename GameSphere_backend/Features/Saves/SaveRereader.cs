@@ -52,10 +52,18 @@ public sealed class SaveRereader(
         }
 
         var reading = await readers.ReadAsync(content, cancellationToken);
+        var revision = SaveReaderCatalog.RevisionOf(reading);
         await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+        // Without the key less is read than what may be stored, so the old reading stays until the key is there.
+        if (reading is { AwaitsKey: true } && await context.SaveFiles.AnyAsync(
+            save => save.Id == saveId && save.ReaderId == reading.ReaderId && save.Metrics.Any(), cancellationToken))
+        {
+            return;
+        }
+
         var updated = await context.SaveFiles.Where(save => save.Id == saveId).ExecuteUpdateAsync(set => set
             .SetProperty(save => save.ReaderId, reading == null ? null : reading.ReaderId)
-            .SetProperty(save => save.ReadRevision, SaveReaderCatalog.Revision), cancellationToken);
+            .SetProperty(save => save.ReadRevision, revision), cancellationToken);
         if (updated == 0)
         {
             // Deleted by its owner in the meantime.
