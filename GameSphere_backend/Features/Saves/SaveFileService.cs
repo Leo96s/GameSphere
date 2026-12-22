@@ -112,7 +112,7 @@ public sealed class SaveFileService(
         return FeatureResponse.Ok(true);
     }
 
-    /// <summary>Removes a game with its saves and hours.</summary>
+    /// <summary>Removes a game with its saves, hours, review and image.</summary>
     public async Task<ServiceResponse<bool>> DeleteGameAsync(int userId, int gameId, CancellationToken cancellationToken)
     {
         await using var transaction = await context.LockUserAsync(userId, cancellationToken);
@@ -123,6 +123,12 @@ public sealed class SaveFileService(
 
         var keys = await context.SaveFiles.Where(save => save.LibraryEntryId == gameId).Select(save => save.StorageKey).ToListAsync(cancellationToken);
         keys.ForEach(storage.Delete);
+        var cover = await context.LibraryEntries.Where(entry => entry.Id == gameId).Select(entry => entry.CoverKey).SingleAsync(cancellationToken);
+        if (cover is { } coverKey)
+        {
+            storage.Delete(coverKey);
+        }
+
         await context.LibraryEntries.Where(entry => entry.Id == gameId && entry.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return FeatureResponse.Ok(true);
@@ -130,17 +136,22 @@ public sealed class SaveFileService(
 
     public async Task<StorageDto> GetStorageAsync(int userId, CancellationToken cancellationToken)
     {
-        var games = await context.SaveFiles
-            .Where(save => save.LibraryEntry!.UserId == userId)
-            .GroupBy(save => new { save.LibraryEntryId, save.LibraryEntry!.Title })
-            .Select(group => new { group.Key.LibraryEntryId, group.Key.Title, Bytes = group.Sum(save => save.SizeBytes) })
+        var games = await context.LibraryEntries
+            .Where(entry => entry.UserId == userId)
+            .Select(entry => new
+            {
+                entry.Id,
+                entry.Title,
+                Bytes = (entry.CoverSizeBytes ?? 0) + context.SaveFiles.Where(save => save.LibraryEntryId == entry.Id).Sum(save => save.SizeBytes),
+            })
+            .Where(game => game.Bytes > 0)
             .OrderByDescending(game => game.Bytes)
             .ToListAsync(cancellationToken);
 
         return new StorageDto(
             games.Sum(game => game.Bytes),
             await GetQuotaAsync(userId, cancellationToken),
-            games.Select(game => new GameStorageDto(game.LibraryEntryId, game.Title, game.Bytes)).ToList());
+            games.Select(game => new GameStorageDto(game.Id, game.Title, game.Bytes)).ToList());
     }
 
     private async Task<ServiceResponse<UploadedSaveDto>> RegisterAsync(
@@ -163,7 +174,7 @@ public sealed class SaveFileService(
             .OrderByDescending(save => save.Version)
             .Skip(_options.MaxVersions - 1)
             .ToListAsync(cancellationToken);
-        var used = await context.SaveFiles.Where(save => save.LibraryEntry!.UserId == userId).SumAsync(save => save.SizeBytes, cancellationToken);
+        var used = await GetUsedBytesAsync(userId, cancellationToken);
         if (used - replaced.Sum(save => save.SizeBytes) + file.Length > await GetQuotaAsync(userId, cancellationToken))
         {
             return FeatureResponse.Fail<UploadedSaveDto>("Conflict", "storage_full");
@@ -231,7 +242,12 @@ public sealed class SaveFileService(
         }
     }
 
-    private async Task<long> GetQuotaAsync(int userId, CancellationToken cancellationToken) =>
+    /// <summary>Saves and images share the quota.</summary>
+    internal async Task<long> GetUsedBytesAsync(int userId, CancellationToken cancellationToken) =>
+        await context.SaveFiles.Where(save => save.LibraryEntry!.UserId == userId).SumAsync(save => save.SizeBytes, cancellationToken)
+        + await context.LibraryEntries.Where(entry => entry.UserId == userId).SumAsync(entry => entry.CoverSizeBytes ?? 0, cancellationToken);
+
+    internal async Task<long> GetQuotaAsync(int userId, CancellationToken cancellationToken) =>
         await context.Users.Where(user => user.Id == userId).Select(user => user.StorageQuotaBytes).SingleAsync(cancellationToken)
         ?? _options.DefaultQuotaBytes;
 

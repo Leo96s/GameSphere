@@ -64,6 +64,10 @@ public sealed class AccountAnonymizer : IAccountAnonymizer
                 .Where(save => userIds.Contains(save.LibraryEntry!.UserId))
                 .Select(save => save.StorageKey)
                 .ToListAsync(cancellationToken);
+            storageKeys.AddRange(await _context.LibraryEntries
+                .Where(entry => userIds.Contains(entry.UserId) && entry.CoverKey != null)
+                .Select(entry => entry.CoverKey!.Value)
+                .ToListAsync(cancellationToken));
             storageKeys.ForEach(_saveStorage.Delete);
 
             // Same transaction as the anonymization; the database removes what belongs to each game.

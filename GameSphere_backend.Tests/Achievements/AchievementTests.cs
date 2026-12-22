@@ -207,15 +207,18 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
     }
 
     [Fact]
-    public async Task Renaming_a_game_keeps_its_achievements()
+    public async Task Changing_the_status_and_colour_of_a_game_keeps_its_achievements()
     {
         var (user, _) = await StartAsync();
         var game = await CreateGameAsync(user, "Indie game");
         await UploadAsync(user, game, Json("""{"deaths":300}"""));
         var before = Items(await AchievementsAsync(user, game)).Select(item => item.GetRawText()).ToList();
-        using var request = CreateAuthorizedRequest(HttpMethod.Put, $"/api/library/{game}", user);
-        request.Content = JsonContent.Create(new { title = "Another name" });
-        Assert.Equal(HttpStatusCode.OK, (await Client.SendAsync(request, Token)).StatusCode);
+        foreach (var (part, body) in new (string, object)[] { ("status", new { status = "archived" }), ("color", new { color = "red" }) })
+        {
+            using var request = CreateAuthorizedRequest(HttpMethod.Put, $"/api/library/{game}/{part}", user);
+            request.Content = JsonContent.Create(body);
+            Assert.Equal(HttpStatusCode.OK, (await Client.SendAsync(request, Token)).StatusCode);
+        }
 
         Assert.Equal(before, Items(await AchievementsAsync(user, game)).Select(item => item.GetRawText()));
     }

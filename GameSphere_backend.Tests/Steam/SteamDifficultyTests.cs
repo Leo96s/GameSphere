@@ -126,19 +126,21 @@ public sealed partial class SteamTests
             Goal("hours", 5000, AchievementDifficulty.Epic), Goal("mined", 5000, AchievementDifficulty.Epic));
         // A goal that only the new version has, earned from a stored save.
         var user = CreateUser("difficulty@example.com", "Difficulty");
-        var entry = new LibraryEntry
-        {
-            User = user, Title = "Minecraft", GameKey = "minecraft", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
-        };
+        context.Users.Add(user);
+        await context.SaveChangesAsync(Token);
+        // Written by hand, because the entity of today has columns that this old schema does not have.
+        await context.Database.ExecuteSqlAsync(
+            $"""INSERT INTO "LibraryEntries" ("UserId", "Title", "Description", "Genres", "CardColor", "Status", "GameKey", "LastSaveVersion", "CreatedAt", "UpdatedAt") VALUES ({user.Id}, 'Minecraft', '', ARRAY[]::text[], 'Sea', 'Playing', 'minecraft', 0, now(), now())""", Token);
+        var entryId = await context.LibraryEntries.Select(candidate => candidate.Id).SingleAsync(Token);
         GameAchievement Jumps(int step, long target, AchievementDifficulty difficulty) =>
             new() { GameKey = "minecraft", Metric = "jumps", Tier = step, Target = target, Difficulty = difficulty };
         var legendary = Jumps(9, 600_000, AchievementDifficulty.Legendary);
         context.AddRange(
             Jumps(8, 250_000, AchievementDifficulty.Epic),
-            new EarnedAchievement { LibraryEntry = entry, GameAchievement = legendary, EarnedAt = DateTime.UtcNow },
+            new EarnedAchievement { LibraryEntryId = entryId, GameAchievement = legendary, EarnedAt = DateTime.UtcNow },
             new SaveFile
             {
-                LibraryEntry = entry, Version = 1, FileName = "stats.json", StorageKey = Guid.NewGuid(), UploadedAt = DateTime.UtcNow,
+                LibraryEntryId = entryId, Version = 1, FileName = "stats.json", StorageKey = Guid.NewGuid(), UploadedAt = DateTime.UtcNow,
                 SizeBytes = 1, ReaderId = "minecraft", Metrics = [new SaveMetric { Key = "jumps", Value = 10_000_000 }],
             });
         await context.SaveChangesAsync(Token);

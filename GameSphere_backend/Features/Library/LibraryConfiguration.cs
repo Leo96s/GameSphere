@@ -10,6 +10,10 @@ public sealed class LibraryConfiguration : IEntityTypeConfiguration<LibraryEntry
 
     public void Configure(EntityTypeBuilder<LibraryEntry> builder)
     {
+        builder.ToTable(table => table.HasCheckConstraint(
+            "CK_LibraryEntries_ReviewScore", $"\"ReviewScore\" >= 0 AND \"ReviewScore\" <= {LibraryEntry.MaxReviewScore}"));
+        builder.Property(entry => entry.ReviewText).HasMaxLength(LibraryEntry.MaxReviewLength);
+        builder.Property(entry => entry.CoverContentType).HasMaxLength(LibraryEntry.MaxContentTypeLength);
         builder.Property(entry => entry.Title).HasMaxLength(LibraryEntry.MaxTitleLength);
         builder.Property(entry => entry.Description).HasMaxLength(LibraryEntry.MaxDescriptionLength);
         builder.Property(entry => entry.GameKey).HasMaxLength(GameKeys.MaxLength);

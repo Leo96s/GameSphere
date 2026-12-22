@@ -24,7 +24,7 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
     public async Task<IActionResult> Get(int id, CancellationToken cancellationToken) =>
         ToActionResult(await library.GetAsync(CurrentUserId, id, cancellationToken));
 
-    // Both can ask the catalogue for the chosen game, so they share its limit.
+    // It can ask the catalogue for the chosen game, so it shares its limit.
     [HttpPost]
     [EnableRateLimiting(CatalogServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Create([FromBody] LibraryEntryRequest request, CancellationToken cancellationToken)
@@ -35,10 +35,21 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
             : ToProblem(response);
     }
 
-    [HttpPut("{id:int}")]
-    [EnableRateLimiting(CatalogServiceCollectionExtensions.RateLimit)]
-    public async Task<IActionResult> Update(int id, [FromBody] LibraryEntryRequest request, CancellationToken cancellationToken) =>
-        ToActionResult(await library.UpdateAsync(CurrentUserId, id, request, cancellationToken));
+    [HttpPut("{id:int}/status")]
+    public async Task<IActionResult> SetStatus(int id, [FromBody] SetStatusRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await library.SetStatusAsync(CurrentUserId, id, request.Status!.Value, cancellationToken));
+
+    [HttpPut("{id:int}/color")]
+    public async Task<IActionResult> SetColor(int id, [FromBody] SetColorRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await library.SetColorAsync(CurrentUserId, id, request.Color!.Value, cancellationToken));
+
+    [HttpPut("{id:int}/review")]
+    public async Task<IActionResult> SetReview(int id, [FromBody] ReviewRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await library.SetReviewAsync(CurrentUserId, id, request.Score!.Value, request.Text, cancellationToken));
+
+    [HttpDelete("{id:int}/review")]
+    public async Task<IActionResult> DeleteReview(int id, CancellationToken cancellationToken) =>
+        ToActionResult(await library.DeleteReviewAsync(CurrentUserId, id, cancellationToken));
 
     [HttpPut("{id:int}/hours")]
     public async Task<IActionResult> SetHours(int id, [FromBody] SetPlayTimeRequest request, CancellationToken cancellationToken) =>

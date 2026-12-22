@@ -173,11 +173,25 @@ test('user adds a game, updates its save and removes it', async () => {
     await page.getByRole('navigation', { name: 'Switch game' }).getByRole('link', { name: 'Celeste' }).click();
     await page.getByRole('heading', { name: 'Celeste', level: 1 }).waitFor();
     await page.getByRole('tab', { name: 'Details' }).click();
-    assert.equal(await page.getByLabel('Title').inputValue(), 'Celeste');
+    await page.getByRole('tabpanel').getByText('Celeste', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Remove game' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Remove game' }).click();
     await page.waitForURL('**/library');
     await page.getByRole('link', { name: 'Minecraft', exact: true }).click();
+
+    await page.getByRole('combobox', { name: 'Status' }).click();
+    await page.getByRole('option', { name: 'Finished' }).click();
+    await page.getByRole('combobox', { name: 'Status', disabled: false }).getByText('Finished').waitFor();
+    const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    await page.getByLabel('Add image to Minecraft').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: image });
+    await page.getByLabel('Change image of Minecraft').waitFor({ state: 'attached' });
+
+    await page.getByRole('tab', { name: 'Details' }).click();
+    await page.getByRole('group', { name: 'Score (0 to 10)' }).getByText('8', { exact: true }).click();
+    await page.getByRole('button', { name: 'Save review' }).click();
+    await page.getByRole('button', { name: 'Delete review' }).waitFor();
+    await page.reload();
+    await page.getByRole('combobox', { name: 'Status' }).getByText('Finished').waitFor();
 
     await page.getByRole('tab', { name: 'Details' }).click();
     await page.getByRole('button', { name: 'Remove game' }).click();

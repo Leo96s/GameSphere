@@ -6,6 +6,8 @@ public sealed record PlayTimeSourceDto(PlayTimeSource Source, int Minutes, DateT
 
 public sealed record PlayTimeDto(int? Minutes, PlayTimeSource? SelectedSource, IReadOnlyList<PlayTimeSourceDto> Sources);
 
+public sealed record ReviewDto(int Score, string Text, DateTime ReviewedAt);
+
 /// <summary>What a card of the library shows about the saves and achievements of its game.</summary>
 public sealed record GameProgressDto(int Completed, int Total, DateTime? LastSaveAt);
 
@@ -22,7 +24,9 @@ public sealed record LibraryEntryDto(
     DateTime CreatedAt,
     DateTime UpdatedAt,
     PlayTimeDto PlayTime,
-    GameLengthDto? Length)
+    GameLengthDto? Length,
+    bool HasOwnCover,
+    ReviewDto? Review)
 {
     /// <summary>Only filled when the library is read. Null in the answers to changes.</summary>
     public GameProgressDto? Progress { get; init; }
@@ -36,7 +40,8 @@ public sealed record LibraryEntryDto(
         entry.CardColor,
         entry.Status,
         entry.CatalogGameId,
-        entry.CatalogGame?.CoverUrl,
+        // An own image has an address relative to the API.
+        entry.CoverKey is { } key ? $"/library/{entry.Id}/cover/{key}" : entry.CatalogGame?.CoverUrl,
         entry.CreatedAt,
         entry.UpdatedAt,
         new PlayTimeDto(
@@ -46,5 +51,7 @@ public sealed record LibraryEntryDto(
                 .OrderBy(record => record.Source)
                 .Select(record => new PlayTimeSourceDto(record.Source, record.Minutes, record.RecordedAt))
                 .ToList()),
-        GameLengthDto.From(entry.CatalogGame));
+        GameLengthDto.From(entry.CatalogGame),
+        entry.CoverKey is not null,
+        entry.ReviewScore is { } score ? new ReviewDto(score, entry.ReviewText ?? string.Empty, entry.ReviewedAt!.Value) : null);
 }

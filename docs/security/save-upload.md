@@ -37,11 +37,24 @@ Activos: saves, histórico de jogo, XP, espaço em disco, disponibilidade da API
 | T9 | Ficheiro de horas | T, D | CSV ou JSON gigante ou com valores absurdos | Média | Baixo | Mitigar | 256 KB, 5000 linhas, horas entre 0 e 100 000 | Testes do leitor de horas |
 | T10 | Conquistas partilhadas | T, I | Um save editado estraga as conquistas de todos, ou o título privado de alguém fica visível | Média | Médio | Mitigar | Objetivos de escalas fixas; o conjunto só cresce; jogos sem leitor próprio usam um hash do título; as metas de horas dos jogos do catálogo são identificadas pelo número do IGDB | Testes do gerador, do conjunto partilhado e da chave |
 
+## Review e imagem de um jogo (22/12/2026)
+
+Cada pessoa pode escrever uma review e juntar uma imagem (JPG, PNG ou WebP até 5 MB) a um jogo seu. A imagem fica no mesmo volume dos saves, com um nome gerado pelo servidor.
+
+| ID | Fluxo ou componente | STRIDE | Ameaça | Probabilidade | Impacto | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|---|---|
+| T11 | Review e imagem | I, T | Ler ou mudar a review ou a imagem de outra pessoa | Alta | Alto | Mitigar | Todas as consultas filtram pelo utilizador da sessão; dados alheios respondem 404. A imagem exige sessão e a chave atual | Teste com dois utilizadores em cada rota |
+| T12 | Imagem | E, T | SVG ou página com nome de imagem executa código no browser | Média | Alto | Mitigar | Lista de tipos aceites pelos primeiros bytes; nome e `Content-Type` do cliente ignorados; servida com o tipo detetado e `nosniff`; a CSP não muda | Testes com SVG, HTML com nome `.png` e ficheiros truncados |
+| T13 | Envio de imagem | D | Ficheiros grandes ou muitos envios esgotam o disco | Alta | Médio | Mitigar | 6 MB no Nginx e 5 MB na API, 20 envios por minuto e por conta, quota partilhada com os saves, verificada com o utilizador bloqueado; 600 leituras por minuto e por conta | Testes de 413, quota, envios simultâneos e 429 |
+| T14 | Texto da review | T, E | Texto com HTML executa no browser | Média | Médio | Mitigar | Mostrado sempre como texto | Teste com HTML no texto |
+| T15 | Ficheiros | I | Ficam imagens depois de trocar, remover o jogo ou apagar a conta | Média | Médio | Mitigar | Apagadas nos três casos | Testes dos três casos |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? | Logs/analytics? | Exportar/apagar |
 |---|---|---|---|---|---|---|---|
 | Saves (podem ter IDs de conta ou nome do computador) | Guardar e ler progresso | Contrato | Só o dono | Até apagar, ou 30 dias após desativar a conta | Não | Não, nem o nome do ficheiro | Descarregar e apagar por versão |
+| Review e imagem (a imagem pode trazer o local de uma fotografia) | Ficha pessoal do jogo | Contrato | Só o dono | Até apagar ou trocar, remover o jogo, ou 30 dias após desativar a conta | Não | Não | Mudar e apagar a review; trocar a imagem |
 | Biblioteca, horas e conquistas | Mostrar o histórico de jogo | Contrato | Só o dono | Até 30 dias após desativar a conta | Só o título pesquisado e números de jogos do catálogo (para os tempos de jogo) vão para o IGDB, sem identificar a pessoa. O browser pede as capas a images.igdb.com, que recebe o endereço IP | Só identificadores internos | Exportação de dados da conta |
 
 O conjunto de conquistas de cada jogo não tem dados pessoais e mantém-se quando uma conta é apagada.
@@ -53,6 +66,8 @@ DPIA necessária: não, porque não há dados especiais, decisões com efeito si
 - Um save pode ser editado para ganhar conquistas. Aceite por Leonardo Silva em 21/12/2026, porque tudo é privado. Rever antes dos perfis públicos.
 
 - Se o servidor parar a meio de um envio, pode ficar no volume um ficheiro sem registo. Ninguém lhe acede pela API, mas também não é apagado com a conta. Por aceitar ou resolver com uma limpeza periódica antes de abrir o site ao público.
+
+- O servidor não converte as imagens, por isso os dados escondidos nelas, como a localização de uma fotografia, ficam guardados e são devolvidos, só ao dono. Aceite enquanto tudo for privado; tem de ser tratado antes dos perfis públicos.
 
 ## Revisão
 

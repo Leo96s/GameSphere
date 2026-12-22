@@ -106,7 +106,7 @@ builder.Services.AddScoped<IAuthorizationHandler, ActiveUserAuthorizationHandler
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddCatalogFeature(config);
-builder.Services.AddLibraryFeature();
+builder.Services.AddLibraryFeature(config);
 builder.Services.AddAchievementsFeature();
 builder.Services.AddSteamFeature(config);
 builder.Services.AddSavesFeature(config, builder.Environment);

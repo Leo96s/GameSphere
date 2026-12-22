@@ -11,7 +11,7 @@ import { fakeTimers } from '../fakeTimers';
 
 const game = {
   id: 5, title: 'Minecraft', description: 'Blocks.', genres: ['survival'], releaseDate: '2011-11-18', cardColor: 'green', status: 'playing',
-  catalogId: 121, coverUrl: null, progress: { completed: 1, total: 4, lastSaveAt: '2026-12-01T10:00:00Z' },
+  catalogId: 121, coverUrl: null, hasOwnCover: false, review: null, progress: { completed: 1, total: 4, lastSaveAt: '2026-12-01T10:00:00Z' },
   playTime: { minutes: 7080, selectedSource: 'manual', sources: [
     { source: 'manual', minutes: 7080, recordedAt: '2026-12-01T10:00:00Z' }, { source: 'file', minutes: 6000, recordedAt: '2026-11-01T10:00:00Z' },
   ] },
@@ -49,9 +49,9 @@ const meta: Meta = {
     { path: '/login', name: 'login', component: { template: '<div />' } },
   ])],
   beforeEach: () => {
-    const { adapter } = api.defaults;
+    const { adapter, baseURL } = api.defaults;
     setLocale('en');
-    return () => { api.defaults.adapter = adapter; };
+    return () => Object.assign(api.defaults, { adapter, baseURL });
   },
 };
 export default meta;
@@ -257,19 +257,16 @@ export const SteamHidesTheGames: StoryObj = {
   },
 };
 
-export const EditDetailsAndRemove: StoryObj = {
-  render: page({ ...loaded, 'put /library/5': (request) => ({ data: { ...game, ...request.body, progress: null } }), 'delete /library/5': { status: 204 } }),
+export const DetailsAreReadOnlyAndRemove: StoryObj = {
+  render: page({ ...loaded, 'delete /library/5': { status: 204 } }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
-    const title = canvas.getByLabelText('Title');
-    await userEvent.clear(title);
-    await userEvent.click(canvas.getByRole('button', { name: 'Save details' }));
-    await canvas.findByText('Enter the title of the game.');
-    await userEvent.type(title, 'My world');
-    await userEvent.click(canvas.getByRole('button', { name: 'Save details' }));
-    await canvas.findByRole('heading', { name: 'My world', level: 1 });
-    expect(requests.find(({ method }) => method === 'put')?.body).toMatchObject({ title: 'My world', catalogId: 121, status: 'playing' });
+    const panel = within(canvas.getByRole('tabpanel'));
+    for (const text of ['Minecraft', '18/11/2011', 'Survival', 'Blocks.']) panel.getByText(text, { selector: 'dd' });
+    expect(panel.queryByLabelText('Title')).toBeNull();
+    expect(panel.queryByLabelText('Description')).toBeNull();
+    expect(panel.queryByRole('button', { name: 'Save details' })).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Remove game' }));
     await userEvent.click((await dialog()).getByRole('button', { name: 'Remove game' }));
@@ -277,9 +274,125 @@ export const EditDetailsAndRemove: StoryObj = {
   },
 };
 
+export const DetailsSayWhatIsMissing: StoryObj = {
+  render: page({ ...loaded, 'get /library/5': { data: { ...game, description: '', genres: [], releaseDate: null } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+    for (const text of ['No date', 'No genres', 'No description']) canvas.getByText(text);
+  },
+};
+
+const withToaster = (routes: Routes) => () => {
+  answerWith(routes);
+  return { components: { GamePage, Toaster }, template: '<GamePage :id="5" /><Toaster />' };
+};
+const chooseStatus = async (canvasElement: HTMLElement, name: string) => {
+  const trigger = await within(canvasElement).findByRole('combobox', { name: 'Status' });
+  await userEvent.click(trigger);
+  await userEvent.click(await within(document.body).findByRole('option', { name }));
+  return trigger;
+};
+
+export const StatusSavesWhenChosen: StoryObj = {
+  render: page({ ...loaded, 'put /library/5/status': ({ body }) => ({ data: { ...game, progress: null, status: body.status } }) }),
+  play: async ({ canvasElement }) => {
+    const trigger = await chooseStatus(canvasElement, '100% completed');
+    await waitFor(() => expect(requests.find(({ method }) => method === 'put')).toMatchObject({ url: '/library/5/status', body: { status: 'completed' } }));
+    await waitFor(() => expect(trigger).toBeEnabled());
+    expect(trigger).toHaveTextContent('100% completed');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    // A change keeps what the page had counted.
+    expect(within(canvasElement).getByText('1 / 4')).toBeInTheDocument();
+  },
+};
+
+export const FailedStatusGoesBack: StoryObj = {
+  render: withToaster({ ...loaded, 'put /library/5/status': { status: 500 } }),
+  play: async ({ canvasElement }) => {
+    const trigger = await chooseStatus(canvasElement, 'Archived');
+    await within(document.body).findByText('Something failed on our side. Try again.');
+    await waitFor(() => expect(trigger).toHaveTextContent('Playing'));
+  },
+};
+
+let answerColor: (answer: Answer) => void;
+export const QuickChangesKeepEachOther: StoryObj = {
+  render: page({
+    ...loaded,
+    'put /library/5/color': () => new Promise<Answer>((resolve) => { answerColor = resolve; }),
+    'put /library/5/status': { data: { ...game, progress: null, status: 'paused' } },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+    await userEvent.click(canvas.getByTitle('Red'));
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ url: '/library/5/color', body: { color: 'red' } }));
+    const trigger = await chooseStatus(canvasElement, 'Paused');
+    await waitFor(() => expect(trigger).toBeEnabled());
+    // This answer was made before the status changed.
+    answerColor({ data: { ...game, progress: null, cardColor: 'red' } });
+    await waitFor(() => expect(canvas.getByRole('radio', { name: 'Red' })).toBeChecked());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(trigger).toHaveTextContent('Paused');
+  },
+};
+
+export const FailedColourGoesBack: StoryObj = {
+  render: withToaster({ ...loaded, 'put /library/5/color': { status: 500 } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+    await userEvent.click(canvas.getByTitle('Red'));
+    await within(document.body).findByText('Something failed on our side. Try again.');
+    await waitFor(() => expect(canvas.getByRole('radio', { name: 'Green' })).toBeChecked());
+  },
+};
+
+const review = (score: number, text: string) => ({ score, text, reviewedAt: '2026-12-01T10:00:00Z' });
+export const ReviewSavedAndDeleted: StoryObj = {
+  render: page({
+    ...loaded,
+    'put /library/5/review': ({ body }) => ({ data: { ...game, progress: null, review: review(body.score, body.text) } }),
+    'delete /library/5/review': { data: { ...game, progress: null } },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+    const score = within(canvas.getByRole('group', { name: 'Score (0 to 10)' }));
+    expect(score.getAllByRole('radio')).toHaveLength(11);
+    for (const radio of score.getAllByRole('radio')) {
+      const target = radio.closest('label')!.getBoundingClientRect();
+      expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44);
+    }
+    expect(canvas.queryByRole('button', { name: 'Delete review' })).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save review' }));
+    await canvas.findByText('Choose a score from 0 to 10.');
+    expect(requests.some(({ method }) => method === 'put')).toBe(false);
+
+    await userEvent.click(score.getByRole('radio', { name: '8' }));
+    await userEvent.type(canvas.getByLabelText('Your text (optional)'), '<b>Great</b>');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save review' }));
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ url: '/library/5/review', body: { score: 8, text: '<b>Great</b>' } }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Delete review' }));
+    await waitFor(() => expect(score.getByRole('radio', { name: '0' })).toHaveFocus());
+    expect(canvas.getByLabelText('Your text (optional)')).toHaveValue('');
+    expect(score.queryByRole('radio', { checked: true })).toBeNull();
+    expect(canvas.queryByRole('button', { name: 'Delete review' })).toBeNull();
+  },
+};
+
 // Images inside the story, so nothing goes to the network.
 const icon = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>';
 const brokenIcon = 'data:image/png;base64,AAAA';
+const png = () => new File(['x'], 'photo.png', { type: 'image/png' });
+/** An own address is relative to the API, so here the API has no base and the image stays in the story. */
+const inStory = (routes: Routes) => () => {
+  const view = withToaster(routes)();
+  api.defaults.baseURL = '';
+  return view;
+};
 const steam = (id: number, name: string | null, percent: number, state: string, extra: Record<string, unknown> = {}) => ({
   ...achievement(id, 'steam', 1, state === 'done' ? 1 : 0, state, 'hard', 250), earnedAt: state === 'done' ? '2026-12-01T10:00:00Z' : null,
   steam: {
@@ -662,5 +775,347 @@ export const BigTotalsAreGrouped: StoryObj = {
     canvas.getByRole('button', { name: 'All 1,001' });
     canvas.getByRole('button', { name: 'Completed 1,001' });
     expect(canvas.getByRole('heading', { name: /Blocks mined/ })).toHaveTextContent('1,001 / 1,001');
+  },
+};
+
+const covered = { ...game, progress: null, coverUrl: icon, hasOwnCover: true };
+
+export const AddAndChangeImage: StoryObj = {
+  render: inStory({ ...loaded, 'put /library/5/cover': { data: covered } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByLabelText('Add image to Minecraft');
+    expect(input.closest('[aria-hidden="true"]')).toBeNull();
+    await userEvent.upload(input, png());
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ method: 'put', url: '/library/5/cover' }));
+    await canvas.findByLabelText('Change image of Minecraft');
+    expect(canvas.queryByLabelText('Add image to Minecraft')).toBeNull();
+    expect(canvasElement.querySelector('.memory-card img')).toHaveAttribute('src', icon);
+  },
+};
+
+export const LargeImageIsNotSent: StoryObj = {
+  render: inStory(loaded),
+  play: async ({ canvasElement }) => {
+    const input = await within(canvasElement).findByLabelText('Add image to Minecraft');
+    await userEvent.upload(input, new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' }));
+    await within(document.body).findByText('The image is over 5 MB.');
+    expect(requests.some(({ method }) => method === 'put')).toBe(false);
+  },
+};
+
+export const BrokenImageGetsTheButton: StoryObj = {
+  render: page({ ...loaded, 'get /library/5': { data: { ...game, coverUrl: brokenIcon } } }),
+  play: async ({ canvasElement }) => { await within(canvasElement).findByLabelText('Add image to Minecraft'); },
+};
+
+export const CatalogueImageHasNoButton: StoryObj = {
+  render: page({ ...loaded, 'get /library/5': { data: { ...game, coverUrl: icon } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: 'Minecraft', level: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(canvas.queryByLabelText(/image/)).toBeNull();
+  },
+};
+
+const openDetails = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+  return canvas;
+};
+const colorBodies = () => requests.filter(({ url }) => url === '/library/5/color').map(({ body }) => body.color);
+const stored = (extra: Record<string, unknown>) => ({ data: { ...game, progress: null, ...extra } });
+
+export const TwoQuickColoursKeepTheLast: StoryObj = {
+  render: page({
+    ...loaded,
+    'put /library/5/color': ({ body }) => new Promise<Answer>((resolve) => { answerColor = resolve; }).then(() => stored({ cardColor: body.color })),
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = await openDetails(canvasElement);
+    await userEvent.click(canvas.getByTitle('Red'));
+    await userEvent.click(canvas.getByTitle('Pink'));
+    expect(colorBodies()).toEqual(['red']);
+    answerColor({});
+    await waitFor(() => expect(colorBodies()).toEqual(['red', 'pink']));
+    answerColor({});
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(canvas.getByRole('radio', { name: 'Pink' })).toBeChecked();
+  },
+};
+
+export const FailedSecondColourGoesBackToTheStoredOne: StoryObj = {
+  render: withToaster({
+    ...loaded,
+    'put /library/5/color': ({ body }) => body.color === 'red'
+      ? new Promise<Answer>((resolve) => { answerColor = resolve; })
+      : { status: 500 },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = await openDetails(canvasElement);
+    await userEvent.click(canvas.getByTitle('Red'));
+    await userEvent.click(canvas.getByTitle('Pink'));
+    answerColor(stored({ cardColor: 'red' }));
+    await within(document.body).findByText('Something failed on our side. Try again.');
+    await waitFor(() => expect(canvas.getByRole('radio', { name: 'Red' })).toBeChecked());
+  },
+};
+
+let answerStatus: (answer: Answer) => void;
+export const LateStatusKeepsTheColour: StoryObj = {
+  render: page({
+    ...loaded,
+    'put /library/5/status': () => new Promise<Answer>((resolve) => { answerStatus = resolve; }),
+    'put /library/5/color': stored({ cardColor: 'red' }),
+  }),
+  play: async ({ canvasElement }) => {
+    const trigger = await chooseStatus(canvasElement, 'Paused');
+    // Nothing else can be chosen while it is being saved.
+    expect(trigger).toBeDisabled();
+    const canvas = await openDetails(canvasElement);
+    await userEvent.click(canvas.getByTitle('Red'));
+    await waitFor(() => expect(canvasElement.querySelector('.hero')!.getAttribute('style')).toContain('--card-red'));
+    // This answer was made before the colour changed.
+    answerStatus(stored({ status: 'paused' }));
+    await waitFor(() => expect(trigger).toBeEnabled());
+    expect(trigger).toHaveTextContent('Paused');
+    expect(canvasElement.querySelector('.hero')!.getAttribute('style')).toContain('--card-red');
+    expect(canvas.getByRole('radio', { name: 'Red' })).toBeChecked();
+  },
+};
+
+export const ReviewEditKeepsTheTextWhenItFails: StoryObj = {
+  render: page({
+    ...loaded,
+    'get /library/5': { data: { ...game, review: review(6, 'Fine') } },
+    'put /library/5/review': { status: 500 },
+    'delete /library/5/review': { status: 500 },
+    'put /library/5/status': stored({ status: 'paused' }),
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = await openDetails(canvasElement);
+    const text = canvas.getByLabelText('Your text (optional)');
+    expect(text).toHaveValue('Fine');
+    expect(canvas.getByRole('radio', { name: '6' })).toBeChecked();
+    expect(text).toHaveAttribute('maxlength', '4000');
+    await userEvent.type(text, ' indeed');
+    await userEvent.click(canvas.getByRole('radio', { name: '9' }));
+
+    // A change of another part does not wipe what is being written.
+    const trigger = await chooseStatus(canvasElement, 'Paused');
+    await waitFor(() => expect(trigger).toBeEnabled());
+    expect(text).toHaveValue('Fine indeed');
+
+    // The list of statuses hides the page until it closes.
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save review' }));
+    await canvas.findByText('Something failed on our side. Try again.');
+    expect(requests.at(-1)).toMatchObject({ url: '/library/5/review', body: { score: 9, text: 'Fine indeed' } });
+    expect(text).toHaveValue('Fine indeed');
+    expect(canvas.getByRole('radio', { name: '9' })).toBeChecked();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Delete review' }));
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ method: 'delete' }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Delete review' })).toBeEnabled());
+    expect(text).toHaveValue('Fine indeed');
+  },
+};
+
+export const RefusedImageKeepsTheButton: StoryObj = {
+  render: inStory({ ...loaded, 'put /library/5/cover': { status: 400, data: { code: 'cover_type' } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.upload(await canvas.findByLabelText('Add image to Minecraft'), png());
+    await within(document.body).findByText('Choose a JPG, PNG or WebP image.');
+    expect(canvas.getByLabelText('Add image to Minecraft')).toHaveAttribute('aria-busy', 'false');
+  },
+};
+
+export const ImageRefusedByTheProxy: StoryObj = {
+  render: inStory({ ...loaded, 'put /library/5/cover': { status: 413 } }),
+  play: async ({ canvasElement }) => {
+    await userEvent.upload(await within(canvasElement).findByLabelText('Add image to Minecraft'), png());
+    await within(document.body).findByText('The image is over 5 MB.');
+  },
+};
+
+export const FocusStaysAfterAddingAnImage: StoryObj = {
+  render: inStory({ ...loaded, 'put /library/5/cover': { data: covered } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByLabelText('Add image to Minecraft');
+    expect(input.closest('a')).toBeNull();
+    input.focus();
+    await userEvent.upload(input, png());
+    await waitFor(() => expect(canvas.getByLabelText('Change image of Minecraft')).toHaveFocus());
+  },
+};
+
+export const BrokenOwnImageAsksForANewOne: StoryObj = {
+  render: inStory({ ...loaded, 'get /library/5': { data: { ...game, coverUrl: brokenIcon, hasOwnCover: true } } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByLabelText('Add image to Minecraft');
+    expect(canvas.queryByLabelText('Change image of Minecraft')).toBeNull();
+  },
+};
+
+const reviewText = (canvas: ReturnType<typeof within>) => canvas.getByLabelText('Your text (optional)');
+const scoreRadio = (canvas: ReturnType<typeof within>, name: string) =>
+  within(canvas.getByRole('group', { name: 'Score (0 to 10)' })).getByRole('radio', { name });
+
+export const ReviewReloadKeepsWhatWasEdited: StoryObj = {
+  render: () => {
+    let reads = 0;
+    return page({
+      ...loaded,
+      // The second read has another review, written somewhere else.
+      'get /library/5': () => ({ data: { ...game, review: ++reads === 1 ? review(6, 'Old') : review(9, 'Elsewhere') } }),
+      'post /library/5/saves': { status: 201, data: { ...save(13, 3, 'minecraft'), unlocked: [] } },
+    })();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+    await userEvent.type(reviewText(canvas), ' and mine');
+    await userEvent.upload(canvas.getByLabelText('Upload save'), new File(['{}'], 'stats.json'));
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Close' }));
+    // The score was not edited, so it follows the new review. The text was.
+    await waitFor(() => expect(scoreRadio(canvas, '9')).toBeChecked());
+    expect(reviewText(canvas)).toHaveValue('Old and mine');
+  },
+};
+
+let answerReview: (answer: Answer) => void;
+export const ReviewKeepsWhatIsTypedWhileSaving: StoryObj = {
+  render: page({ ...loaded, 'put /library/5/review': () => new Promise<Answer>((resolve) => { answerReview = resolve; }) }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+    await userEvent.click(scoreRadio(canvas, '7'));
+    await userEvent.type(reviewText(canvas), 'First');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save review' }));
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ method: 'put', url: '/library/5/review' }));
+    await userEvent.type(reviewText(canvas), ' and more');
+    answerReview({ data: { ...game, progress: null, review: review(7, 'First') } });
+    await canvas.findByRole('button', { name: 'Delete review' });
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Save review' })).toBeEnabled());
+    expect(reviewText(canvas)).toHaveValue('First and more');
+    expect(scoreRadio(canvas, '7')).toBeChecked();
+  },
+};
+
+export const ReviewDeletedWithUnsavedEdits: StoryObj = {
+  render: page({
+    ...loaded,
+    'get /library/5': { data: { ...game, review: review(6, 'Old') } },
+    'delete /library/5/review': { data: { ...game, progress: null } },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Details' }));
+    await userEvent.click(scoreRadio(canvas, '2'));
+    await userEvent.type(reviewText(canvas), ' not saved');
+    await userEvent.click(canvas.getByRole('button', { name: 'Delete review' }));
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Delete review' })).toBeNull());
+    await waitFor(() => expect(reviewText(canvas)).toHaveValue(''));
+    expect(within(canvas.getByRole('group', { name: 'Score (0 to 10)' })).queryByRole('radio', { checked: true })).toBeNull();
+  },
+};
+
+let answerStale: (answer: Answer) => void;
+export const StaleReadDoesNotUndoAChange: StoryObj = {
+  render: () => {
+    let reads = 0;
+    let status = 'playing';
+    return page({
+      ...loaded,
+      // The read after the upload is answered only after the status changed, with what there was before.
+      'get /library/5': () => (++reads === 2
+        ? new Promise<Answer>((resolve) => { answerStale = resolve; })
+        : { data: { ...game, status } }),
+      'put /library/5/status': ({ body }) => {
+        status = body.status;
+        return { data: { ...game, progress: null, status } };
+      },
+      'post /library/5/saves': { status: 201, data: { ...save(13, 3, 'minecraft'), unlocked: [] } },
+    })();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.upload(await canvas.findByLabelText('Upload save'), new File(['{}'], 'stats.json'));
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.querySelector('[role=dialog]')).toBeNull());
+    const trigger = await chooseStatus(canvasElement, 'Paused');
+    await waitFor(() => expect(trigger).toHaveTextContent('Paused'));
+    answerStale({ data: { ...game, status: 'playing' } });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(trigger).toHaveTextContent('Paused');
+  },
+};
+
+/** The colour that a CSS value gives inside an element, as the browser computes it. */
+const colorIn = (parent: Element, value: string) => {
+  const probe = parent.appendChild(document.createElement('span'));
+  probe.style.color = value;
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+};
+const contrast = (first: string, second: string) => {
+  const luminance = (color: string) => {
+    const [r, g, b] = color.match(/[\d.]+/g)!.map(Number).map((part) => part / 255)
+      .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (light! + 0.05) / (dark! + 0.05);
+};
+
+export const ImageButtonReadsInBothThemes: StoryObj = {
+  render: page(loaded),
+  play: async ({ canvasElement }) => {
+    const input = await within(canvasElement).findByLabelText('Add image to Minecraft');
+    const label = canvasElement.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`)!;
+    const root = document.documentElement;
+    try {
+      for (const isDark of [false, true]) {
+        root.classList.toggle('dark', isDark);
+        input.focus();
+        const card = colorIn(label, 'var(--card)');
+        const ring = colorIn(label, 'var(--ring)');
+        await waitFor(() => {
+          const style = getComputedStyle(label);
+          expect(style.backgroundColor).toBe(card);
+          expect(style.opacity).toBe('1');
+          expect([style.outlineStyle, style.outlineWidth, style.outlineOffset, style.outlineColor])
+            .toEqual(['solid', '3px', '-3px', ring]);
+          expect(contrast(style.color, style.backgroundColor)).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(style.outlineColor, style.backgroundColor)).toBeGreaterThanOrEqual(3);
+        });
+      }
+    } finally {
+      root.classList.remove('dark');
+    }
+  },
+};
+
+export const UploadSaveShowsItsFocus: StoryObj = {
+  render: page(loaded),
+  play: async ({ canvasElement }) => {
+    const input = await within(canvasElement).findByLabelText('Upload save');
+    const label = canvasElement.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`)!;
+    const hero = canvasElement.querySelector('header')!;
+    input.focus();
+    // Outside the wait: the probe changes the document, and each change makes the wait try again at once.
+    const inkOfHero = colorIn(hero, 'var(--ink)');
+    await waitFor(() => {
+      const style = getComputedStyle(label);
+      expect([style.outlineStyle, style.outlineWidth, style.outlineColor]).toEqual(['solid', '3px', inkOfHero]);
+    });
+    for (const color of ['sea', 'green', 'red', 'slate', 'orange', 'pink']) {
+      const ink = color === 'orange' ? 'var(--card-ink-dark)' : 'var(--card-ink)';
+      expect(contrast(colorIn(hero, ink), colorIn(hero, `var(--card-${color})`))).toBeGreaterThanOrEqual(3);
+    }
   },
 };
