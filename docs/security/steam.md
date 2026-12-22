@@ -1,7 +1,7 @@
 # Modelação de ameaças: horas e conquistas da Steam
 
 - Data: 21/12/2026; conquistas acrescentadas em 22/12/2026
-- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 8, 9 e 30 a 34
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 8, 9, 30 a 35, 39 e 40
 - Estado: por aprovar
 
 ## O que estamos a construir
@@ -39,9 +39,9 @@ Activos: chave da API da Steam, identificador Steam de cada pessoa, horas de jog
 | S7 | API da Steam | D | A Steam falha, demora ou devolve dados enormes | Média | Médio | Mitigar | 8 s de limite, 16 MB por resposta, 20 pedidos por minuto e por conta; até 100 jogos por importação, e só os que a conta tem; as horas antigas ficam | Testes de falha, de perfil privado e de limites da importação |
 | S8 | Conquistas | T | Alguém desbloqueia conquistas na Steam com um programa e ganha XP | Média | Baixo | Aceitar | Tudo é privado, por isso só muda o que a própria pessoa vê; rever com os perfis públicos | Não há |
 | S9 | API | I | O texto de uma conquista escondida e por ganhar chega ao browser | Média | Baixo | Mitigar | O servidor devolve nome, descrição e imagem nulos até a pessoa a ganhar | Teste da ficha, com duas pessoas |
-| S10 | API da Steam | D | Muitos pedidos de conquistas, ou um jogo que falha sempre | Média | Médio | Mitigar | 4 pedidos de cada vez às conquistas da pessoa; 100 fichas por ronda, e uma ronda cheia e sem erros num utilizador é seguida logo por outra; um jogo falhado espera 1 hora; o conjunto de cada jogo é partilhado e lido uma vez em 7 dias (ou passada 1 hora, se aparecer um nome desconhecido ou se a leitura anterior falhar); até 5000 conquistas por jogo. Uma atualização manual pede de novo todos os jogos ligados e só é limitada pelos 20 pedidos por minuto (limite conhecido, por decidir) | Testes de falha e de repetição |
+| S10 | API da Steam | D | Muitos pedidos de conquistas, ou um jogo que falha sempre | Média | Médio | Mitigar | 4 pedidos de cada vez às conquistas da pessoa; 100 fichas por ronda, e uma ronda cheia e sem erros num utilizador é seguida logo por outra; um jogo falhado espera 1 hora; o conjunto de cada jogo é partilhado e lido uma vez em 7 dias (ou passada 1 hora, se aparecer um nome desconhecido ou se a leitura anterior falhar); até 5000 conquistas por jogo. Uma atualização manual não volta a pedir um jogo lido ou tentado há menos de 10 minutos, salvo se as horas dele mudaram (um jogo cuja leitura semanal chegue dentro de 50 a 60 minutos também conta como recente, e é lido dentro dessa hora), e continua limitada pelos 20 pedidos por minuto | Testes de falha e de repetição |
 | S11 | API da Steam | T, I | Textos ou endereços de imagem maliciosos vindos da Steam | Baixa | Médio | Mitigar | Textos sem caracteres nulos e cortados; da imagem guarda-se só o identificador de 40 caracteres hexadecimais e o endereço é montado com um prefixo fixo da Valve; SQL com parâmetros | Teste do endereço da imagem |
-| S12 | Conquistas | T | A conta é desligada ou trocada enquanto a Steam responde | Baixa | Médio | Mitigar | Antes de cada grupo de 4 jogos e antes de gravar, sob o bloqueio do utilizador, confirmam-se a mesma conta Steam e o mesmo jogo na ficha | Teste de troca de conta durante o pedido |
+| S12 | Conquistas | T | A conta é desligada ou trocada enquanto a Steam responde | Baixa | Médio | Mitigar | Antes de cada grupo de 4 jogos e antes de gravar, sob o bloqueio do utilizador, confirmam-se a mesma conta Steam e o mesmo jogo na ficha. Escolher um jogo, atualizar e importar também só gravam se a conta ligada ainda for a que foi perguntada à Steam | Testes de desligar e trocar de conta durante o pedido |
 
 ## Privacidade
 
@@ -53,9 +53,11 @@ Activos: chave da API da Steam, identificador Steam de cada pessoa, horas de jog
 
 Atualizar ou desligar a Steam pode dar ou retirar conquistas de horas, e o respetivo XP, porque as horas que contam mudam.
 
+As imagens das conquistas são carregadas pelo browser diretamente de um servidor da Valve, que vê o endereço IP de quem abre a página; o pedido não leva o endereço da página de origem.
+
 O conjunto de conquistas de cada jogo (nomes, descrições, imagens e raridade) é público e partilhado, sem dados de pessoas, e fica guardado mesmo depois de desligar.
 
-As conquistas da pessoa são pedidas quando ela pede uma atualização, quando junta ou escolhe um jogo, quando as horas do jogo mudam e uma vez por semana; uma falha repete-se de hora a hora. Os registos do servidor levam só o número interno do utilizador ou o número do jogo.
+As conquistas da pessoa são pedidas quando ela pede uma atualização (salvo as de um jogo lido ou tentado há menos de 10 minutos), quando junta ou escolhe um jogo, quando as horas do jogo mudam e uma vez por semana; uma falha repete-se de hora a hora. Os registos do servidor levam só o número interno do utilizador ou o número do jogo.
 
 A lista completa de jogos é lida, mas só se guardam os que estão na biblioteca. As horas são lidas quando a pessoa pede, quando junta um jogo e cerca de duas vezes por dia, o que é dito antes de ligar.
 

@@ -57,6 +57,11 @@ export const WithGames: StoryObj = {
   },
 };
 
+export const BigTotalsAreGrouped: StoryObj = {
+  render: page(LibraryPage, { ...library, 'get /library': { data: { items: [game(1, 'Dave the Diver', 'sea', 1200, 1500)], total: 1 } } }),
+  play: async ({ canvasElement }) => { await within(canvasElement).findByText('1,200/1,500'); },
+};
+
 export const Empty: StoryObj = {
   render: page(LibraryPage, { ...library, 'get /library': { data: { items: [], total: 0 } } }),
   play: async ({ canvasElement }) => {

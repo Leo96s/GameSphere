@@ -22,7 +22,7 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
       items: [
         { name: "IGDB", text: "Quando procuras um jogo, o nosso servidor envia o título, sem dizer quem és. As capas vêm diretamente do IGDB, que por isso vê o teu endereço IP." },
         { name: "Google Firebase e GitHub", text: "Só tratam a tua entrada se escolheres entrar com Google ou GitHub. Estes serviços podem guardar dados fora da União Europeia." },
-        { name: "Steam", text: "Só se ligares a conta. Entras no site da Steam, que é da Valve, nos Estados Unidos. Depois, o nosso servidor pede-lhe as tuas horas e conquistas com o identificador da tua conta. As horas são pedidas quando pedes, quando juntas um jogo e duas vezes por dia. As conquistas são pedidas quando pedes, quando juntas ou escolhes um jogo, quando as horas dele mudam e uma vez por semana. Se uma leitura falhar, repetimos passada uma hora." },
+        { name: "Steam", text: "Só se ligares a conta. Entras no site da Steam, que é da Valve, nos Estados Unidos. Depois, o nosso servidor pede-lhe as tuas horas e conquistas com o identificador da tua conta. As horas são pedidas quando pedes, quando juntas um jogo e duas vezes por dia. As conquistas são pedidas quando pedes (salvo as de um jogo lido ou tentado há menos de 10 minutos), quando juntas ou escolhes um jogo, quando as horas dele mudam e uma vez por semana. Se uma leitura falhar, repetimos passada uma hora. As imagens das conquistas vêm diretamente de um servidor da Valve, que por isso vê o endereço IP de quem abre a página." },
         { name: "Serviço de email", text: "Recebe o teu endereço e a mensagem quando te enviamos um código ou um aviso." },
       ],
     },
@@ -69,7 +69,7 @@ export const POLICY: Record<"pt" | "en", Section[]> = {
       items: [
         { name: "IGDB", text: "When you search for a game, our server sends the title without saying who you are. Covers come straight from IGDB, which therefore sees your IP address." },
         { name: "Google Firebase and GitHub", text: "They only handle your sign-in if you choose to use Google or GitHub. These services may keep data outside the European Union." },
-        { name: "Steam", text: "Only if you connect the account. You sign in on the Steam site, which belongs to Valve, in the United States. After that, our server asks it for your hours and achievements with your account identifier. Hours are asked for when you ask, when you add a game and twice a day. Achievements are asked for when you ask, when you add or choose a game, when its hours change and once a week. If a reading fails, we try again after an hour." },
+        { name: "Steam", text: "Only if you connect the account. You sign in on the Steam site, which belongs to Valve, in the United States. After that, our server asks it for your hours and achievements with your account identifier. Hours are asked for when you ask, when you add a game and twice a day. Achievements are asked for when you ask (except those of a game read or tried less than 10 minutes ago), when you add or choose a game, when its hours change and once a week. If a reading fails, we try again after an hour. The images of the achievements come straight from a server of Valve, which therefore sees the IP address of whoever opens the page." },
         { name: "Email service", text: "It receives your address and the message when we send you a code or a notice." },
       ],
     },

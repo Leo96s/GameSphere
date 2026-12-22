@@ -12,7 +12,7 @@ import { Notice } from "@/components/ui/notice"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useRequest } from "@/composables/useRequest"
-import { formatAge, formatHours, t, tn } from "@/i18n"
+import { formatNumber, formatAge, formatHours, t, tn } from "@/i18n"
 import { errorMessage, getPlayerProgress, listGames } from "@/services/libraryService"
 import { GENRES, STATUSES } from "./options"
 
@@ -163,7 +163,7 @@ const isEmpty = computed(() => games.data.value && !items.value.length && !isFil
               <div><dt>{{ t('library.hours') }}</dt><dd>{{ formatHours(game.playTime.minutes) }}</dd></div>
               <div>
                 <dt>{{ t('library.achievements') }}</dt>
-                <dd>{{ game.progress.total ? `${game.progress.completed}/${game.progress.total}` : t('library.noAchievements') }}</dd>
+                <dd>{{ game.progress.total ? `${formatNumber(game.progress.completed)}/${formatNumber(game.progress.total)}` : t('library.noAchievements') }}</dd>
               </div>
               <div><dt>{{ t('library.lastSave') }}</dt><dd>{{ game.progress.lastSaveAt ? formatAge(game.progress.lastSaveAt) : t('library.none') }}</dd></div>
             </dl>

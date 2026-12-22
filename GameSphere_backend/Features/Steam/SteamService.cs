@@ -57,7 +57,7 @@ public sealed class SteamService(
     }
 
     public Task<ServiceResponse<IReadOnlyList<SteamGameDto>>> ListGamesAsync(int userId, CancellationToken cancellationToken) =>
-        WithGamesAsync(userId, async games =>
+        WithGamesAsync(userId, async (_, games) =>
         {
             var entries = await context.LibraryEntries.Where(entry => entry.UserId == userId)
                 .Select(entry => new { entry.SteamAppId, entry.Title }).ToListAsync(cancellationToken);
@@ -77,7 +77,7 @@ public sealed class SteamService(
             return LibraryService.NotFound();
         }
 
-        return await WithGamesAsync(userId, async games =>
+        return await WithGamesAsync(userId, async (steamId, games) =>
         {
             if (games.FirstOrDefault(game => game.AppId == appId) is not { } chosen)
             {
@@ -85,6 +85,11 @@ public sealed class SteamService(
             }
 
             await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+            if (!await IsLinkedToAsync(userId, steamId, cancellationToken))
+            {
+                return FeatureResponse.Fail<LibraryEntryDto>("Conflict", "steam_not_linked");
+            }
+
             // Read again, because it can have changed while Steam was answering.
             context.ChangeTracker.Clear();
             if (await library.FindOwnedAsync(userId, gameId, cancellationToken) is not { } entry)
@@ -110,17 +115,18 @@ public sealed class SteamService(
         }, cancellationToken);
     }
 
-    /// <summary>The person asked, so the achievements of every linked game are read again.</summary>
+    /// <summary>The person asked, so the achievements are read again, except of games read or tried a moment ago.</summary>
     public Task<ServiceResponse<SteamSyncDto>> SyncAsync(int userId, CancellationToken cancellationToken) =>
         SyncAsync(userId, asked: true, cancellationToken);
 
     private Task<ServiceResponse<SteamSyncDto>> SyncAsync(int userId, bool asked, CancellationToken cancellationToken) =>
-        WithGamesAsync(userId, async games =>
+        WithGamesAsync(userId, async (steamId, games) =>
         {
             await using var transaction = await context.LockUserAsync(userId, cancellationToken);
-            if (await context.SteamAccounts.SingleOrDefaultAsync(Of(userId), cancellationToken) is not { } account)
+            if (await context.SteamAccounts.SingleOrDefaultAsync(Of(userId), cancellationToken) is not { } account
+                || account.SteamId != steamId)
             {
-                // Unlinked while Steam was answering.
+                // Unlinked or linked to another account while Steam was answering.
                 return FeatureResponse.Fail<SteamSyncDto>("Conflict", "steam_not_linked");
             }
 
@@ -143,7 +149,7 @@ public sealed class SteamService(
                 var game = entry.SteamAppId is { } appId ? byId.GetValueOrDefault(appId) : byTitle.GetValueOrDefault(Simplify(entry.Title));
                 if (game is null)
                 {
-                    if (asked && entry.SteamAppId is not null)
+                    if (asked && entry.SteamAppId is not null && !SteamAchievementReader.IsRecent(entry.SteamAchievementsDueAt, Now))
                     {
                         Mark(entry);
                     }
@@ -152,8 +158,9 @@ public sealed class SteamService(
                 }
 
                 // Automatically, only a game that is new here or was played can have new achievements.
-                if (asked || entry.SteamAppId is null
-                    || entry.PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Steam)?.Minutes != game.Minutes)
+                if (entry.SteamAppId is null
+                    || entry.PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Steam)?.Minutes != game.Minutes
+                    || (asked && !SteamAchievementReader.IsRecent(entry.SteamAchievementsDueAt, Now)))
                 {
                     Mark(entry);
                 }
@@ -200,8 +207,13 @@ public sealed class SteamService(
         }
     }
 
+    /// <summary>To check under the lock of the user, after Steam answered about <paramref name="steamId"/>.</summary>
+    internal Task<bool> IsLinkedToAsync(int userId, string steamId, CancellationToken cancellationToken) =>
+        context.SteamAccounts.AnyAsync(account => account.UserId == userId && account.SteamId == steamId, cancellationToken);
+
+    /// <summary>Gives <paramref name="use"/> the identifier that was asked about and its games.</summary>
     internal async Task<ServiceResponse<T>> WithGamesAsync<T>(
-        int userId, Func<IReadOnlyList<SteamGame>, Task<ServiceResponse<T>>> use, CancellationToken cancellationToken)
+        int userId, Func<string, IReadOnlyList<SteamGame>, Task<ServiceResponse<T>>> use, CancellationToken cancellationToken)
     {
         if (await context.SteamAccounts.AsNoTracking().SingleOrDefaultAsync(Of(userId), cancellationToken) is not { } account)
         {
@@ -213,7 +225,7 @@ public sealed class SteamService(
             // Before asking, so that an account that always fails goes to the end of the queue.
             await context.SteamAccounts.Where(Of(userId)).ExecuteUpdateAsync(set => set.SetProperty(item => item.CheckedAt, Now), cancellationToken);
             var games = await client.ListGamesAsync(account.SteamId, cancellationToken);
-            return games is null ? FeatureResponse.Fail<T>("Conflict", "steam_private") : await use(games);
+            return games is null ? FeatureResponse.Fail<T>("Conflict", "steam_private") : await use(account.SteamId, games);
         });
     }
 

@@ -15,7 +15,7 @@ public sealed class SteamImporter(AppDbContext context, SteamService steam, Cata
     private static readonly CardColor[] Colors = Enum.GetValues<CardColor>();
 
     public Task<ServiceResponse<SteamImportDto>> ImportAsync(int userId, IReadOnlyCollection<int> appIds, CancellationToken cancellationToken) =>
-        steam.WithGamesAsync(userId, async games =>
+        steam.WithGamesAsync(userId, async (steamId, games) =>
         {
             // Only games that the account has, whatever was asked for.
             var chosen = games.Where(game => appIds.Contains(game.AppId)).ToList();
@@ -26,17 +26,17 @@ public sealed class SteamImporter(AppDbContext context, SteamService steam, Cata
 
             var details = await catalog.AddFromSteamAsync(chosen.Select(game => game.AppId).ToList(), cancellationToken);
             return details.Success
-                ? await AddAsync(userId, chosen, details.Data!, cancellationToken)
+                ? await AddAsync(userId, steamId, chosen, details.Data!, cancellationToken)
                 : FeatureResponse.Fail<SteamImportDto>(details.Type!, details.Message!);
         }, cancellationToken);
 
     private async Task<ServiceResponse<SteamImportDto>> AddAsync(
-        int userId, List<SteamGame> games, IReadOnlyDictionary<int, CatalogGameDetails> details, CancellationToken cancellationToken)
+        int userId, string steamId, List<SteamGame> games, IReadOnlyDictionary<int, CatalogGameDetails> details, CancellationToken cancellationToken)
     {
         await using var transaction = await context.LockUserAsync(userId, cancellationToken);
-        if (!await context.SteamAccounts.AnyAsync(account => account.UserId == userId, cancellationToken))
+        if (!await steam.IsLinkedToAsync(userId, steamId, cancellationToken))
         {
-            // Unlinked while Steam was answering.
+            // Unlinked or linked to another account while Steam was answering.
             return FeatureResponse.Fail<SteamImportDto>("Conflict", "steam_not_linked");
         }
 

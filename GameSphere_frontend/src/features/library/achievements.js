@@ -1,4 +1,4 @@
-import { hasText, t } from '@/i18n';
+import { formatNumber, hasText, t } from '@/i18n';
 
 /** A metric that the interface does not know yet still shows, with its own key. */
 export const metricName = (metric) => (hasText(`metrics.${metric}`) ? t(`metrics.${metric}`) : metric);
@@ -22,3 +22,15 @@ export const closestToDone = (items, count = 3) => {
     .filter(({ metric }) => !seen.has(metric) && seen.add(metric))
     .slice(0, count);
 };
+
+/** Earned first, the newest at the top. Then the missing ones, from the most common to the rarest. */
+export const orderSteam = (items) => [...items].sort((a, b) => {
+  const isDone = a.state === 'done';
+  if (isDone !== (b.state === 'done')) return isDone ? -1 : 1;
+  return isDone ? Date.parse(b.earnedAt) - Date.parse(a.earnedAt) : b.steam.percent - a.steam.percent;
+});
+
+/** How many players have it, with one decimal at most. */
+export const rarityText = (percent) => (percent > 0 && percent < 0.1
+  ? t('game.rarityBelow', { percent: formatNumber(0.1, 1) })
+  : t('game.rarity', { percent: formatNumber(percent, 1) }));

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId, watch } from "vue"
+import { onUnmounted, ref, useId, watch } from "vue"
 import { FileIcon } from "lucide-vue-next"
 import { toast } from "vue-sonner"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -11,8 +11,10 @@ import HoursFields from "./HoursFields.vue"
 import SteamHours from "./SteamHours.vue"
 
 type PlayTime = { minutes: number | null; selectedSource: string | null; sources: { source: string; minutes: number; recordedAt: string }[] }
-const props = defineProps<{ gameId: number; playTime: PlayTime }>()
-const emit = defineEmits<{ updated: [game: unknown] }>()
+// The handlers are props because this tab can be gone when the answer arrives, and events of a gone component are lost.
+const props = defineProps<{ gameId: number; playTime: PlayTime; update: (game: unknown) => void; steamChosen: () => void }>()
+let isUnmounted = false
+onUnmounted(() => { isUnmounted = true })
 
 const id = useId()
 const typed = props.playTime.sources.find(({ source }) => source === "manual")?.minutes
@@ -28,10 +30,12 @@ const save = async (request: () => Promise<unknown>) => {
   isSaving.value = true
   failure.value = ""
   try {
-    emit("updated", await request())
+    props.update(await request())
     toast.success(t("game.hoursSaved"))
   } catch (error) {
     failure.value = errorMessage(error)
+    // The notice of this tab is not on the screen any more.
+    if (isUnmounted) toast.error(failure.value)
   } finally {
     isSaving.value = false
   }
@@ -41,6 +45,11 @@ const choose = async () => {
   await save(() => chooseHours(props.gameId, selected.value))
   // After a failure the old choice still counts, so the page must show it.
   if (failure.value) selected.value = props.playTime.selectedSource
+}
+
+const chooseSteam = async (appId: number) => {
+  await save(() => chooseSteamGame(appId, props.gameId))
+  if (!failure.value) props.steamChosen()
 }
 
 const submit = () => {
@@ -80,7 +89,7 @@ const pick = (event: Event) => {
       <Button type="submit" size="lg" :disabled="isSaving">{{ t('game.saveHours') }}</Button>
     </form>
 
-    <SteamHours :has-hours="playTime.sources.some(({ source }) => source === 'steam')" :disabled="isSaving" @choose="(appId) => save(() => chooseSteamGame(appId, gameId))" />
+    <SteamHours :has-hours="playTime.sources.some(({ source }) => source === 'steam')" :disabled="isSaving" @choose="chooseSteam" />
 
     <section class="grid justify-items-start gap-3">
       <h2 class="text-xl font-extrabold">{{ t('game.importTitle') }}</h2>

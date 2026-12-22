@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, useId } from "vue"
 import { RouterLink } from "vue-router"
 import { Button } from "@/components/ui/button"
+import { Dialog } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Notice } from "@/components/ui/notice"
@@ -26,6 +27,19 @@ onUnmounted(() => {
   steam.cancel()
   games.cancel()
 })
+
+// Steam hours only come from a linked game, so having them means that there is one to replace.
+const asked = ref<number | null>(null)
+const isAsking = computed({ get: () => asked.value !== null, set: (open) => { if (!open) asked.value = null } })
+const use = (appId: number) => {
+  if (props.disabled) return
+  if (props.hasHours) asked.value = appId
+  else emit("choose", appId)
+}
+const change = () => {
+  emit("choose", asked.value!)
+  asked.value = null
+}
 
 const found = computed(() => (games.data.value as SteamGame[] | null)
   ?.filter(({ name }) => name.toLowerCase().includes(search.value.trim().toLowerCase())))
@@ -56,10 +70,19 @@ const retry = () => (steam.error.value ? steam : games).run()
       <ul v-if="shown.length" class="w-full divide-y rounded-lg border bg-card">
         <li v-for="game in shown" :key="game.appId" class="flex items-center justify-between gap-3 px-4 py-2">
           <span class="min-w-0"><span class="font-semibold wrap-anywhere">{{ game.name }}</span><span class="block text-sm text-muted-foreground">{{ formatHours(game.minutes) }}</span></span>
-          <Button variant="outline" class="h-11" :disabled="disabled" @click="emit('choose', game.appId)">{{ t('steam.use') }}<span class="sr-only">{{ game.name }}</span></Button>
+          <!-- Not the disabled attribute: it would take the focus away. -->
+          <Button variant="outline" class="h-11 aria-disabled:pointer-events-none aria-disabled:opacity-50" :aria-disabled="disabled" @click="use(game.appId)">{{ t('steam.use') }}<span class="sr-only">{{ game.name }}</span></Button>
         </li>
       </ul>
       <p role="status">{{ found?.length ? t('steam.shown', { shown: shown.length, total: found.length }) : t('steam.noMatch') }}</p>
     </template>
+
+    <Dialog v-model:open="isAsking" :title="t('steam.changeAsk')">
+      <p>{{ t('steam.changeBody') }}</p>
+      <template #footer>
+        <Button variant="outline" size="lg" @click="isAsking = false">{{ t('actions.cancel') }}</Button>
+        <Button size="lg" @click="change">{{ t('steam.change') }}</Button>
+      </template>
+    </Dialog>
   </section>
 </template>

@@ -22,7 +22,20 @@ public sealed class SteamAchievementReader(
     /// <summary>How old a set must be to be read again because of a name that it does not have.</summary>
     private static readonly TimeSpan UnknownNameAge = TimeSpan.FromHours(1);
 
+    /// <summary>How long a manual refresh leaves alone a game that was read or tried.</summary>
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(10);
+
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>
+    /// True when the game was read or tried less than 10 minutes ago. The next reading tells when that was:
+    /// 7 days after a success, 1 hour after a claim or a failure.
+    /// Accepted limit: a game whose weekly reading comes in 50 to 60 minutes also counts as recent, and is read
+    /// within the hour.
+    /// </summary>
+    internal static bool IsRecent(DateTime? dueAt, DateTime now) =>
+        dueAt > now + SteamAchievementSets.MaxAge - AskAgainAfter
+        || (dueAt > now + RetryAfter - AskAgainAfter && dueAt <= now + RetryAfter);
 
     /// <summary>One round over the games of every user. One user failing does not stop the others.</summary>
     /// <returns>True when the round was full and no user failed, so the next one can start at once.</returns>
