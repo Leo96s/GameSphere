@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace GameSphere_backend.Features.Catalog;
 
 /// <summary>
-/// Asks again for the covers and lengths read more than a week ago, and for lengths that are missing.
+/// Asks again for the covers, lengths and traits read more than a week ago, and for lengths and traits that are missing.
 /// IGDB deletes a replaced image after 30 days, so an old address would stop working.
 /// </summary>
 public sealed class CatalogRefresher(
@@ -20,7 +20,7 @@ public sealed class CatalogRefresher(
         while (true)
         {
             var games = await context.CatalogGames
-                .Where(game => game.RefreshedAt < now - MaxAge || game.LengthReadAt == null)
+                .Where(game => game.RefreshedAt < now - MaxAge || game.LengthReadAt == null || game.Traits == null)
                 .OrderBy(game => game.RefreshedAt)
                 .Take(IgdbClient.MaxGamesPerRequest)
                 .ToListAsync(cancellationToken);
@@ -37,6 +37,7 @@ public sealed class CatalogRefresher(
                 game.RefreshedAt = now;
                 // Also for a game that left IGDB, or it would be asked for forever.
                 game.LengthReadAt ??= now;
+                game.Traits = details.GetValueOrDefault(game.Id)?.Traits ?? game.Traits ?? new CatalogTraits();
             }
 
             // First, so that a failure leaves these games for the next time.

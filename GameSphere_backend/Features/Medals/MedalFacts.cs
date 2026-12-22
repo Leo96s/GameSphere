@@ -1,5 +1,6 @@
 using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
+using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Library;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +10,7 @@ namespace GameSphere_backend.Features.Medals;
 /// <param name="FullCard">The game has achievements and all of them are done.</param>
 public sealed record MedalGame(
     long Minutes, bool Finished, IReadOnlySet<string> Genres, DateOnly? Released, bool IsEndless,
-    int? StoryMinutes, int? CompleteMinutes, bool HasReadSave, bool FullCard);
+    int? StoryMinutes, int? CompleteMinutes, bool HasReadSave, bool FullCard, CatalogTraits? Traits = null);
 
 /// <summary>Everything the medals of one user are worked out from.</summary>
 public sealed record LibraryFacts(
@@ -35,6 +36,7 @@ public sealed class MedalFacts(AppDbContext context, AchievementService achievem
                 IsEndless = entry.CatalogGame != null && entry.CatalogGame.IsEndless,
                 StoryMinutes = entry.CatalogGame == null ? null : entry.CatalogGame.StoryMinutes,
                 CompleteMinutes = entry.CatalogGame == null ? null : entry.CatalogGame.CompleteMinutes,
+                Traits = entry.CatalogGame == null ? null : entry.CatalogGame.Traits,
                 // A save without a reader was stored but never understood.
                 HasReadSave = context.SaveFiles.Any(save => save.LibraryEntryId == entry.Id && save.ReaderId != null),
             })
@@ -66,7 +68,8 @@ public sealed class MedalFacts(AppDbContext context, AchievementService achievem
                 copies.Max(entry => entry.StoryMinutes),
                 copies.Max(entry => entry.CompleteMinutes),
                 copies.Any(entry => entry.HasReadSave),
-                copies.Any(entry => cards[entry.Id] is { Total: > 0 } card && card.Completed >= card.Total)))
+                copies.Any(entry => cards[entry.Id] is { Total: > 0 } card && card.Completed >= card.Total),
+                copies.Select(entry => entry.Traits).FirstOrDefault(traits => traits is not null)))
             .ToList();
         return new LibraryFacts(games, completed, progress.Level);
     }

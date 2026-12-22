@@ -157,6 +157,7 @@ public sealed class CatalogTests : UserAccountTestBase, IClassFixture<PostgreSql
     [InlineData("network")]
     [InlineData("content")]
     [InlineData("timeout")]
+    [InlineData("size")]
     public async Task Failing_catalogue_answers_503_and_the_game_can_be_added_by_hand(string failure)
     {
         var (owner, _) = await SeedUsersAsync();
@@ -165,6 +166,8 @@ public sealed class CatalogTests : UserAccountTestBase, IClassFixture<PostgreSql
             "status" => StubIgdbHandler.Json("{}", HttpStatusCode.InternalServerError),
             "network" => throw new HttpRequestException("No network."),
             "timeout" => throw new TaskCanceledException("Too slow."),
+            // Valid JSON, so only the limit on the size refuses it.
+            "size" => StubIgdbHandler.Json(new string(' ', 4 * 1024 * 1024) + "[]"),
             _ => StubIgdbHandler.Json("<html>"),
         };
 
@@ -281,6 +284,82 @@ public sealed class CatalogTests : UserAccountTestBase, IClassFixture<PostgreSql
         Assert.Equal(queries, _igdb.Queries.Length);
     }
 
+    [Fact]
+    public async Task Chosen_game_is_kept_with_its_traits_which_are_not_shown()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        _igdb.Games = $"[{Game("abc12")}]";
+
+        var found = Assert.Single(await SearchAsync(owner, "dave"));
+        var created = await SendAsync(HttpMethod.Post, "/api/library", owner, new { title = "Dave", catalogId = _gameId });
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.False(found.TryGetProperty("traits", out _));
+        Assert.Equal(["indie", "action"], (await TraitsAsync())!.Tags);
+        Assert.All(
+            ["genres.slug", "themes.slug", "player_perspectives.slug", "collections", "involved_companies.developer",
+                "involved_companies.company.country", "total_rating", "total_rating_count"],
+            field => Assert.Contains($",{field}", Assert.Single(_igdb.Queries)));
+    }
+
+    [Fact]
+    public async Task Refresher_reads_the_missing_traits_once()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        _igdb.Games = $"[{Game("abc12")}]";
+        await SendAsync(HttpMethod.Post, "/api/library", owner, new { title = "Dave", catalogId = _gameId });
+        await ForgetTraitsAsync();
+        var queries = _igdb.Queries.Length;
+
+        await RefreshAsync();
+        await RefreshAsync();
+
+        Assert.Equal(queries + 1, _igdb.Queries.Length);
+        Assert.Equal(["indie", "action"], (await TraitsAsync())!.Tags);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Game_that_left_IGDB_keeps_its_traits_or_gets_empty_ones(bool hadTraits)
+    {
+        var (owner, _) = await SeedUsersAsync();
+        _igdb.Games = $"[{Game("abc12")}]";
+        await SendAsync(HttpMethod.Post, "/api/library", owner, new { title = "Dave", catalogId = _gameId });
+        if (hadTraits)
+        {
+            await using var context = CreateContext();
+            await context.CatalogGames.Where(game => game.Id == _gameId).ExecuteUpdateAsync(
+                update => update.SetProperty(game => game.RefreshedAt, DateTime.UtcNow.AddDays(-8)), Token);
+        }
+        else
+        {
+            await ForgetTraitsAsync();
+        }
+
+        _igdb.Games = "[]";
+        await RefreshAsync();
+        var queries = _igdb.Requests.Count;
+        await RefreshAsync();
+
+        Assert.Equal(queries, _igdb.Requests.Count);
+        var traits = await TraitsAsync();
+        Assert.NotNull(traits);
+        Assert.Equal(hadTraits ? ["indie", "action"] : Array.Empty<string>(), traits.Tags);
+    }
+
+    private async Task ForgetTraitsAsync()
+    {
+        await using var context = CreateContext();
+        await context.Database.ExecuteSqlAsync($"""UPDATE "CatalogGames" SET "Traits" = NULL WHERE "Id" = {_gameId}""", Token);
+    }
+
+    private async Task<CatalogTraits?> TraitsAsync()
+    {
+        await using var context = CreateContext();
+        return (await context.CatalogGames.SingleAsync(game => game.Id == _gameId, Token)).Traits;
+    }
+
     [Theory]
     [InlineData("", "", true)]
     [InlineData("id", "secret", true)]
@@ -296,7 +375,7 @@ public sealed class CatalogTests : UserAccountTestBase, IClassFixture<PostgreSql
 
     private string Game(string cover) => $$$"""
         {"id":{{{_gameId}}},"name":"Dave the Diver","summary":"Sushi and fish.","first_release_date":1687910400,
-         "genres":[{"id":12,"name":"Role-playing (RPG)"},{"id":32,"name":"Indie"}],"themes":[{"id":1,"name":"Action"}],
+         "genres":[{"id":12,"name":"Role-playing (RPG)"},{"id":32,"name":"Indie","slug":"indie"}],"themes":[{"id":1,"name":"Action","slug":"action"}],
          "cover":{"id":5,"image_id":"{{{cover}}}"}}
         """;
 
