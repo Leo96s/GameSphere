@@ -426,9 +426,16 @@ export default {
       rated80_one: '{count} jogo com nota 80 ou mais', rated80_other: '{count} jogos com nota 80 ou mais',
       rated90_one: '{count} jogo com nota 90 ou mais', rated90_other: '{count} jogos com nota 90 ou mais',
     },
-    tiers: { none: 'Por ganhar', bronze: 'Bronze', silver: 'Prata', gold: 'Ouro', platinum: 'Platina', diamond: 'Diamante' },
-    goals: 'Metas',
+    tiers: { none: 'Por ganhar', bronze: 'Bronze', silver: 'Prata', gold: 'Ouro', platinum: 'Platina', diamond: 'Diamante', epic: 'Épico', legendary: 'Lendário', unique: 'Único', godGamer: 'God Gamer' },
+    goals: 'Metas', and: 'e', xp: '{earned} / {total} XP',
     missing: 'Próxima: {tier}, com {goal}',
+    missingStep: 'Próxima meta: {goal}, a caminho de {tier}',
+    generalValues: {
+      games_one: '{count} jogo jogado', games_other: '{count} jogos jogados',
+      totalHours_one: '{count} hora em todos os jogos', totalHours_other: '{count} horas em todos os jogos',
+      completeGames_one: '{count} jogo a 100%', completeGames_other: '{count} jogos a 100%',
+      dedicatedGames_one: '{count} jogo dedicado', dedicatedGames_other: '{count} jogos dedicados',
+    },
     complete: 'Tens o nível mais alto.',
   },
   profile: {

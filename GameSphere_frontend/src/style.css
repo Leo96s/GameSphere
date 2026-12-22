@@ -138,6 +138,24 @@
   --diamond-lit: #ecf7ff;
   --diamond-edge: #3a72ae;
   --diamond-ink: #08213b;
+  /* Epic, unique and god gamer use the difficulty colours of the dark theme. Legendary has its
+     own gold, away from the gold tier and the XP yellow. */
+  --epic: #974ae0;
+  --epic-lit: #d3aef7;
+  --epic-edge: #52208f;
+  --epic-ink: #ffffff;
+  --legendary: #ffb800;
+  --legendary-lit: #fff6d8;
+  --legendary-edge: #7a3f00;
+  --legendary-ink: #221600;
+  --unique: #dc2a24;
+  --unique-lit: #ff928c;
+  --unique-edge: #7d100c;
+  --unique-ink: #ffffff;
+  --god-gamer: #0b0c0e;
+  --god-gamer-lit: #4a5157;
+  --god-gamer-edge: #596066;
+  --god-gamer-ink: #ffffff;
 }
 
 .dark {

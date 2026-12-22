@@ -97,7 +97,7 @@ public sealed partial class SteamTests
 
     private async Task<long> CompleteGamesAsync(User user) =>
         (await ReadAsync(await SendAsync(user, HttpMethod.Get, "/api/library/achievements/general"))).EnumerateArray()
-            .Last(goal => goal.GetProperty("metric").GetString() == "completeGames").GetProperty("progress").GetInt64();
+            .Single(group => group.GetProperty("id").GetString() == "completeGames").GetProperty("value").GetInt64();
 
     [Fact]
     public async Task Migration_raises_the_stored_difficulties_and_goes_back()

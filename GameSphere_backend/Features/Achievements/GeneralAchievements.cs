@@ -4,6 +4,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameSphere_backend.Features.Achievements;
 
+public sealed record GeneralGoalDto(long Target, int Tier, int Xp);
+
+/// <summary>One counter of the library with its goals.</summary>
+/// <param name="Value">How much of it the library has, also above the last goal.</param>
+/// <param name="Tier">
+/// The highest tier whose goals are all reached, or 0: 1 bronze, 2 silver, 3 gold, 4 platinum, 5 diamond, 6 epic, 7 legendary, 8 unique
+/// and 9 god gamer.
+/// </param>
+public sealed record GeneralAchievementDto(string Id, long Value, int Tier, int EarnedXp, int TotalXp, IReadOnlyList<GeneralGoalDto> Goals)
+{
+    public static GeneralAchievementDto From(string id, long value)
+    {
+        var goals = GeneralAchievements.Goals.Where(goal => goal.Metric == id)
+            .Select(goal => new GeneralGoalDto(goal.Target, goal.Tier, AchievementXp.Of(goal.Difficulty)))
+            .ToList();
+        // Targets and tiers go up together, so every tier below the one of the first missing goal is complete.
+        var missing = goals.FirstOrDefault(goal => value < goal.Target);
+        var tier = goals.Where(goal => missing is null || goal.Tier < missing.Tier).Select(goal => goal.Tier).DefaultIfEmpty().Max();
+        return new GeneralAchievementDto(
+            id, value, tier, goals.Where(goal => value >= goal.Target).Sum(goal => goal.Xp), goals.Sum(goal => goal.Xp), goals);
+    }
+}
+
 /// <summary>
 /// Achievements for the whole library, by games, total hours, complete games and dedicated games. Worked out on each read, so there is
 /// nothing stored that could disagree with the library.
@@ -14,29 +37,33 @@ public sealed class GeneralAchievements(AppDbContext context, HourAchievements h
     private const int MinutesToCount = 60;
     private const int MinutesOfDedicatedGame = 100 * 60;
 
-    private static readonly (string Metric, long Target, AchievementDifficulty Difficulty)[] Goals =
+    // The tier is that of the medals. With two goals in one tier, the tier is earned with the second.
+    internal static readonly (string Metric, long Target, AchievementDifficulty Difficulty, int Tier)[] Goals =
     [
-        ("games", 5, AchievementDifficulty.Easy), ("games", 10, AchievementDifficulty.Easy), ("games", 25, AchievementDifficulty.Medium),
-        ("games", 50, AchievementDifficulty.Medium), ("games", 100, AchievementDifficulty.Hard), ("games", 200, AchievementDifficulty.Epic),
-        ("games", 300, AchievementDifficulty.Epic), ("games", 500, AchievementDifficulty.Legendary), ("games", 750, AchievementDifficulty.Legendary),
-        ("games", 1000, AchievementDifficulty.Unique), ("games", 2000, AchievementDifficulty.Unique),
-        ("games", 5000, AchievementDifficulty.GodGamer), ("games", 10_000, AchievementDifficulty.GodGamer),
-        ("totalHours", 50, AchievementDifficulty.Easy), ("totalHours", 100, AchievementDifficulty.Easy), ("totalHours", 250, AchievementDifficulty.Medium),
-        ("totalHours", 500, AchievementDifficulty.Medium), ("totalHours", 1000, AchievementDifficulty.Hard), ("totalHours", 2500, AchievementDifficulty.Hard),
-        ("totalHours", 5000, AchievementDifficulty.Epic), ("totalHours", 10_000, AchievementDifficulty.Epic),
-        ("totalHours", 20_000, AchievementDifficulty.Legendary), ("totalHours", 50_000, AchievementDifficulty.Unique),
-        ("totalHours", 100_000, AchievementDifficulty.GodGamer),
-        ("completeGames", 1, AchievementDifficulty.Medium), ("completeGames", 3, AchievementDifficulty.Hard),
-        ("completeGames", 5, AchievementDifficulty.Hard), ("completeGames", 10, AchievementDifficulty.Epic),
-        ("completeGames", 25, AchievementDifficulty.Legendary), ("completeGames", 50, AchievementDifficulty.Unique),
-        ("completeGames", 100, AchievementDifficulty.GodGamer),
-        ("dedicatedGames", 1, AchievementDifficulty.Medium), ("dedicatedGames", 3, AchievementDifficulty.Hard),
-        ("dedicatedGames", 5, AchievementDifficulty.Hard), ("dedicatedGames", 10, AchievementDifficulty.Epic),
-        ("dedicatedGames", 25, AchievementDifficulty.Legendary), ("dedicatedGames", 50, AchievementDifficulty.Unique),
-        ("dedicatedGames", 100, AchievementDifficulty.GodGamer),
+        ("games", 5, AchievementDifficulty.Easy, 1), ("games", 10, AchievementDifficulty.Easy, 2),
+        ("games", 25, AchievementDifficulty.Medium, 3), ("games", 50, AchievementDifficulty.Medium, 4),
+        ("games", 100, AchievementDifficulty.Hard, 5), ("games", 200, AchievementDifficulty.Epic, 6),
+        ("games", 300, AchievementDifficulty.Epic, 6), ("games", 500, AchievementDifficulty.Legendary, 7),
+        ("games", 750, AchievementDifficulty.Legendary, 7), ("games", 1000, AchievementDifficulty.Unique, 8),
+        ("games", 2000, AchievementDifficulty.Unique, 8), ("games", 5000, AchievementDifficulty.GodGamer, 9),
+        ("games", 10_000, AchievementDifficulty.GodGamer, 9),
+        ("totalHours", 50, AchievementDifficulty.Easy, 1), ("totalHours", 100, AchievementDifficulty.Easy, 1),
+        ("totalHours", 250, AchievementDifficulty.Medium, 2), ("totalHours", 500, AchievementDifficulty.Medium, 3),
+        ("totalHours", 1000, AchievementDifficulty.Hard, 4), ("totalHours", 2500, AchievementDifficulty.Hard, 5),
+        ("totalHours", 5000, AchievementDifficulty.Epic, 6), ("totalHours", 10_000, AchievementDifficulty.Epic, 6),
+        ("totalHours", 20_000, AchievementDifficulty.Legendary, 7), ("totalHours", 50_000, AchievementDifficulty.Unique, 8),
+        ("totalHours", 100_000, AchievementDifficulty.GodGamer, 9),
+        ("completeGames", 1, AchievementDifficulty.Medium, 1), ("completeGames", 3, AchievementDifficulty.Hard, 2),
+        ("completeGames", 5, AchievementDifficulty.Hard, 3), ("completeGames", 10, AchievementDifficulty.Epic, 6),
+        ("completeGames", 25, AchievementDifficulty.Legendary, 7), ("completeGames", 50, AchievementDifficulty.Unique, 8),
+        ("completeGames", 100, AchievementDifficulty.GodGamer, 9),
+        ("dedicatedGames", 1, AchievementDifficulty.Medium, 1), ("dedicatedGames", 3, AchievementDifficulty.Hard, 2),
+        ("dedicatedGames", 5, AchievementDifficulty.Hard, 3), ("dedicatedGames", 10, AchievementDifficulty.Epic, 6),
+        ("dedicatedGames", 25, AchievementDifficulty.Legendary, 7), ("dedicatedGames", 50, AchievementDifficulty.Unique, 8),
+        ("dedicatedGames", 100, AchievementDifficulty.GodGamer, 9),
     ];
 
-    public async Task<IReadOnlyList<AchievementDto>> ListAsync(int userId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<GeneralAchievementDto>> ListAsync(int userId, CancellationToken cancellationToken)
     {
         var games = await context.LibraryEntries.AsNoTracking()
             .Where(entry => entry.UserId == userId)
@@ -83,13 +110,6 @@ public sealed class GeneralAchievements(AppDbContext context, HourAchievements h
             ["dedicatedGames"] = played.Count(minutes => minutes >= MinutesOfDedicatedGame),
         };
 
-        return Goals.Select((goal, index) =>
-        {
-            var value = values[goal.Metric];
-            var state = value >= goal.Target ? AchievementState.Done : value > 0 ? AchievementState.InProgress : AchievementState.Locked;
-            return new AchievementDto(
-                index + 1, goal.Metric, index + 1, goal.Target, goal.Difficulty, AchievementXp.Of(goal.Difficulty),
-                Math.Min(value, goal.Target), state, EarnedAt: null);
-        }).ToList();
+        return values.Select(pair => GeneralAchievementDto.From(pair.Key, pair.Value)).ToList();
     }
 }

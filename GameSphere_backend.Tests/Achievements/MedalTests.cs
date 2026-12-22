@@ -43,7 +43,7 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         {
             // Every account starts at level 1.
             Assert.Equal((medal.GetProperty("id").GetString() == "level" ? 1L : 0L, 0), State(medal));
-            Assert.Equal(5, medal.GetProperty("goals").GetArrayLength());
+            Assert.Equal(8, medal.GetProperty("goals").GetArrayLength());
         });
     }
 
@@ -197,27 +197,27 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
     {
         string[] expected =
         [
-            "games library 5,15,40,100,250", "finished library 1,5,15,40,100", "years library 3,8,15,25,35",
-            "hours hours 50,200,1000,2500,10000", "singleGame hours 25,100,250,1000,5000", "games10h hours 3,10,25,75,200",
-            "games50h hours 1,5,15,40,100", "games100h hours 1,3,10,25,75", "endlessHours hours 50,200,500,2000,5000",
-            "story dedication 1,5,15,40,100", "complete dedication 1,3,10,25,75",
-            "before2000 eras 1,3,8,20,50", "years2000 eras 1,5,10,25,60", "years2010 eras 3,8,20,50,120", "years2020 eras 3,10,25,60,150",
-            "achievements achievements 10,50,150,500,2000", "hard achievements 3,15,50,150,500", "epic achievements 1,5,15,50,150",
-            "fullCard achievements 1,3,10,25,75", "level achievements 5,10,25,50,100",
-            "saves saves 1,3,10,25,60",
+            "games library 5,15,40,100,250,500,1000,2000", "finished library 1,5,15,40,100,250,500,1000", "years library 3,8,15,25,35,40,45,50",
+            "hours hours 50,200,1000,2500,10000,20000,50000,100000", "singleGame hours 25,100,250,1000,5000,7500,10000,20000", "games10h hours 3,10,25,75,200,400,750,1500",
+            "games50h hours 1,5,15,40,100,200,400,750", "games100h hours 1,3,10,25,75,150,300,500", "endlessHours hours 50,200,500,2000,5000,10000,20000,50000",
+            "story dedication 1,5,15,40,100,250,500,1000", "complete dedication 1,3,10,25,75,150,300,500",
+            "before2000 eras 1,3,8,20,50,100,200,400", "years2000 eras 1,5,10,25,60,120,250,500", "years2010 eras 3,8,20,50,120,250,500,1000", "years2020 eras 3,10,25,60,150,300,600,1000",
+            "achievements achievements 10,50,150,500,2000,5000,10000,25000", "hard achievements 3,15,50,150,500,1500,5000,10000", "epic achievements 1,5,15,50,150,400,1000,2500",
+            "fullCard achievements 1,3,10,25,75,150,300,500", "level achievements 5,10,25,50,100,150,200,300",
+            "saves saves 1,3,10,25,60,120,250,500",
             .. new[] { "action", "adventure", "platformer", "puzzle", "rpg", "simulation", "survival" }.SelectMany(genre => new[]
             {
-                $"{genre} genres 3,8,20,50,120", $"{genre}Hours genres 25,100,300,1000,3000",
+                $"{genre} genres 3,8,20,50,120,250,500,1000", $"{genre}Hours genres 25,100,300,1000,3000,7500,15000,30000",
             }),
             .. Common("styles", "shooter", "strategy", "indie"),
             .. Rare("styles", "racing", "sport", "fighting", "hackAndSlash", "cards", "narrative", "arcade"),
             .. Common("settings", "openWorld", "fantasy", "scienceFiction", "horror", "sandbox"),
             .. Rare("settings", "historical", "stealth", "warfare", "drama", "comedy", "mystery", "business"),
-            "solo modes 5,15,40,100,250", .. Common("modes", "multiplayer", "coop"), .. Rare("modes", "splitScreen", "mmo", "battleRoyale"),
+            "solo modes 5,15,40,100,250,500,1000,2000", .. Common("modes", "multiplayer", "coop"), .. Rare("modes", "splitScreen", "mmo", "battleRoyale"),
             .. Common("perspectives", "firstPerson", "thirdPerson", "topDown"), .. Rare("perspectives", "sideView", "virtualReality"),
-            "seriesFan series 2,3,5,8,12", "seriesCollector series 1,3,8,15,30",
-            "studios studios 5,15,40,80,150", "favouriteStudio studios 2,4,7,12,20", "countries studios 3,7,12,18,25",
-            "rated80 acclaimed 3,10,25,60,150", "rated90 acclaimed 1,3,10,25,50",
+            "seriesFan series 2,3,5,8,12,16,20,25", "seriesCollector series 1,3,8,15,30,50,80,120",
+            "studios studios 5,15,40,80,150,300,500,800", "favouriteStudio studios 2,4,7,12,20,30,40,50", "countries studios 3,7,12,18,25,30,35,40",
+            "rated80 acclaimed 3,10,25,60,150,300,500,800", "rated90 acclaimed 1,3,10,25,50,75,100,150",
         ];
 
         Assert.Equal(expected, Medal.All.Select(medal => $"{medal.Id} {medal.Group} {string.Join(',', medal.Goals)}"));
@@ -228,13 +228,13 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
     {
         Assert.All(Medal.All, medal =>
         {
-            for (var index = 0; index < 5; index++)
+            for (var index = 0; index < 8; index++)
             {
                 Assert.Equal(index, MedalDto.From(medal, medal.Goals[index] - 1).Tier);
                 Assert.Equal(index + 1, MedalDto.From(medal, medal.Goals[index]).Tier);
             }
 
-            Assert.Equal(5, MedalDto.From(medal, medal.Goals[4] * 10L).Tier);
+            Assert.Equal(8, MedalDto.From(medal, medal.Goals[7] * 10L).Tier);
         });
     }
 
@@ -578,7 +578,7 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         Assert.Equal(40, medals.Count);
         Assert.All(medals, medal =>
         {
-            for (var index = 0; index < 5; index++)
+            for (var index = 0; index < 8; index++)
             {
                 foreach (var (count, tier) in new[] { (medal.Goals[index] - 1, index), (medal.Goals[index], index + 1) })
                 {
@@ -642,9 +642,9 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, "No tag for this medal."),
     };
 
-    private static IEnumerable<string> Common(string group, params string[] ids) => ids.Select(id => $"{id} {group} 3,8,20,50,120");
+    private static IEnumerable<string> Common(string group, params string[] ids) => ids.Select(id => $"{id} {group} 3,8,20,50,120,250,500,1000");
 
-    private static IEnumerable<string> Rare(string group, params string[] ids) => ids.Select(id => $"{id} {group} 1,4,10,25,60");
+    private static IEnumerable<string> Rare(string group, params string[] ids) => ids.Select(id => $"{id} {group} 1,4,10,25,60,120,250,500");
 
     private static MedalGame Traits(CatalogTraits traits) => Game() with { Traits = traits };
 

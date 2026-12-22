@@ -1,6 +1,6 @@
 # Ficha do jogo (PR A) e chips até God Gamer (PR B)
 
-> Estado em 22/12/2026: aprovado pelo dono. PR A concluído; PR B por fazer.
+> Estado em 22/12/2026: aprovado pelo dono. PR A concluído; PR B concluído.
 
 **Objetivo:** dois PRs seguidos para a `dev`. O PR B só começa com o PR A integrado.
 **Fica de fora:** reviews públicas, recortar ou converter a imagem, esconder arquivados, mudar estados sozinho, leitor de Red Dead Redemption 2.

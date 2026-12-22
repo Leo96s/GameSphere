@@ -21,7 +21,7 @@ const profile: Routes = {
   'get /User/by-id/9': { data: user },
   'get /library/progress': { data: { xp: 1000, level: 4, xpInLevel: 250, xpForNextLevel: 350, completed: 13 } },
   'get /library/achievements/recent': { data: [{ gameId: 5, gameTitle: 'Minecraft', achievement }] },
-  'get /library/medals': { data: [{ id: 'games', group: 'library', value: 6, tier: 1, goals: [5, 15, 40, 100, 250] }, { id: 'rpg', group: 'genres', value: 0, tier: 0, goals: [3, 8, 20, 50, 120] }] },
+  'get /library/medals': { data: [{ id: 'games', group: 'library', value: 6, tier: 1, goals: [5, 15, 40, 100, 250, 500, 1000, 2000] }, { id: 'rpg', group: 'genres', value: 0, tier: 0, goals: [3, 8, 20, 50, 120, 250, 500, 1000] }] },
   'get /steam': { data: { isAvailable: true, isLinked: false, syncedAt: null } },
   'get /library/storage': { data: { usedBytes: 2_097_152, quotaBytes: 1_073_741_824, games: [{ gameId: 5, title: 'Minecraft', bytes: 2_097_152 }] } },
 };

@@ -152,7 +152,7 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
 
         var general = (await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/library/achievements/general"))).EnumerateArray().ToList();
 
-        var done = general.Where(IsDone).Select(item => (item.GetProperty("metric").GetString(), Number(item, "target")));
+        var done = Reached(general);
         Assert.Equal([("games", 5), ("totalHours", 50)], done);
         // Two of 50 XP for the library, and one of 50 XP in each of the five games.
         Assert.Equal(350, Number(await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/library/progress")), "xp"));
@@ -252,7 +252,7 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
         var copy = await CreateAsync(owner, "Game 0 again", _gameId);
         await HoursAsync(owner, copy, 3000);
 
-        var done = (await GeneralAsync(owner)).Where(IsDone).Select(item => (item.GetProperty("metric").GetString(), Number(item, "target")));
+        var done = Reached(await GeneralAsync(owner));
         // Four games with 10 h and the repeated one with 50 h, not with 10 h plus 50 h: 90 h and not 150 h.
         Assert.Equal([("games", 5), ("totalHours", 50)], done);
         // Hour goals: 10 h, 30 h and 50 h of the repeated game once (50 + 50 + 100), 10 h of each of the other four (200), and 100 of the library.
@@ -327,8 +327,8 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
 
         var general = await GeneralAsync(owner);
 
-        var total = general.Single(item => item.GetProperty("metric").GetString() == "totalHours" && Number(item, "target") == 50);
-        Assert.Equal((40, false), (Number(total, "progress"), IsDone(total)));
+        var total = general.Single(group => group.GetProperty("id").GetString() == "totalHours");
+        Assert.Equal((40L, false), (total.GetProperty("value").GetInt64(), Reached(general).Any(goal => goal.Id == "totalHours")));
     }
 
     [Fact]
@@ -340,8 +340,8 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
             await HoursAsync(owner, await CreateAsync(owner, $"Game {number}"), 600);
         }
 
-        Assert.Contains(await GeneralAsync(owner), IsDone);
-        Assert.DoesNotContain(await GeneralAsync(other), IsDone);
+        Assert.NotEmpty(Reached(await GeneralAsync(owner)));
+        Assert.Empty(Reached(await GeneralAsync(other)));
         Assert.Equal(0, await XpAsync(other));
     }
 
@@ -601,6 +601,12 @@ public sealed class HourAchievementTests : UserAccountTestBase, IClassFixture<Po
         await using var context = CreateContext();
         return await context.EarnedAchievements.Where(earned => earned.LibraryEntryId == game).Select(earned => earned.GameAchievement!.GameKey).ToListAsync(Token);
     }
+
+    private static List<(string? Id, int Target)> Reached(IEnumerable<JsonElement> groups) => groups
+        .SelectMany(group => group.GetProperty("goals").EnumerateArray()
+            .Where(goal => group.GetProperty("value").GetInt64() >= goal.GetProperty("target").GetInt64())
+            .Select(goal => (group.GetProperty("id").GetString(), goal.GetProperty("target").GetInt32())))
+        .ToList();
 
     private async Task<List<JsonElement>> GeneralAsync(User user) =>
         (await ReadAsync(await SendAsync(user, HttpMethod.Get, "/api/library/achievements/general"))).EnumerateArray().ToList();

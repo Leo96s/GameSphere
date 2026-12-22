@@ -426,9 +426,16 @@ export default {
       rated80_one: '{count} game rated 80 or more', rated80_other: '{count} games rated 80 or more',
       rated90_one: '{count} game rated 90 or more', rated90_other: '{count} games rated 90 or more',
     },
-    tiers: { none: 'Not earned', bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum', diamond: 'Diamond' },
-    goals: 'Goals',
+    tiers: { none: 'Not earned', bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum', diamond: 'Diamond', epic: 'Epic', legendary: 'Legendary', unique: 'Unique', godGamer: 'God Gamer' },
+    goals: 'Goals', and: 'and', xp: '{earned} / {total} XP',
     missing: 'Next: {tier}, at {goal}',
+    missingStep: 'Next goal: {goal}, towards {tier}',
+    generalValues: {
+      games_one: '{count} game played', games_other: '{count} games played',
+      totalHours_one: '{count} hour in all games', totalHours_other: '{count} hours in all games',
+      completeGames_one: '{count} game at 100%', completeGames_other: '{count} games at 100%',
+      dedicatedGames_one: '{count} dedicated game', dedicatedGames_other: '{count} dedicated games',
+    },
     complete: 'You have the highest tier.',
   },
   profile: {
