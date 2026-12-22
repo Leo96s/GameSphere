@@ -311,7 +311,7 @@ export const SteamAchievements: StoryObj = {
     const rows = section.getAllByRole('listitem');
     expect(rows).toHaveLength(4);
     // Earned first, then the missing ones from the most common to the rarest.
-    expect(rows[0]).toHaveTextContent(/First steps.*About First steps.*Hard, 250 XP.*82\.6% of players.*Completed on 01\/12\/2026/);
+    expect(rows[0]).toHaveTextContent(/First steps.*About First steps.*Hard\s*250 XP.*82\.6% of players.*Completed on 01\/12\/2026/);
     expect(rows[1]).toHaveTextContent('A very long name');
     expect(rows[2]).toHaveTextContent(/Hidden achievement.*It is revealed when you earn it\./);
     expect(rows[3]).toHaveTextContent('less than 0.1% of players');

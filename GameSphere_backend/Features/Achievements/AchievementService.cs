@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GameSphere_backend.Features.Achievements;
 
 /// <summary>Creates the shared achievements of each game once and records what each user completes.</summary>
-public sealed class AchievementService(AppDbContext context, GameKeys gameKeys, HourAchievements hourAchievements, GeneralAchievements general)
+public sealed class AchievementService(
+    AppDbContext context, GameKeys gameKeys, HourAchievements hourAchievements, GeneralAchievements general, ILogger<AchievementService> logger)
 {
     private const int RecentCount = 6;
 
@@ -163,8 +164,79 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys, 
     }
 
     /// <summary>
+    /// Gives the steps that are new in the scales to the sets that already exist, and records them for who passed them
+    /// in a stored save. It uses the numbers read from the saves, so it does not need the files. Running it twice changes
+    /// nothing. It takes each lock by itself, so the caller must not have a transaction. One game or user failing is
+    /// logged and does not stop the others.
+    /// </summary>
+    public async Task CompleteStoredSetsAsync(CancellationToken cancellationToken)
+    {
+        var extended = MetricLadders.All.Where(ladder => ladder.Value.Steps.Any(step => step.Difficulty > AchievementDifficulty.Epic))
+            .Select(ladder => ladder.Key).ToList();
+        var stored = await context.GameAchievements
+            .Where(achievement => extended.Contains(achievement.Metric))
+            .GroupBy(achievement => new { achievement.GameKey, achievement.Metric })
+            .Select(group => new { group.Key.GameKey, group.Key.Metric, Tier = group.Max(achievement => achievement.Tier) })
+            .ToListAsync(cancellationToken);
+        var incomplete = stored.Where(set => set.Tier < MetricLadders.All[set.Metric].Steps.Count())
+            .GroupBy(set => set.GameKey, set => set.Metric);
+        foreach (var game in incomplete)
+        {
+            try
+            {
+                await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+                await GetOrCreateAsync(game.Key, game, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // The key is a reader or a hash of a title. The next start tries this game again.
+                logger.LogError(exception, "The stored achievement set of game {GameKey} could not be completed.", game.Key);
+            }
+
+            context.ChangeTracker.Clear();
+        }
+
+        var userIds = await context.SaveMetrics.Select(metric => metric.SaveFile!.LibraryEntry!.UserId).Distinct()
+            .OrderBy(id => id).ToListAsync(cancellationToken);
+        var knownGames = gameKeys.KnownGames.ToArray();
+        var legendary = AchievementDifficulty.Legendary.ToString();
+        var unique = AchievementDifficulty.Unique.ToString();
+        foreach (var userId in userIds)
+        {
+            try
+            {
+                await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+                // The date is that of the first save that reached it, also when it was already recorded with a later one.
+                // The saves that count are those of MetricsOf.
+                await context.Database.ExecuteSqlAsync(
+                    $"""
+                    INSERT INTO "EarnedAchievements" ("LibraryEntryId", "GameAchievementId", "EarnedAt")
+                    SELECT entry."Id", goal."Id", MIN(save."UploadedAt")
+                    FROM "LibraryEntries" entry
+                    JOIN "SaveFiles" save ON save."LibraryEntryId" = entry."Id"
+                    JOIN "SaveMetrics" metric ON metric."SaveFileId" = save."Id"
+                    JOIN "GameAchievements" goal ON goal."GameKey" = entry."GameKey" AND goal."Metric" = metric."Key" AND goal."Target" <= metric."Value"
+                    WHERE entry."UserId" = {userId} AND goal."Difficulty" IN ({legendary}, {unique})
+                        AND (NOT (entry."GameKey" = ANY ({knownGames})) OR save."ReaderId" = entry."GameKey")
+                    GROUP BY entry."Id", goal."Id"
+                    ON CONFLICT ("LibraryEntryId", "GameAchievementId") DO UPDATE SET "EarnedAt" = EXCLUDED."EarnedAt"
+                        WHERE EXCLUDED."EarnedAt" < "EarnedAchievements"."EarnedAt"
+                    """,
+                    cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogError(exception, "The stored achievements of user {UserId} could not be completed.", userId);
+                context.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    /// <summary>
     /// The first save of a game creates its achievements, and later ones reuse them. A save with
-    /// information that was never seen in this game only adds achievements.
+    /// information that was never seen in this game only adds achievements, as do new steps of the scales.
     /// </summary>
     private async Task<List<GameAchievement>> GetOrCreateAsync(string key, IEnumerable<string> metrics, CancellationToken cancellationToken)
     {
@@ -172,7 +244,9 @@ public sealed class AchievementService(AppDbContext context, GameKeys gameKeys, 
         await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
         var achievements = await context.GameAchievements.Where(achievement => achievement.GameKey == key).ToListAsync(cancellationToken);
         var missing = metrics.Except(achievements.Select(achievement => achievement.Metric)).ToList();
-        var created = AchievementGenerator.Generate(key, missing, Random.Shared);
+        var created = AchievementGenerator.Generate(key, missing, Random.Shared)
+            .Concat(AchievementGenerator.Extend(key, achievements.Where(achievement => metrics.Contains(achievement.Metric)), Random.Shared))
+            .ToList();
         context.GameAchievements.AddRange(created);
         await context.SaveChangesAsync(cancellationToken);
         return [.. achievements, .. created];

@@ -17,7 +17,7 @@ public static class HourLadder
         (2, AchievementDifficulty.Easy), (5, AchievementDifficulty.Easy), (10, AchievementDifficulty.Easy), (30, AchievementDifficulty.Easy),
         (50, AchievementDifficulty.Medium), (80, AchievementDifficulty.Medium), (100, AchievementDifficulty.Medium), (150, AchievementDifficulty.Medium),
         (200, AchievementDifficulty.Hard), (500, AchievementDifficulty.Hard),
-        (750, AchievementDifficulty.Epic), (1000, AchievementDifficulty.Epic), (2000, AchievementDifficulty.Epic), (5000, AchievementDifficulty.Epic),
+        (750, AchievementDifficulty.Epic), (1000, AchievementDifficulty.Epic), (2000, AchievementDifficulty.Legendary), (5000, AchievementDifficulty.Unique),
     ];
 
     /// <summary>The tier of a goal is its place in the whole scale, so a game can get more goals later.</summary>

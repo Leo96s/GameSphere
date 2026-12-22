@@ -186,7 +186,8 @@ public sealed class MedalTests : UserAccountTestBase, IClassFixture<PostgreSqlFi
         Assert.Equal(1L, State(medals["saves"]).Value);
         Assert.Equal((await ReadAsync(user, "/api/library/progress")).GetProperty("level").GetInt64(), State(medals["level"]).Value);
         await using var earned = CreateContext();
-        var epics = await earned.EarnedAchievements.CountAsync(item => item.LibraryEntry!.UserId == user.Id && item.GameAchievement!.Difficulty == AchievementDifficulty.Epic, Token);
+        var epics = await earned.EarnedAchievements.CountAsync(item => item.LibraryEntry!.UserId == user.Id && (item.GameAchievement!.Difficulty == AchievementDifficulty.Epic
+            || item.GameAchievement.Difficulty == AchievementDifficulty.Legendary || item.GameAchievement.Difficulty == AchievementDifficulty.Unique), Token);
         Assert.True(epics > 0);
         Assert.Equal(epics, State(medals["epic"]).Value);
     }

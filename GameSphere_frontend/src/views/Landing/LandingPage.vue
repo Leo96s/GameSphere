@@ -6,6 +6,7 @@ import canyon from "@/assets/landing/canyon.svg"
 import farm from "@/assets/landing/farm.svg"
 import peak from "@/assets/landing/peak.svg"
 import sea from "@/assets/landing/sea.svg"
+import DifficultyChip from "@/components/game/DifficultyChip.vue"
 import LevelBar from "@/components/game/LevelBar.vue"
 import MemoryCard from "@/components/game/MemoryCard.vue"
 import { Button } from "@/components/ui/button"
@@ -28,7 +29,7 @@ const reading = [["fish", 1860], ["depth", 412], ["recipes", 19], ["photos", 11]
 const example = (id: number, metric: string, target: number, progress: number, difficulty: string, xp: number): Achievement =>
   ({ id, metric, tier: 1, target, progress, difficulty, xp, state: progress >= target ? "done" : "inProgress", earnedAt: null })
 const examples = [example(1, "fish", 1500, 1860, "hard", 250), example(2, "recipes", 22, 19, "hard", 250), example(3, "depth", 700, 412, "epic", 600)]
-const difficulties = [["easy", 50], ["medium", 100], ["hard", 250], ["epic", 600]] as const
+const difficulties = [["easy", 50], ["medium", 100], ["hard", 250], ["epic", 600], ["legendary", 1200], ["unique", 2500], ["godGamer", 5000]] as const
 </script>
 
 <template>
@@ -74,10 +75,12 @@ const difficulties = [["easy", 50], ["medium", 100], ["hard", 250], ["epic", 600
           <h2 class="text-3xl font-extrabold sm:text-4xl">{{ t('landing.difficulty') }}</h2>
           <p class="mt-4 max-w-prose">{{ t('landing.difficultyBody') }}</p>
         </div>
-        <dl class="flex items-end gap-4">
-          <div v-for="([difficulty, xp], index) in difficulties" :key="difficulty" class="flex flex-1 flex-col-reverse gap-2">
-            <dt class="text-sm">{{ t(`difficulty.${difficulty}`) }}</dt>
-            <dd class="grid gap-2 font-extrabold whitespace-nowrap">{{ xp }} XP<i class="step" :style="{ height: `${36 * (index + 1)}px` }" aria-hidden="true" /></dd>
+        <!-- One step in each line, because seven columns do not fit in a narrow screen. -->
+        <dl class="grid content-end gap-3">
+          <div v-for="([difficulty, xp], index) in difficulties" :key="difficulty" class="grid grid-cols-[6.5rem_4.5rem_minmax(0,1fr)] items-center gap-3">
+            <dt><DifficultyChip :difficulty="difficulty" /></dt>
+            <dd class="font-extrabold whitespace-nowrap">{{ xp }} XP</dd>
+            <dd aria-hidden="true"><i class="step" :style="{ width: `${(100 * (index + 1)) / difficulties.length}%` }" /></dd>
           </div>
         </dl>
       </div>
@@ -100,5 +103,5 @@ const difficulties = [["easy", 50], ["medium", 100], ["hard", 250], ["epic", 600
 .card:nth-child(odd) { translate: 0 -10px; }
 .card:nth-child(3) { translate: 0 -18px; }
 .lip { position: relative; height: 46px; margin-top: -14px; background: var(--tray); border-top: 4px solid var(--tray-lit); box-shadow: 0 -5px 0 var(--tray-dark), inset 0 -8px 0 var(--tray-dark); }
-.step { display: block; border: 2px solid var(--earned-edge); border-radius: 4px; background: var(--earned); }
+.step { display: block; height: 1.25rem; border: 2px solid var(--earned-edge); border-radius: 4px; background: var(--earned); }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue"
 import { CheckIcon, TrophyIcon } from "lucide-vue-next"
+import DifficultyChip from "@/components/game/DifficultyChip.vue"
 import ProgressCells from "@/components/game/ProgressCells.vue"
 import { formatDate, formatNumber, locale, t } from "@/i18n"
 import { metricName, rarityText } from "./achievements"
@@ -43,7 +44,7 @@ const icon = computed(() => {
       <p v-if="isSecret" class="text-sm">{{ t('game.steamHiddenText') }}</p>
       <p v-else-if="achievement.steam.description" class="text-sm">{{ achievement.steam.description[locale] }}</p>
       <p class="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-        <span>{{ t(`difficulty.${achievement.difficulty}`) }}, {{ achievement.xp }} XP</span>
+        <DifficultyChip :difficulty="achievement.difficulty" :xp="achievement.xp" />
         <span>{{ rarityText(achievement.steam.percent) }}</span>
       </p>
       <p v-if="achievement.state === 'done'" class="text-sm text-muted-foreground">{{ earnedText }}</p>
@@ -56,7 +57,7 @@ const icon = computed(() => {
         <CheckIcon v-if="achievement.state === 'done'" class="size-4 shrink-0 self-center text-success" aria-hidden="true" />
         <span><template v-if="named">{{ metricName(achievement.metric) }}: </template><strong>{{ formatNumber(achievement.target) }}</strong></span>
       </span>
-      <span class="text-sm text-muted-foreground">{{ t(`difficulty.${achievement.difficulty}`) }}, {{ achievement.xp }} XP</span>
+      <DifficultyChip class="text-sm text-muted-foreground" :difficulty="achievement.difficulty" :xp="achievement.xp" />
     </div>
     <p v-if="achievement.state === 'done'" class="text-sm text-muted-foreground">
       {{ earnedText }}

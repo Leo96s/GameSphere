@@ -21,6 +21,9 @@ public sealed class GameKeys(SaveReaderCatalog readers)
             : "title:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
     }
 
+    /// <summary>The keys of the games that have their own reader.</summary>
+    public IReadOnlySet<string> KnownGames => readers.GameIds;
+
     public bool IsKnownGame(string key) => readers.GameIds.Contains(key);
 
     /// <summary>Ignores case, accents and punctuation: "Pokémon: Red" and "pokemon red" are the same game.</summary>

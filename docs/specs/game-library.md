@@ -50,7 +50,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 10. O sistema deve tentar, por ordem: leitor do jogo, formatos conhecidos (JSON, Unreal), conquistas da Steam e horas jogadas.
 11. O sistema deve mostrar de que fonte veio cada progresso.
 30. O sistema deve dar a cada jogo ligado à Steam as conquistas oficiais desse jogo. As já ganhas entram na primeira leitura, com a data da Steam. Se a Steam não der a data, fica a da leitura.
-31. O sistema deve fixar a dificuldade de cada conquista da Steam na primeira leitura, pela percentagem de jogadores que a têm: 50% ou mais é fácil, de 20% a 50% média, de 5% a 20% difícil e menos de 5% épica. Se não houver percentagem, então a conquista espera pela leitura seguinte. O conjunto é partilhado por todos, é lido de novo ao fim de 7 dias e só ganha conquistas, nunca as perde.
+31. O sistema deve fixar a dificuldade de cada conquista da Steam na primeira leitura, pela percentagem de jogadores que a têm: 50% ou mais é fácil, de 20% a 50% média, de 5% a 20% difícil, de 2% a 5% épica, de 0,5% a 2% lendária e menos de 0,5% única. Se não houver percentagem, então a conquista espera pela leitura seguinte. O conjunto é partilhado por todos, é lido de novo ao fim de 7 dias e só ganha conquistas, nunca as perde.
 32. Se a Steam falhar num jogo ou o perfil for privado, então o sistema deve manter o que havia, ler os outros jogos e tentar de novo passada uma hora.
 33. Se uma conquista da Steam escondida estiver por ganhar, então o sistema não deve devolver o nome, a descrição nem a imagem.
 35. Quando um jogo tem conquistas da Steam, a ficha deve mostrá-las numa secção própria, com imagem, nome, descrição, dificuldade, XP, raridade e data: primeiro as ganhas, das mais recentes para as mais antigas, depois as que faltam, das mais comuns para as mais raras. Mostra 24 e deixa pedir todas. Os filtros da ficha também se aplicam.
@@ -63,9 +63,9 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 ### Conquistas e nível
 
-13. Quando chega o primeiro save legível de um jogo que ninguém tinha, o sistema deve sortear várias conquistas de save por cada dado que consegue medir, de fáceis a épicas. Quanto mais informação o jogo tiver, mais conquistas recebe, sem número máximo.
+13. Quando chega o primeiro save legível de um jogo que ninguém tinha, o sistema deve sortear várias conquistas de save por cada dado que consegue medir, de fáceis a épicas e, nos dados sem um máximo conhecido (como blocos partidos, distância ou criaturas), também lendárias e únicas. Quanto mais informação o jogo tiver, mais conquistas recebe, sem número máximo.
 14. O sistema deve guardar esse conjunto e usá-lo para todas as pessoas que adicionarem o jogo, sem o voltar a sortear. As conquistas de horas não são sorteadas: seguem o critério 27.
-21. Quando um save traz um dado nunca visto nesse jogo, o sistema deve acrescentar as conquistas de save desse dado, sem mudar as existentes.
+21. Quando um save traz um dado nunca visto nesse jogo, o sistema deve acrescentar as conquistas de save desse dado, sem mudar as existentes. Quando uma escala ganha metas no fim, os conjuntos já criados recebem-nas, e quem as tinha passado num save guardado fica com elas, com a data do primeiro save que lá chegou.
 22. Se o save for de um jogo diferente do da ficha, então o sistema deve recusá-lo com o motivo.
 15. Quando um save é lido, o sistema deve atualizar o progresso e o estado: bloqueada, em curso ou concluída.
 16. Quando uma conquista é concluída, o sistema deve atribuir o XP uma única vez, conforme a dificuldade. As conquistas de save ficam sempre ganhas; as de horas seguem o critério 28 e as da Steam o critério 34.
@@ -75,11 +75,14 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 27. O sistema deve dar a todos os jogos conquistas de horas. A última meta é a primeira da escala que chega ao dobro do tempo total (jogo mais DLC), com um mínimo de 10 horas; nos jogos sem fim é 5000 horas e sem dados é 200 horas. Os jogos do catálogo têm as suas metas, identificadas pelo número do IGDB. Se os tempos mudarem, só se acrescentam metas; as que já existem ficam. Uma verificação ao arrancar e de hora a hora acrescenta as metas e as conquistas que ficaram por fazer, por exemplo depois de uma falha.
 28. Quando as horas que contam descem, quando a pessoa muda de fonte das horas ou desliga a Steam, o sistema deve retirar as conquistas de horas que deixam de estar certas, com o respetivo XP. Se voltarem a estar certas, então o sistema deve atribuí-las de novo.
 34. Quando a pessoa desliga a Steam, liga-a de novo ou muda o jogo da Steam de uma ficha, o sistema deve apagar as conquistas que vieram de lá, com o respetivo XP. Além da remoção do jogo da biblioteca (critério 20), em mais nenhum caso as retira.
-29. O sistema deve dar conquistas gerais, com XP, pelo número de jogos com 1 hora ou mais e pelo total de horas da biblioteca. Um jogo repetido conta uma vez, com as horas mais altas.
+29. O sistema deve dar conquistas gerais, com XP, pelo número de jogos com 1 hora ou mais e pelo total de horas da biblioteca. Um jogo repetido (o mesmo título, o mesmo jogo do catálogo ou o mesmo jogo da Steam, também em cadeia) conta uma vez, com as horas mais altas.
+41. O sistema deve dar também conquistas gerais pelo número de jogos a 100% (todas as conquistas da Steam ganhas, juntando as cópias com o mesmo jogo da Steam) e de jogos dedicados (100 horas ou mais, pelas horas que contam). Um jogo repetido (como no critério 29) conta uma vez e um jogo sem conquistas da Steam não conta para os 100%. Se a Steam acrescentar conquistas, então o jogo pode deixar de estar a 100%, com o XP dessa meta, e a página deve dizê-lo.
+    Limite conhecido: uma conquista que a Steam retire continua no conjunto (critério 31), por isso esse jogo pode não chegar aos 100%.
+42. Onde mostrar conquistas, o sistema deve mostrar a dificuldade numa etiqueta com o nome e uma cor própria, com o XP ao lado: fácil cinzenta, média verde, difícil azul, épica roxa, lendária dourada com brilho, única vermelha e God Gamer preta com contorno de várias cores. O texto tem contraste de 4,5:1 ou mais em claro e escuro, e o brilho para com "reduzir movimento".
 
 ## Regras aprovadas
 
-- XP por conquista: fácil 50, média 100, difícil 250, épica 600.
+- XP por conquista: fácil 50, média 100, difícil 250, épica 600, lendária 1200, única 2500, God Gamer 5000. God Gamer só existe nas conquistas gerais.
 - Passar do nível `n` ao seguinte custa `200 + 50 × (n − 1)` XP. Toda a gente começa no nível 1.
 - A mesma conquista conta uma vez para o XP, mesmo com o jogo repetido na biblioteca. Remover o jogo retira o XP dele.
 - Os objetivos vêm de escalas fixas, nunca dos valores do save de alguém.
@@ -90,8 +93,11 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - Uma série é uma coleção do IGDB. A medalha de fã conta os jogos da mesma coleção; a de colecionador conta as coleções com 2 jogos ou mais, e duas com exatamente os mesmos jogos teus contam uma vez, porque o IGDB põe séries dentro de outras.
 - As medalhas de aclamados só contam jogos com 10 votos ou mais no IGDB, sem arredondar a nota.
 - Todos os jogos têm conquistas de horas, tenham ou não leitor. As metas são 2, 5, 10, 30, 50, 80, 100, 150, 200, 500, 750, 1000, 2000 e 5000 horas. As de 2 e 5 horas só existem quando a última meta do jogo é no máximo 100 horas.
-- Dificuldade das metas de horas: de 2 a 30 fácil, de 50 a 150 média, de 200 a 500 difícil, a partir de 750 épica.
-- Conquistas gerais por número de jogos (com 1 hora ou mais): 5, 10, 25, 50, 100 e 200. Por total de horas: 50, 100, 250, 500, 1000, 2500, 5000 e 10000.
+- Dificuldade das metas de horas: de 2 a 30 fácil, de 50 a 150 média, de 200 a 500 difícil, 750 e 1000 épica, 2000 lendária e 5000 única.
+- Conquistas gerais por número de jogos (com 1 hora ou mais): 5 e 10 fáceis, 25 e 50 médias, 100 difícil, 200 e 300 épicas, 500 e 750 lendárias, 1000 e 2000 únicas, 5000 e 10000 God Gamer.
+- Conquistas gerais por total de horas: 50 e 100 fáceis, 250 e 500 médias, 1000 e 2500 difíceis, 5000 e 10000 épicas, 20000 lendária, 50000 única, 100000 God Gamer.
+- Conquistas gerais por jogos a 100% e por jogos dedicados (cada uma com as mesmas metas): 1 média, 3 e 5 difíceis, 10 épica, 25 lendária, 50 única, 100 God Gamer.
+- As medalhas de conquistas difíceis e de conquistas épicas contam também as dificuldades acima. A segunda chama-se "Épico".
 - Ao desativar a conta, os dados mantêm-se durante os 30 dias de recuperação. Depois, os saves e a biblioteca são apagados e a conta fica anónima.
 
 ## Entregas da fase 1
@@ -150,3 +156,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 22/12/2026: a pedido do dono, mais 40 medalhas com dados do IGDB, num total de 75 em 14 grupos (critério 18): estilos, ambientes, companhia, perspetiva, séries, estúdios e aclamados. O catálogo passa a guardar esses dados numa coluna nova, e os jogos já guardados são preenchidos sozinhos.
 - 22/12/2026: a pedido do dono, conquistas oficiais da Steam (critérios 30 a 34, com ajustes ao critério 16). Contam para o XP, o nível, as medalhas e o cartão do jogo, com o XP das outras conquistas. São lidas em segundo plano quando o jogo é ligado ou escolhido, quando as horas dele mudam, quando a pessoa pede e uma vez por semana. Esta entrega é a do servidor; a apresentação no site vem a seguir.
 - 22/12/2026: apresentação das conquistas da Steam no site (critérios 35 a 38): secção própria na ficha, nome nas conquistas recentes, aviso ao trocar de jogo e jogos por ler no perfil. A pedido do dono, depois da revisão do servidor, os critérios 39 e 40: a atualização manual espera 10 minutos por jogo e nada da conta anterior é gravado.
+- 22/12/2026: a pedido do dono, três dificuldades novas (lendária, única e God Gamer), percentagens da Steam e metas de horas reclassificadas uma vez (só sobem), metas lendárias e únicas nos dados sem máximo conhecido, mais metas gerais, dois tipos novos (jogos a 100% e jogos dedicados) e etiquetas de cor (critérios 13, 21, 31, 41 e 42). A medalha "Lendário" passa a "Épico".

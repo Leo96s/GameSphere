@@ -47,18 +47,11 @@ public sealed class MedalFacts(AppDbContext context, AchievementService achievem
         var completed = await achievements.CountByDifficultyAsync(userId, cancellationToken);
         var progress = await achievements.GetProgressAsync(userId, completed, cancellationToken);
 
-        // A title written by hand is the catalogue game of that title, when only one has it.
-        var catalogIds = entries
-            .Where(entry => entry.CatalogGameId is not null)
-            .GroupBy(entry => GameKeys.Simplify(entry.Title))
-            .Where(titled => titled.Select(entry => entry.CatalogGameId).Distinct().Count() == 1)
-            .ToDictionary(titled => titled.Key, titled => titled.First().CatalogGameId);
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
 
         // The same game twice counts once, so that adding it again earns nothing.
-        var games = entries
-            .GroupBy(entry => hourAchievements.KeyOf(
-                entry.CatalogGameId ?? catalogIds.GetValueOrDefault(GameKeys.Simplify(entry.Title)), entry.Title))
+        var games = RepeatedGames
+            .Group(entries, entry => entry.CatalogGameId, entry => entry.Title, entry => entry.SteamAppId, hourAchievements)
             .Select(copies => new MedalGame(
                 copies.Max(entry => entry.Minutes),
                 copies.Any(entry => entry.Status == GameStatus.Finished),

@@ -9,6 +9,9 @@ public enum AchievementDifficulty
     [JsonStringEnumMemberName("medium")] Medium,
     [JsonStringEnumMemberName("hard")] Hard,
     [JsonStringEnumMemberName("epic")] Epic,
+    [JsonStringEnumMemberName("legendary")] Legendary,
+    [JsonStringEnumMemberName("unique")] Unique,
+    [JsonStringEnumMemberName("godGamer")] GodGamer,
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<AchievementState>))]

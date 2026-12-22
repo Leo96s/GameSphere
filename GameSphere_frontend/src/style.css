@@ -83,6 +83,23 @@
   --earned: #ffe234;
   --earned-edge: #16191c;
 
+  /* Difficulty chips, each with its text colour. The legendary gold is not the yellow of XP. */
+  --difficulty-easy: #576067;
+  --difficulty-easy-ink: #ffffff;
+  --difficulty-medium: #2b6e2f;
+  --difficulty-medium-ink: #ffffff;
+  --difficulty-hard: #1f46d8;
+  --difficulty-hard-ink: #ffffff;
+  --difficulty-epic: #6d2fb5;
+  --difficulty-epic-ink: #ffffff;
+  --difficulty-legendary: #d4941a;
+  --difficulty-legendary-ink: #221600;
+  --difficulty-legendary-shine: #ffffffa6;
+  --difficulty-unique: #b3261e;
+  --difficulty-unique-ink: #ffffff;
+  --difficulty-god-gamer: #0b0c0e;
+  --difficulty-god-gamer-ink: #ffffff;
+
   /* The tray that holds the memory cards. */
   --tray: #d8dddf;
   --tray-hole: #c5ccd0;
@@ -145,6 +162,12 @@
   --input: #7d878d;
   --ring: #9db3ff;
   --earned-edge: #ffe234;
+  /* Strong backgrounds with the white text of the light theme: a chip has its own background, and pale ones read as pink and lilac. */
+  --difficulty-easy: #6a737a;
+  --difficulty-medium: #23843a;
+  --difficulty-hard: #4766f0;
+  --difficulty-epic: #974ae0;
+  --difficulty-unique: #dc2a24;
   --tray: #2a2f33;
   --tray-hole: #1c2023;
   --tray-dark: #0f1112;

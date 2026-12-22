@@ -34,8 +34,8 @@ public sealed record Medal(string Id, string Group, IReadOnlyList<int> Goals, Fu
 
         new("achievements", "achievements", [10, 50, 150, 500, 2000], facts => facts.Completed.Values.Sum()),
         new("hard", "achievements", [3, 15, 50, 150, 500],
-            facts => facts.Completed.GetValueOrDefault(AchievementDifficulty.Hard) + facts.Completed.GetValueOrDefault(AchievementDifficulty.Epic)),
-        new("epic", "achievements", [1, 5, 15, 50, 150], facts => facts.Completed.GetValueOrDefault(AchievementDifficulty.Epic)),
+            AtLeast(AchievementDifficulty.Hard)),
+        new("epic", "achievements", [1, 5, 15, 50, 150], AtLeast(AchievementDifficulty.Epic)),
         new("fullCard", "achievements", [1, 3, 10, 25, 75], Count(game => game.FullCard)),
         new("level", "achievements", [5, 10, 25, 50, 100], facts => facts.Level),
 
@@ -123,6 +123,9 @@ public sealed record Medal(string Id, string Group, IReadOnlyList<int> Goals, Fu
 
     private static bool Acclaimed(MedalGame game, double rating) =>
         game.Traits is { Votes: >= MinVotes } traits && traits.Rating >= rating;
+
+    private static Func<LibraryFacts, long> AtLeast(AchievementDifficulty lowest) =>
+        facts => facts.Completed.Where(completed => completed.Key >= lowest).Sum(completed => (long)completed.Value);
 
     private static Func<LibraryFacts, long> Count(Func<MedalGame, bool> counts) => facts => facts.Games.Count(counts);
 

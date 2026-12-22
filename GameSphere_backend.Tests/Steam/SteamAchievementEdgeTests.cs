@@ -47,13 +47,13 @@ public sealed partial class SteamTests
         var without = await XpAsync(owner);
 
         await ReadAchievementsAsync(owner);
-        Assert.Equal(without + 50, await XpAsync(owner));
+        Assert.Equal(without + 150, await XpAsync(owner));
         var card = (await GameAsync(owner, game)).GetProperty("progress").GetProperty("completed").GetInt32();
         Assert.Equal(saves.Count + hours.Count + 1, card);
 
         // The same game chosen again is not a change.
         await ReadAsync(await ChooseGameAsync(owner, game, first));
-        Assert.Equal(without + 50, await XpAsync(owner));
+        Assert.Equal(without + 150, await XpAsync(owner));
 
         await ReadAsync(await ChooseGameAsync(owner, game, second));
         Assert.Equal(without, await XpAsync(owner));
@@ -98,11 +98,11 @@ public sealed partial class SteamTests
 
         await ReadAchievementsAsync(owner);
 
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
         _steam.Override = null;
         _clock.Offset += TimeSpan.FromMinutes(61);
         await ReadAchievementsAsync(owner);
-        Assert.Equal(50 * all.Length, await XpAsync(owner));
+        Assert.Equal(50 * all.Length + 600, await XpAsync(owner));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed partial class SteamTests
         await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
         await ReadAchievementsAsync(owner);
 
-        Assert.Equal(50 * (all.Length + 1), await XpAsync(owner));
+        Assert.Equal(50 * (all.Length + 1) + 100, await XpAsync(owner));
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed partial class SteamTests
             Is(uri, "GetSchemaForGame", app) ? Raw("{}", HttpStatusCode.InternalServerError) : null);
         _clock.Offset += TimeSpan.FromDays(8);
         await ReadAchievementsAsync(owner);
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
 
         _steam.Override = null;
         _clock.Offset += TimeSpan.FromMinutes(61);
@@ -187,7 +187,7 @@ public sealed partial class SteamTests
         _clock.Offset += TimeSpan.FromMinutes(61);
         await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/steam/sync"));
         await ReadAchievementsAsync(owner);
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
 
         _steam.Override = null;
         _clock.Offset += TimeSpan.FromMinutes(61);
@@ -269,7 +269,7 @@ public sealed partial class SteamTests
         _steam.Achievements[app] = [new("a", 60), new("b", null)];
         _clock.Offset += TimeSpan.FromMinutes(61);
         await ReadAchievementsAsync(owner);
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed partial class SteamTests
 
         await ReadAchievementsAsync(owner);
 
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
     }
 
     [Fact]
@@ -384,7 +384,7 @@ public sealed partial class SteamTests
         await ReadAchievementsAsync(owner);
 
         Assert.Equal(5000, (await SteamItemsAsync(owner, game)).Count);
-        Assert.Equal(5000 * 50, await XpAsync(owner));
+        Assert.Equal(5000 * 50 + 100, await XpAsync(owner));
     }
 
     [Theory]
@@ -420,7 +420,7 @@ public sealed partial class SteamTests
         {
             Assert.Equal(1, (await StatusAsync(owner)).GetProperty("pendingGames").GetInt32());
             await ReadAchievementsAsync(owner);
-            Assert.Equal(600, await XpAsync(owner));
+            Assert.Equal(1300, await XpAsync(owner));
         }
     }
 
@@ -503,13 +503,13 @@ public sealed partial class SteamTests
         await ReadAchievementsAsync(other);
 
         Assert.Equal(1, _steam.Count("GetPlayerAchievements", app));
-        Assert.Equal(50, await XpAsync(owner));
+        Assert.Equal(150, await XpAsync(owner));
         await SetActiveAsync(other, true);
         await ReadRoundAsync();
-        Assert.Equal(50, await XpAsync(other));
+        Assert.Equal(150, await XpAsync(other));
 
         await SendAsync(owner, HttpMethod.Delete, "/api/steam");
-        Assert.Equal((0, 50), (await XpAsync(owner), await XpAsync(other)));
+        Assert.Equal((0, 150), (await XpAsync(owner), await XpAsync(other)));
     }
 
     [Fact]

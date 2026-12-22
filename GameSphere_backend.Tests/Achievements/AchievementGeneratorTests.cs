@@ -81,7 +81,7 @@ public sealed class AchievementGeneratorTests
     [Fact]
     public void Each_difficulty_has_the_approved_xp()
     {
-        Assert.Equal([50, 100, 250, 600], Enum.GetValues<AchievementDifficulty>().Order().Select(AchievementXp.Of));
+        Assert.Equal([50, 100, 250, 600, 1200, 2500, 5000], Enum.GetValues<AchievementDifficulty>().Order().Select(AchievementXp.Of));
     }
 
     private static IReadOnlyList<GameAchievement> Generate(IEnumerable<string> metrics) => AchievementGenerator.Generate("game", metrics, new Random(1));
