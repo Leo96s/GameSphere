@@ -36,8 +36,14 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
     {
     }
 
-    protected override void ConfigureServices(IServiceCollection services) => services.AddLogging(logging => logging
-        .AddProvider(_commands).AddFilter<CommandLog>(CommandLog.Category, LogLevel.Information));
+    protected override void ConfigureServices(IServiceCollection services)
+    {
+        services.AddLogging(logging => logging
+            .AddProvider(_commands).AddFilter<CommandLog>(CommandLog.Category, LogLevel.Information));
+        // These tests run the work of a start themselves, so the one of the application must not run at the same time.
+        services.Remove(services.Single(service => service.ImplementationType == typeof(SaveRereadingWorker)));
+        services.Remove(services.Single(service => service.ImplementationType == typeof(HourAchievementsWorker)));
+    }
 
     /// <summary>One entry for each command sent to the database.</summary>
     private sealed class CommandLog : ILoggerProvider, ILogger
