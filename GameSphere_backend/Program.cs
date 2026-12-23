@@ -2,7 +2,10 @@ using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Contact;
+using GameSphere_backend.Features.Devices;
+using GameSphere_backend.Features.InstalledGames;
 using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.PlaySessions;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Features.Steam;
 using GameSphere_backend.Http;
@@ -11,6 +14,7 @@ using GameSphere_backend.Interfaces;
 using GameSphere_backend.Models.FrontendModels;
 using GameSphere_backend.Security;
 using GameSphere_backend.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -67,6 +71,9 @@ builder.Services.AddCors(options =>
                .AllowCredentials();
     });
 });
+// Request logs have the address, and that of a pairing has the code of a PC.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
 // Add services to the container.
 builder.Services.AddControllersWithViews()
     .ConfigureApiBehaviorOptions(options =>
@@ -112,6 +119,9 @@ builder.Services.AddAchievementsFeature();
 builder.Services.AddSteamFeature(config);
 builder.Services.AddSavesFeature(config, builder.Environment);
 builder.Services.AddContactFeature(config);
+builder.Services.AddDevicesFeature();
+builder.Services.AddInstalledGamesFeature();
+builder.Services.AddPlaySessionsFeature();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -141,7 +151,11 @@ builder.Services.AddOptions<EmailSettings>()
     .ValidateOnStart();
 builder.Services.AddTransient<IEmailService, EmailService>();
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+builder.Services.AddAuthentication(DeviceAuthentication.SelectorScheme)
+    // The default, so that the limits of each user also see the person of a PC.
+    .AddPolicyScheme(DeviceAuthentication.SelectorScheme, null, options => options.ForwardDefaultSelector = context =>
+        DeviceAuthentication.IsFromDevice(context.Request) ? DeviceAuthentication.Scheme : JwtBearerDefaults.AuthenticationScheme)
+    .AddScheme<AuthenticationSchemeOptions, DeviceAuthenticationHandler>(DeviceAuthentication.Scheme, null)
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -259,6 +273,7 @@ app.UseMiddleware<OriginProtectionMiddleware>();
 app.UseCors("App");
 
 app.UseAuthentication();
+app.UseDeviceRestriction();
 // After authentication, because uploads are limited for each user.
 app.UseRateLimiter();
 app.UseAuthorization();

@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.PlaySessions;
 using GameSphere_backend.Features.Shared;
 using GameSphere_backend.ServicesResponses;
 using Microsoft.EntityFrameworkCore;
@@ -99,7 +100,7 @@ public sealed class SteamService(
 
             entry.SteamAppId = appId;
             entry.SteamAchievementsDueAt = Now;
-            entry.SetPlayTime(PlayTimeSource.Steam, chosen.Minutes, Now);
+            entry.SetSteamTime(chosen.Minutes, Now);
             entry.SelectedPlayTimeSource = PlayTimeSource.Steam;
             await context.SaveChangesAsync(cancellationToken);
             // The achievements of the game that was there before leave with it.
@@ -166,7 +167,7 @@ public sealed class SteamService(
                 }
 
                 entry.SteamAppId = game.AppId;
-                entry.SetPlayTime(PlayTimeSource.Steam, game.Minutes, Now);
+                entry.SetSteamTime(game.Minutes, Now);
                 // A source that the user already has keeps counting until the user chooses another.
                 entry.SelectedPlayTimeSource ??= PlayTimeSource.Steam;
                 updated++;
@@ -249,15 +250,30 @@ public sealed class SteamService(
 
     private async Task RemoveAsync(int userId, CancellationToken cancellationToken)
     {
+        // Without an account, the Steam numbers and hours came from a PC, and they stay.
+        if (!await context.SteamAccounts.AnyAsync(Of(userId), cancellationToken))
+        {
+            return;
+        }
+
         var entries = await context.LibraryEntries.Include(entry => entry.PlayTimes)
-            .Where(entry => entry.UserId == userId && (entry.SteamAppId != null || entry.PlayTimes.Any(record => record.Source == PlayTimeSource.Steam)))
+            .Where(entry => entry.UserId == userId && (entry.SteamAppId != null
+                || entry.PlayTimes.Any(record => record.Source == PlayTimeSource.Steam || record.FollowsSteam)))
             .ToListAsync(cancellationToken);
+        var ids = entries.Select(entry => entry.Id).ToList();
+        var sessions = (await context.PlaySessions.Where(session => ids.Contains(session.LibraryEntryId)).ToListAsync(cancellationToken))
+            .ToLookup(session => session.LibraryEntryId);
         foreach (var entry in entries)
         {
             entry.SteamAppId = null;
             entry.SteamAchievementsDueAt = null;
             entry.PlayTimes.RemoveAll(record => record.Source == PlayTimeSource.Steam);
-            if (entry.SelectedPlayTimeSource == PlayTimeSource.Steam)
+            if (entry.PlayTimes.FirstOrDefault(record => record.FollowsSteam) is { } app)
+            {
+                KeepOnlySessions(entry, app, sessions[entry.Id].ToList());
+            }
+
+            if (entry.PlayTimes.All(record => record.Source != entry.SelectedPlayTimeSource))
             {
                 entry.SelectedPlayTimeSource = entry.PlayTimes.MaxBy(record => record.RecordedAt)?.Source;
             }
@@ -269,6 +285,20 @@ public sealed class SteamService(
             .ExecuteDeleteAsync(cancellationToken);
         await hourAchievements.SyncUserAsync(userId, cancellationToken);
         await context.SteamAccounts.Where(Of(userId)).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>The hours of the app that came with those of Steam leave with them. What the sessions saw stays.</summary>
+    private void KeepOnlySessions(LibraryEntry entry, PlayTimeRecord app, IReadOnlyList<PlaySession> sessions)
+    {
+        if (sessions.Count == 0)
+        {
+            entry.PlayTimes.Remove(app);
+            return;
+        }
+
+        // It goes on following Steam, so the hours come back if Steam is linked again.
+        entry.AnchorAppTime(0, null, Now);
+        entry.SetPlayTime(PlayTimeSource.Pc, AppHours.Total(0, null, sessions), Now);
     }
 
     private static Expression<Func<SteamAccount, bool>> Of(int userId) => account => account.UserId == userId;

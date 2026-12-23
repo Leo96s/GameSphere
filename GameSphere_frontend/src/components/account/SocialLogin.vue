@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Notice } from "@/components/ui/notice"
 import { t } from "@/i18n"
 import { social_login } from "@/services/authService"
+import { pathAfterSignIn } from "@/services/deviceService"
 import { auth, githubProvider, googleProvider, signInWithPopup } from "@/services/firebase"
 import { socialAuthError } from "@/utils/socialAuthFeedback"
 
@@ -25,7 +26,7 @@ const signIn = async (provider: typeof googleProvider | typeof githubProvider) =
   try {
     const { user } = await signInWithPopup(auth, provider)
     await social_login(await user.getIdToken())
-    await router.push("/library")
+    await router.push(pathAfterSignIn())
   } catch (error) {
     failure.value = socialAuthError(error) ?? ""
   } finally {

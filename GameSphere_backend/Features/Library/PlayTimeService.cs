@@ -2,6 +2,7 @@ using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Shared;
 using GameSphere_backend.ServicesResponses;
+using Microsoft.EntityFrameworkCore;
 
 namespace GameSphere_backend.Features.Library;
 
@@ -12,16 +13,21 @@ public sealed class PlayTimeService(AppDbContext context, LibraryService library
 
     public async Task<ServiceResponse<LibraryEntryDto>> SetAsync(int userId, int id, int minutes, CancellationToken cancellationToken)
     {
-        var entry = await library.FindOwnedAsync(userId, id, cancellationToken);
-        return entry is null
-            ? LibraryService.NotFound()
-            : await RecordAsync(entry, PlayTimeSource.Manual, minutes, cancellationToken);
+        // Locked before the game is read, so that what a session or Steam wrote meanwhile is not lost.
+        await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+        if (await library.FindOwnedAsync(userId, id, cancellationToken) is not { } entry)
+        {
+            return LibraryService.NotFound();
+        }
+
+        var response = await RecordAsync(entry, PlayTimeSource.Manual, minutes, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return response;
     }
 
     public async Task<ServiceResponse<LibraryEntryDto>> ImportAsync(int userId, int id, IFormFile file, CancellationToken cancellationToken)
     {
-        var entry = await library.FindOwnedAsync(userId, id, cancellationToken);
-        if (entry is null)
+        if (!await context.LibraryEntries.AnyAsync(entry => entry.Id == id && entry.UserId == userId, cancellationToken))
         {
             return LibraryService.NotFound();
         }
@@ -44,47 +50,65 @@ public sealed class PlayTimeService(AppDbContext context, LibraryService library
             return FeatureResponse.Fail<LibraryEntryDto>("BadRequest", "hours_file_invalid");
         }
 
+        await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+        if (await library.FindOwnedAsync(userId, id, cancellationToken) is not { } entry)
+        {
+            return LibraryService.NotFound();
+        }
+
         var row = rows.FirstOrDefault(candidate => string.Equals(candidate.Title, entry.Title, StringComparison.OrdinalIgnoreCase));
-        return row is null
-            ? FeatureResponse.Fail<LibraryEntryDto>("BadRequest", "hours_game_not_found")
-            : await RecordAsync(entry, PlayTimeSource.File, row.Minutes, cancellationToken);
+        if (row is null)
+        {
+            return FeatureResponse.Fail<LibraryEntryDto>("BadRequest", "hours_game_not_found");
+        }
+
+        var response = await RecordAsync(entry, PlayTimeSource.File, row.Minutes, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return response;
     }
 
     /// <summary>Chooses which of the known hours count. The others stay, and are never added.</summary>
     public async Task<ServiceResponse<LibraryEntryDto>> SelectAsync(int userId, int id, PlayTimeSource source, CancellationToken cancellationToken)
     {
-        var entry = await library.FindOwnedAsync(userId, id, cancellationToken);
-        if (entry is null)
+        await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+        if (await library.FindOwnedAsync(userId, id, cancellationToken) is not { } entry)
         {
             return LibraryService.NotFound();
         }
 
-        if (entry.PlayTimes.All(record => record.Source != source))
+        if (entry.PlayTimes.FirstOrDefault(record => record.Source == source) is not { } chosen)
         {
             return FeatureResponse.Fail<LibraryEntryDto>("BadRequest", "hours_source_missing");
         }
 
+        var now = clock.GetUtcNow().UtcDateTime;
         entry.SelectedPlayTimeSource = source;
-        entry.UpdatedAt = clock.GetUtcNow().UtcDateTime;
-        await using var transaction = await context.LockUserAsync(entry.UserId, cancellationToken);
+        entry.UpdatedAt = now;
+        if (source is PlayTimeSource.Manual or PlayTimeSource.File)
+        {
+            entry.FollowTypedTime(chosen.Minutes, now);
+        }
+
         await context.SaveChangesAsync(cancellationToken);
         await hourAchievements.SyncAsync(entry.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return FeatureResponse.Ok(LibraryEntryDto.From(entry));
     }
 
-    /// <summary>Entering hours is a choice of source, so that source becomes the one that counts.</summary>
+    /// <summary>
+    /// Entering hours is a choice of source, so that source becomes the one that counts.
+    /// The caller holds the lock of the user and owns the transaction.
+    /// </summary>
     private async Task<ServiceResponse<LibraryEntryDto>> RecordAsync(
         LibraryEntry entry, PlayTimeSource source, int minutes, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         entry.SetPlayTime(source, minutes, now);
+        entry.FollowTypedTime(minutes, now);
         entry.SelectedPlayTimeSource = source;
         entry.UpdatedAt = now;
-        await using var transaction = await context.LockUserAsync(entry.UserId, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         await hourAchievements.SyncAsync(entry.Id, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return FeatureResponse.Ok(LibraryEntryDto.From(entry));
     }
 }

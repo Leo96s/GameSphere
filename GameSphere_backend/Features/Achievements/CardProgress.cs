@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace GameSphere_backend.Features.Achievements;
 
 /// <summary>What the card of a game needs to say how many of its achievements are done.</summary>
-public sealed record CardGame(int Id, string? GameKey, string Title, int? CatalogGameId, int? SteamAppId);
+public sealed record CardGame(int Id, string? GameKey, string Title, int? CatalogGameId);
 
 public sealed record CardCount(int Completed, int Total);
 
@@ -15,7 +15,7 @@ public sealed record CardCount(int Completed, int Total);
 /// </summary>
 public sealed class CardProgress(AppDbContext context, GameKeys gameKeys, HourAchievements hourAchievements)
 {
-    /// <summary>Reads all the given games with four queries, however many games there are.</summary>
+    /// <summary>Reads all the given games with five queries, however many games there are.</summary>
     public async Task<Dictionary<int, CardCount>> ReadAsync(IReadOnlyList<CardGame> games, CancellationToken cancellationToken)
     {
         var ids = games.Select(game => game.Id).ToList();
@@ -33,7 +33,9 @@ public sealed class CardProgress(AppDbContext context, GameKeys gameKeys, HourAc
             .GroupBy(achievement => achievement.GameKey)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
-        var steamKeys = games.Where(game => game.SteamAppId is not null).Select(game => SteamAchievementSets.KeyOf(game.SteamAppId!.Value)).Distinct().ToList();
+        var withSets = await SteamAchievementSets.GamesWithSets(context).Where(entry => ids.Contains(entry.Id))
+            .ToDictionaryAsync(entry => entry.Id, entry => SteamAchievementSets.KeyOf(entry.SteamAppId!.Value), cancellationToken);
+        var steamKeys = withSets.Values.Distinct().ToList();
         var steamTotals = await context.GameAchievements
             .Where(achievement => steamKeys.Contains(achievement.GameKey) && achievement.Metric == SteamAchievementSets.Metric)
             .GroupBy(achievement => achievement.GameKey)
@@ -48,6 +50,6 @@ public sealed class CardProgress(AppDbContext context, GameKeys gameKeys, HourAc
         return games.ToDictionary(game => game.Id, game => new CardCount(
             completed.GetValueOrDefault(game.Id),
             totals.GetValueOrDefault(keys[game.Id]) + hourTotals.GetValueOrDefault(hourKeys[game.Id])
-                + (game.SteamAppId is { } appId ? steamTotals.GetValueOrDefault(SteamAchievementSets.KeyOf(appId)) : 0)));
+                + (withSets.TryGetValue(game.Id, out var steamKey) ? steamTotals.GetValueOrDefault(steamKey) : 0)));
     }
 }

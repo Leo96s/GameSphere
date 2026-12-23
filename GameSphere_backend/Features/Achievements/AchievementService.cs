@@ -27,7 +27,9 @@ public sealed class AchievementService(
 
         var key = entry.GameKey ?? gameKeys.FromTitle(entry.Title);
         var hoursKey = hourAchievements.KeyOf(entry.CatalogGameId, entry.Title);
-        var steamKey = entry.SteamAppId is { } appId ? SteamAchievementSets.KeyOf(appId) : null;
+        var steamKey = await SteamAchievementSets.GamesWithSets(context).AnyAsync(found => found.Id == gameId, cancellationToken)
+            ? SteamAchievementSets.KeyOf(entry.SteamAppId!.Value)
+            : null;
         var achievements = await context.GameAchievements.AsNoTracking()
             .Where(achievement => (achievement.GameKey == key && achievement.Metric != HourLadder.Metric)
                 || (achievement.GameKey == hoursKey && achievement.Metric == HourLadder.Metric)

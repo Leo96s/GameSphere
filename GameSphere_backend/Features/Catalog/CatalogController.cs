@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Devices;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
@@ -15,6 +16,7 @@ namespace GameSphere_backend.Features.Catalog;
 public sealed class CatalogController(CatalogService catalog) : FeatureController
 {
     [HttpGet("games")]
+    [AllowDevice]
     [EnableRateLimiting(CatalogServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Search(
         [FromQuery, Required, StringLength(LibraryEntry.MaxTitleLength), RegularExpression(@"[^\0]*")] string title,

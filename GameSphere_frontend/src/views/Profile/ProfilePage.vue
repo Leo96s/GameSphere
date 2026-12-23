@@ -15,6 +15,7 @@ import { getCurrentUser } from "@/services/authService"
 import { errorMessage, getMedals, getPlayerProgress, getRecentAchievements, getStorage } from "@/services/libraryService"
 import { getUser } from "@/services/userServices"
 import DeactivateAccount from "./DeactivateAccount.vue"
+import DevicesSection from "./DevicesSection.vue"
 import EmailForm from "./EmailForm.vue"
 import LinkedAccounts from "./LinkedAccounts.vue"
 import PasswordForm from "./PasswordForm.vue"
@@ -140,6 +141,7 @@ const updateUser = (answer: unknown) => {
           <EmailForm :user-id="userRequest.data.value.id" />
           <LinkedAccounts :email="userRequest.data.value.email" />
           <SteamSection />
+          <DevicesSection />
           <DeactivateAccount :user-id="userRequest.data.value.id" />
         </div>
         <Skeleton v-else-if="userRequest.isSlow.value" class="h-80" />

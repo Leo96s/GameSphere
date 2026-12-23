@@ -124,6 +124,107 @@ namespace GameSphere_backend.Migrations
                     b.ToTable("CatalogGames");
                 });
 
+            modelBuilder.Entity("GameSphere_backend.Features.Devices.Device", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AuthVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Devices");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Devices.DevicePairing", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AuthVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeviceCodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDenied")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("UserCodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceCodeHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserCodeHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("DevicePairings");
+                });
+
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -229,6 +330,15 @@ namespace GameSphere_backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AnchorAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("AnchorMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("FollowsSteam")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("LibraryEntryId")
                         .HasColumnType("integer");
 
@@ -252,6 +362,34 @@ namespace GameSphere_backend.Migrations
                         {
                             t.HasCheckConstraint("CK_PlayTimeRecords_Minutes", "\"Minutes\" >= 0 AND \"Minutes\" <= 6000000");
                         });
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.PlaySessions.PlaySession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LibraryEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LibraryEntryId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("PlaySessions");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Saves.SaveFile", b =>
@@ -537,6 +675,27 @@ namespace GameSphere_backend.Migrations
                     b.Navigation("LibraryEntry");
                 });
 
+            modelBuilder.Entity("GameSphere_backend.Features.Devices.Device", b =>
+                {
+                    b.HasOne("GameSphere_backend.Models.BackendModels.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Devices.DevicePairing", b =>
+                {
+                    b.HasOne("GameSphere_backend.Models.BackendModels.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>
                 {
                     b.HasOne("GameSphere_backend.Features.Catalog.CatalogGame", "CatalogGame")
@@ -559,6 +718,15 @@ namespace GameSphere_backend.Migrations
                 {
                     b.HasOne("GameSphere_backend.Features.Library.LibraryEntry", null)
                         .WithMany("PlayTimes")
+                        .HasForeignKey("LibraryEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.PlaySessions.PlaySession", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Library.LibraryEntry", null)
+                        .WithMany()
                         .HasForeignKey("LibraryEntryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

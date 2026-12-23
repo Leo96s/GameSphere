@@ -1,4 +1,5 @@
 using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Devices;
 using GameSphere_backend.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,7 @@ namespace GameSphere_backend.Features.Contact;
 public sealed class ContactController(ContactService contact) : FeatureController
 {
     [HttpPost]
+    [AllowDevice]
     [EnableRateLimiting(ContactServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Send(ContactRequest request, CancellationToken cancellationToken) =>
         ToNoContent(await contact.SendAsync(CurrentUserId, request, cancellationToken));

@@ -1,4 +1,5 @@
 using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Devices;
 using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
@@ -17,10 +18,12 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
     private const int ImportRequestLimit = PlayTimeService.MaxFileBytes + 64 * 1024;
 
     [HttpGet]
+    [AllowDevice]
     public async Task<IActionResult> List([FromQuery] LibraryQuery query, CancellationToken cancellationToken) =>
         Ok(await library.ListAsync(CurrentUserId, query, cancellationToken));
 
     [HttpGet("{id:int}")]
+    [AllowDevice]
     public async Task<IActionResult> Get(int id, CancellationToken cancellationToken) =>
         ToActionResult(await library.GetAsync(CurrentUserId, id, cancellationToken));
 

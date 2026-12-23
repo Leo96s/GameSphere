@@ -1,4 +1,5 @@
 using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Devices;
 using GameSphere_backend.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,7 @@ public sealed class CoverController(CoverService covers) : FeatureController
 
     /// <summary>A new image has a new key, so the browser can keep each address for good.</summary>
     [HttpGet("{key:guid}")]
+    [AllowDevice]
     [EnableRateLimiting(LibraryServiceCollectionExtensions.CoverReadRateLimit)]
     public async Task<IActionResult> Get(int id, Guid key, CancellationToken cancellationToken)
     {

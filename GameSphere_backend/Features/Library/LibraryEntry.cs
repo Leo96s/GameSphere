@@ -15,6 +15,8 @@ public sealed class LibraryEntry
     public const int MaxReviewScore = 10;
     public const int MaxContentTypeLength = 20;
 
+    private static readonly CardColor[] Colors = Enum.GetValues<CardColor>();
+
     public int Id { get; set; }
 
     public int UserId { get; set; }
@@ -73,8 +75,53 @@ public sealed class LibraryEntry
 
     public List<PlayTimeRecord> PlayTimes { get; set; } = [];
 
+    /// <summary>A game added by an import, with the details of the catalogue when it is known there.</summary>
+    public static LibraryEntry FromCatalog(int userId, string title, CatalogGameDetails? known, int? steamAppId, DateTime now) => new()
+    {
+        UserId = userId,
+        Title = title,
+        Description = known?.Description ?? string.Empty,
+        Genres = known?.Genres.ToList() ?? [],
+        ReleaseDate = known?.ReleaseDate,
+        CardColor = Colors[(steamAppId ?? known?.Id ?? title.Length) % Colors.Length],
+        CatalogGameId = known?.Id,
+        SteamAppId = steamAppId,
+        CreatedAt = now,
+        UpdatedAt = now,
+    };
+
+    /// <summary>The hours of Steam, which the hours of the app follow when they count the same time.</summary>
+    public void SetSteamTime(int minutes, DateTime now)
+    {
+        SetPlayTime(PlayTimeSource.Steam, minutes, now);
+        // They only go up, and never past what a source can hold.
+        var total = Math.Min(minutes, PlayTimeRecord.MaxMinutes);
+        if (PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Pc) is { FollowsSteam: true } app && app.Minutes < total)
+        {
+            AnchorAppTime(total, now, now);
+        }
+    }
+
+    /// <summary>Sets the number that the hours of the app go on from. It is true at <paramref name="anchorAt"/>.</summary>
+    public PlayTimeRecord AnchorAppTime(int minutes, DateTime? anchorAt, DateTime now)
+    {
+        var app = SetPlayTime(PlayTimeSource.Pc, minutes, now);
+        app.AnchorMinutes = minutes;
+        app.AnchorAt = anchorAt;
+        return app;
+    }
+
+    /// <summary>Hours that the person typed or chose are the new start of the app, if it has hours, and end its link to Steam.</summary>
+    public void FollowTypedTime(int minutes, DateTime now)
+    {
+        if (PlayTimes.Any(record => record.Source == PlayTimeSource.Pc))
+        {
+            AnchorAppTime(minutes, now, now).FollowsSteam = false;
+        }
+    }
+
     /// <summary>Replaces the hours of one source. Needs <see cref="PlayTimes"/> loaded.</summary>
-    public void SetPlayTime(PlayTimeSource source, int minutes, DateTime now)
+    public PlayTimeRecord SetPlayTime(PlayTimeSource source, int minutes, DateTime now)
     {
         var record = PlayTimes.FirstOrDefault(candidate => candidate.Source == source);
         if (record is null)
@@ -85,5 +132,6 @@ public sealed class LibraryEntry
 
         record.Minutes = minutes;
         record.RecordedAt = now;
+        return record;
     }
 }

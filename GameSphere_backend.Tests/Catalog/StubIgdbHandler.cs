@@ -23,6 +23,9 @@ public sealed class StubIgdbHandler : HttpMessageHandler
     /// <summary>The play lengths, which are asked for apart from the games.</summary>
     public string Times { get; set; } = "[]";
 
+    /// <summary>Answers for the lookup by Steam number, when a test asks both questions.</summary>
+    public string? ExternalGames { get; set; }
+
     public Func<HttpResponseMessage>? NextGamesResponse { get; set; }
 
     public int TokenRequests => _tokens;
@@ -46,7 +49,9 @@ public sealed class StubIgdbHandler : HttpMessageHandler
 
         var next = NextGamesResponse;
         NextGamesResponse = null;
-        return next?.Invoke() ?? Json(Games);
+        return next?.Invoke() ?? Json(ExternalGames is { } external && request.RequestUri.AbsolutePath.EndsWith("/external_games", StringComparison.Ordinal)
+            ? external
+            : Games);
     }
 
     private static bool IsTimes(Uri address) => address.AbsolutePath.EndsWith("/game_time_to_beats", StringComparison.Ordinal);

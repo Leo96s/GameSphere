@@ -1,5 +1,6 @@
 using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
+using GameSphere_backend.Features.Library;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameSphere_backend.Features.Steam;
@@ -24,6 +25,13 @@ public sealed class SteamAchievementSets(AppDbContext context, SteamClient clien
     public static readonly TimeSpan MaxAge = TimeSpan.FromDays(7);
 
     public static string KeyOf(int appId) => $"{Metric}:{appId}";
+
+    /// <summary>
+    /// The games that show and count the official achievements: those with a Steam number whose owner linked an
+    /// account. A PC can give the number to someone without one.
+    /// </summary>
+    public static IQueryable<LibraryEntry> GamesWithSets(AppDbContext context) => context.LibraryEntries
+        .Where(entry => entry.SteamAppId != null && context.SteamAccounts.Any(account => account.UserId == entry.UserId));
 
     /// <summary>
     /// Reads the set of a game when it was never read or is older than <paramref name="maxAge"/>.

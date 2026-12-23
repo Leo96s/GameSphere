@@ -1,3 +1,4 @@
+using GameSphere_backend.Features.Devices;
 using GameSphere_backend.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -37,6 +38,17 @@ public sealed class AccountAnonymizationSweeper : BackgroundService
             {
                 // A file that cannot be deleted must not stop the API; the next sweep tries again.
                 _logger.LogError(exception, "Expired accounts could not be anonymized.");
+            }
+
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<DeviceService>().DeleteUnusedAsync(stoppingToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Unused PCs are refused anyway; the next sweep tries again.
+                _logger.LogError(exception, "Unused PCs could not be deleted.");
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
