@@ -38,6 +38,7 @@ public sealed class GameSphereApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("InitialAdmin:Password", "Test-only-admin-password-123");
         // A key of the developer must not change what the tests read.
         builder.UseSetting("Saves:RedDeadRedemption2:Key", "");
+        builder.UseSetting("Contact:Recipient", "");
         builder.UseSetting("Saves:StoragePath", SavesPath);
         builder.UseSetting("Saves:MaxFileBytes", MaxSaveBytes.ToString());
     }

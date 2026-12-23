@@ -145,5 +145,7 @@ public sealed class PasswordRecoveryServiceTests : IClassFixture<PostgreSqlFixtu
     private sealed class TestEmailService : IEmailService
     {
         public Task<bool> SendEmailAsync(string to, string subject, string body) => Task.FromResult(true);
+
+        public Task<EmailDelivery> SendEmailAsync(EmailMessage message, System.Threading.CancellationToken cancellationToken) => Task.FromResult(EmailDelivery.Sent);
     }
 }

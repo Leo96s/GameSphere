@@ -115,6 +115,18 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 48. O sistema deve aceitar imagens JPG, PNG ou WebP até 5 MB, reconhecidas pelos primeiros bytes, e recusar o resto com o motivo. A imagem do dono ganha à do catálogo, só ele a recebe e conta para a sua quota, junto com os saves.
 49. Quando a imagem é trocada, o jogo é removido ou a conta é apagada, o sistema deve apagar o ficheiro.
 
+### Zona de contacto
+
+69. Quando uma pessoa com sessão envia uma mensagem válida em `/contact` (assunto, 10 a 2000 caracteres e, num save que não funciona, o jogo), o sistema deve enviar um email para o endereço do projeto, com o email da pessoa como resposta. Nada fica guardado na base de dados.
+70. Se a pessoa não autorizar, então o sistema nunca deve anexar o save. Com autorização, o save vai comprimido em gzip e, descomprimido, é igual ao original. A autorização vem desligada, volta a desligada quando muda o assunto, o jogo ou a versão, e mostra o nome e o tamanho do ficheiro e para que serve.
+71. Se o save ou o jogo for de outra pessoa ou não existir, então o sistema deve responder 404 e não enviar nada.
+72. O sistema não deve deixar que HTML ou mudanças de linha na mensagem, no título do jogo ou no nome do ficheiro alterem o email.
+73. Se o save passar de 15 MB depois de comprimido, então o sistema não deve enviar nada e o site deve avisar. A mensagem só segue sem o save depois de a pessoa o confirmar. No máximo dois envios com anexo correm ao mesmo tempo no servidor; quem não tiver lugar em 5 segundos recebe 503 e não gasta o limite.
+74. Se o email falhar ou demorar mais de 50 segundos, então o sistema deve responder com um erro e o site deve manter o texto. O site só diz que a mensagem não foi enviada quando isso é certo; sem resposta, com 502 ou 504, ou com o prazo esgotado, diz que não conseguiu confirmar o envio e que a mensagem pode já ter seguido.
+75. O sistema deve aceitar no máximo 3 mensagens por minuto e 10 em 24 horas de cada conta, contando também os envios falhados, e responder 429 com uma mensagem clara. Com o limite diário esgotado, não abre nem comprime o save.
+76. Nos saves sem leitor, e só nesses, a ficha do jogo deve ter o botão "Avisar que não funciona", que abre a página com o jogo e a versão preenchidos. O preenchimento não muda um assunto já escolhido pela pessoa, "Tentar de novo" mantém a versão e o envio espera pela leitura das versões.
+77. A página deve existir em português e inglês, caber em 320 px e funcionar com teclado e leitor de ecrã.
+
 ## Regras aprovadas
 
 - XP por conquista: fácil 50, média 100, difícil 250, épica 600, lendária 1200, única 2500, God Gamer 5000. God Gamer só existe nas conquistas gerais.
@@ -198,3 +210,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 22/12/2026: a pedido do dono, leitor do Red Dead Redemption 2 pela percentagem do jogo (critérios 54 a 56, com ajustes aos critérios 13 e 14: estas metas são fixas, sem sorteio). O capítulo fica de fora, porque não está no save. Uma ficha com o título do jogo, cujos saves tinham sido lidos como de um jogo desconhecido, aceita o save e troca as conquistas desses saves pelas do jogo; as horas e a Steam ficam (critério 22).
 - 22/12/2026: a pedido do dono, conquistas pelas estatísticas do Red Dead Redemption 2 (critérios 57 a 60): 28 medidas e 266 conquistas, além das 10 da percentagem. O interior do save é decifrado com uma chave privada do servidor. Os conjuntos já criados recebem-nas pelo critério 21. Ficam de fora o Red Dead Online, as consolas, as estatísticas por espécie ou arma, os objetivos de missão, o dinheiro e a honra.
 - 22/12/2026: a pedido do dono, leitura automática para os jogos sem leitor próprio (critérios 61 a 68, com ajustes aos critérios 10 e 13). Substitui a leitura de contadores em JSON. Ficam de fora os formatos binários de motores de jogo, as cifras fortes, SQLite, ZIP, saves acima de 8 MB e números sem nome.
+- 23/12/2026: a pedido do dono, zona de contacto (critérios 69 a 77): quem tem conta avisa o dono de um save que não funciona, de um erro ou de uma sugestão, por email e com o save em anexo se autorizar. Os ecrãs do `.exe` e da app móvel, a conversa dentro do site e as mensagens de quem não tem conta ficam de fora.

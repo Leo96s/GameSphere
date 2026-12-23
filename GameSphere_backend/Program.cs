@@ -1,6 +1,7 @@
 using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Catalog;
+using GameSphere_backend.Features.Contact;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Features.Steam;
@@ -110,6 +111,7 @@ builder.Services.AddLibraryFeature(config);
 builder.Services.AddAchievementsFeature();
 builder.Services.AddSteamFeature(config);
 builder.Services.AddSavesFeature(config, builder.Environment);
+builder.Services.AddContactFeature(config);
 
 builder.Services.AddRateLimiter(options =>
 {
