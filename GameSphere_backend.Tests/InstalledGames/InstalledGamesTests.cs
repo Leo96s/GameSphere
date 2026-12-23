@@ -70,6 +70,113 @@ public sealed class InstalledGamesTests(PostgreSqlFixture database) : DeviceTest
         Assert.Equal(5, answer[0].GetProperty("candidates").GetArrayLength());
     }
 
+    [Fact]
+    public async Task The_release_year_tells_equal_titles_apart()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var key = await PairAsync(owner);
+        // The last second of 1993 and the first of 2016, in UTC.
+        Igdb.Games = $$$"""
+            [{"id":{{{_catalogId}}},"name":"Doom","first_release_date":757382399},{"id":{{{_catalogId + 1}}},"name":"Doom","first_release_date":1451606400},
+             {"id":{{{_catalogId + 2}}},"name":"Doom"}]
+            """;
+        Igdb.ExternalGames = $$$"""
+            [{"uid":"504230","game":{"id":{{{_catalogId + 3}}},"name":"Celeste","first_release_date":1516838400}},
+             {"uid":"504231","game":{{{GameJson(_catalogId + 4, "Unreleased")}}}}]
+            """;
+
+        var answer = await ReadAsync(await AsDeviceAsync(key, HttpMethod.Post, Match, new
+        {
+            games = new object[] { new { title = "Doom" }, new { title = "Celeste", steamAppId = 504230 }, new { title = "Unreleased", steamAppId = 504231 } },
+        }));
+
+        var candidates = answer[0].GetProperty("candidates").EnumerateArray()
+            .ToDictionary(candidate => candidate.GetProperty("catalogId").GetInt32(), candidate => candidate.GetProperty("releaseYear"));
+        Assert.Equal(1993, candidates[_catalogId].GetInt32());
+        Assert.Equal(2016, candidates[_catalogId + 1].GetInt32());
+        Assert.Equal(JsonValueKind.Null, candidates[_catalogId + 2].ValueKind);
+        Assert.Equal(2018, answer[1].GetProperty("match").GetProperty("releaseYear").GetInt32());
+        Assert.Equal(JsonValueKind.Null, answer[2].GetProperty("match").GetProperty("releaseYear").ValueKind);
+    }
+
+    [Fact]
+    public async Task Another_game_with_the_same_name_is_asked_about_and_joins_with_its_year()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var key = await PairAsync(owner);
+        var (old, recent) = (_catalogId, _catalogId + 1);
+        Igdb.Games = $$"""[{"id":{{old}},"name":"Prey","first_release_date":1152576000}]""";
+        var first = await ReadAsync(await AsDeviceAsync(key, HttpMethod.Post, Import, new { games = new[] { new { title = "Prey", catalogId = old } } }));
+        Igdb.Games = $$"""[{"id":{{recent}},"name":"Prey","first_release_date":1493942400}]""";
+
+        var match = (await ReadAsync(await AsDeviceAsync(key, HttpMethod.Post, Match, new { games = new[] { new { title = "PREY" } } })))[0];
+
+        Assert.Equal(JsonValueKind.Null, match.GetProperty("gameId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, match.GetProperty("match").ValueKind);
+        Assert.Equal(recent, Assert.Single(match.GetProperty("candidates").EnumerateArray()).GetProperty("catalogId").GetInt32());
+
+        var body = new { games = new[] { new { title = "PREY", catalogId = recent, minutes = 90 } } };
+        var second = await ReadAsync(await AsDeviceAsync(key, HttpMethod.Post, Import, body));
+        var again = await ReadAsync(await AsDeviceAsync(key, HttpMethod.Post, Import, body));
+
+        Assert.True(second[0].GetProperty("isNew").GetBoolean());
+        Assert.NotEqual(first[0].GetProperty("gameId").GetInt32(), second[0].GetProperty("gameId").GetInt32());
+        Assert.False(again[0].GetProperty("isNew").GetBoolean());
+        Assert.Equal(second[0].GetProperty("gameId").GetInt32(), again[0].GetProperty("gameId").GetInt32());
+        await using var context = CreateContext();
+        var entries = await context.LibraryEntries.Include(entry => entry.PlayTimes).Where(entry => entry.UserId == owner.Id)
+            .OrderBy(entry => entry.Id).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["Prey", "Prey (2017)"], entries.Select(entry => entry.Title));
+        Assert.Empty(entries[0].PlayTimes);
+        Assert.Equal(90, Assert.Single(entries[1].PlayTimes).Minutes);
+    }
+
+    [Fact]
+    public async Task A_name_of_several_games_is_asked_about_even_when_one_of_them_is_there()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var key = await PairAsync(owner);
+        Igdb.Games = $"[{GameJson(_catalogId, "Prey")}]";
+        await AsDeviceAsync(key, HttpMethod.Post, Import, new { games = new[] { new { title = "Prey", catalogId = _catalogId } } });
+        Igdb.Games = $"[{GameJson(_catalogId, "Prey")},{GameJson(_catalogId + 1, "Prey")}]";
+
+        var match = (await ReadAsync(await AsDeviceAsync(key, HttpMethod.Post, Match, new { games = new[] { new { title = "Prey" } } })))[0];
+
+        Assert.Equal(JsonValueKind.Null, match.GetProperty("gameId").ValueKind);
+        Assert.Equal(2, match.GetProperty("candidates").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Equal_names_without_a_year_never_break_the_import()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var key = await PairAsync(owner);
+        var name = new string('n', 200);
+        Igdb.Games = "[" + string.Join(',', Enumerable.Range(0, 3).Select(index => GameJson(_catalogId + index, name))) + "]";
+
+        var answer = await ReadAsync(await AsDeviceAsync(key, HttpMethod.Post, Import, new
+        {
+            games = Enumerable.Range(0, 3).Select(index => new { title = name, catalogId = _catalogId + index }),
+        }));
+
+        Assert.All(answer.EnumerateArray(), item => Assert.True(item.GetProperty("isNew").GetBoolean()));
+        Assert.Equal(3, await CountGamesAsync(owner));
+    }
+
+    [Fact]
+    public async Task The_name_alone_is_the_game_that_is_already_there()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var key = await PairAsync(owner);
+        Igdb.Games = $"[{GameJson(_catalogId, "Prey")}]";
+        await AsDeviceAsync(key, HttpMethod.Post, Import, new { games = new[] { new { title = "Prey", catalogId = _catalogId } } });
+
+        var answer = await ReadAsync(await AsDeviceAsync(key, HttpMethod.Post, Import, new { games = new[] { new { title = "prey" } } }));
+
+        Assert.False(answer[0].GetProperty("isNew").GetBoolean());
+        Assert.Equal(1, await CountGamesAsync(owner));
+    }
+
     [Theory]
     [InlineData("""{}""")]
     [InlineData("""{"games":null}""")]

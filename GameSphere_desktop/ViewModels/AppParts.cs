@@ -1,0 +1,32 @@
+using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Sync;
+
+namespace GameSphere_desktop.ViewModels;
+
+public delegate Task<SearchResult> FindGames(
+    IReadOnlyList<SearchPlace> places, IProgress<SearchProgress>? progress, CancellationToken cancellationToken);
+
+/// <summary>What <see cref="AppSession"/> needs from outside, so that it never reaches for the real PC by itself.</summary>
+public sealed class AppParts
+{
+    public required LocalState State { get; init; }
+
+    public required IPlaces Places { get; init; }
+
+    public required FindGames Find { get; init; }
+
+    /// <summary>Makes the connection to an address. The function opens the browser.</summary>
+    public required Func<ServerAddress, Func<Uri, Task>, IServerLink> Connect { get; init; }
+
+    public required Func<Uri, Task> OpenBrowser { get; init; }
+
+    /// <summary>The file of a cover, or null when there is none.</summary>
+    public required Func<string, CancellationToken, Task<string?>> GetCover { get; init; }
+
+    public required TimeProvider Clock { get; init; }
+
+    public required IErrorLog Log { get; init; }
+
+    /// <summary>Runs something in the thread of the window.</summary>
+    public required Action<Action> OnUi { get; init; }
+}

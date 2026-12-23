@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.PreferencesView" x:DataType="vm:PreferencesViewModel">
+  <Border Classes="line">
+    <ScrollViewer>
+      <Grid Classes="page">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MaxWidth="560" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Spacing="24">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="label" Text="{l:Text Language}" />
+            <v:LanguageView DataContext="{Binding Language}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:Text FindGames}" />
+            <TextBlock Classes="hint" Text="{Binding SearchingText}" AutomationProperties.LiveSetting="Polite" />
+            <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text SearchAgain}" Command="{Binding SearchCommand}" IsVisible="{Binding IsIdle}" />
+            <Button Content="{l:Text Stop}" Command="{Binding StopCommand}" IsVisible="{Binding IsSearching}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:Text Folders}" />
+            <TextBlock Classes="hint" Text="{l:Text FoldersHint}" />
+            <ItemsControl ItemsSource="{Binding Folders}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FolderViewModel">
+                  <Border Classes="path" Margin="0,0,0,8">
+                    <DockPanel HorizontalSpacing="8">
+                      <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text Remove}" Command="{Binding RemoveCommand}"
+                              AutomationProperties.Name="{Binding RemoveName}" />
+                      <TextBlock Classes="mono" Text="{Binding Path}" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text AddFolder}" Command="{Binding AddFolderCommand}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:Text Skipped}" />
+            <TextBlock Classes="hint" Text="{l:Text SkippedNone}" IsVisible="{Binding !HasSkipped}" />
+            <ItemsControl ItemsSource="{Binding Skipped}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel CacheLength="1" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SkippedViewModel">
+                  <Border Classes="line" Padding="0,8">
+                    <DockPanel HorizontalSpacing="12">
+                      <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text AskAgain}" Command="{Binding AskAgainCommand}"
+                              AutomationProperties.Name="{Binding AskAgainName}" />
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="{Binding Title}" />
+                        <TextBlock Classes="mono muted" Text="{Binding Path}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Spacing="8" IsVisible="{Binding HasLeftOut}">
+            <TextBlock Classes="h3" Text="{l:Text LeftOutTitle}" />
+            <TextBlock Classes="hint" Text="{Binding LeftOutNames}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:Text Address}" />
+            <Border Classes="path" Padding="12,8">
+              <SelectableTextBlock Classes="mono" Text="{Binding Address}" VerticalAlignment="Center" />
+            </Border>
+            <TextBlock Classes="hint" Text="{l:Text AddressLocked}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:Text Unlink}" />
+            <TextBlock Classes="hint" Text="{l:Text UnlinkHint}" />
+            <TextBlock Classes="error" Text="{Binding UnlinkError}" IsVisible="{Binding UnlinkError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Classes="danger" Content="{l:Text Unlink}" Command="{Binding UnlinkCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Border>
+</UserControl>

@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+        x:Class="GameSphere_desktop.Views.StartFailedWindow"
+        Title="GameSphere" Icon="avares://GameSphere/Assets/icon.png" Width="560" SizeToContent="Height" CanResize="False">
+  <StackPanel Classes="page">
+    <TextBlock Classes="h2" Text="{l:Text StartFailedTitle}" AutomationProperties.LiveSetting="Assertive" />
+    <TextBlock Name="Body" Classes="body" />
+    <WrapPanel ItemSpacing="12" LineSpacing="8">
+      <Button Name="Retry" Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" c:Look.FocusWhenShown="True" />
+      <Button Name="Quit" Classes="ghost" Content="{l:Text Quit}" />
+    </WrapPanel>
+  </StackPanel>
+</Window>

@@ -8,7 +8,7 @@ internal sealed class OwnedGames
 {
     private readonly Dictionary<int, LibraryEntry> _bySteam = [];
     private readonly Dictionary<int, LibraryEntry> _byCatalog = [];
-    private readonly Dictionary<string, LibraryEntry> _byTitle = [];
+    private readonly Dictionary<string, List<LibraryEntry>> _byTitle = [];
 
     public OwnedGames(IEnumerable<LibraryEntry> entries)
     {
@@ -30,12 +30,51 @@ internal sealed class OwnedGames
             _byCatalog.TryAdd(catalogId, entry);
         }
 
-        _byTitle.TryAdd(SteamService.Simplify(entry.Title), entry);
+        var title = SteamService.Simplify(entry.Title);
+        if (!_byTitle.TryGetValue(title, out var sameTitle))
+        {
+            _byTitle[title] = sameTitle = [];
+        }
+
+        sameTitle.Add(entry);
     }
 
+    /// <summary>The title only counts when the catalogue does not say that they are different games.</summary>
     public LibraryEntry? Find(int? steamAppId, int? catalogId, string title, string? catalogTitle) =>
         (steamAppId is { } appId ? _bySteam.GetValueOrDefault(appId) : null)
         ?? (catalogId is { } id ? _byCatalog.GetValueOrDefault(id) : null)
-        ?? _byTitle.GetValueOrDefault(SteamService.Simplify(title))
-        ?? (catalogTitle is null ? null : _byTitle.GetValueOrDefault(SteamService.Simplify(catalogTitle)));
+        ?? FindByTitle(title, catalogId)
+        ?? (catalogTitle is null ? null : FindByTitle(catalogTitle, catalogId));
+
+    public bool HasTitle(string title) => _byTitle.ContainsKey(SteamService.Simplify(title));
+
+    /// <summary>The title or, when another game has it, the title with the year. A number is added if that is not enough.</summary>
+    public string FreeTitle(string title, int? year)
+    {
+        if (!HasTitle(title))
+        {
+            return title;
+        }
+
+        var name = year is { } known ? WithSuffix(title, known) : title;
+        var free = name;
+        for (var number = 2; HasTitle(free); number++)
+        {
+            free = WithSuffix(name, number);
+        }
+
+        return free;
+    }
+
+    private static string WithSuffix(string title, int number)
+    {
+        var suffix = $" ({number})";
+        var length = Math.Min(title.Length, LibraryEntry.MaxTitleLength - suffix.Length);
+        // Never half of a character made of two.
+        return title[..(length > 0 && char.IsHighSurrogate(title[length - 1]) ? length - 1 : length)] + suffix;
+    }
+
+    private LibraryEntry? FindByTitle(string title, int? catalogId) =>
+        _byTitle.GetValueOrDefault(SteamService.Simplify(title))?.Find(entry =>
+            catalogId is null || entry.CatalogGameId is null || entry.CatalogGameId == catalogId);
 }

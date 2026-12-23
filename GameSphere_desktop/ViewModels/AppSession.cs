@@ -1,0 +1,620 @@
+using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Storage;
+using GameSphere_desktop.Sync;
+
+namespace GameSphere_desktop.ViewModels;
+
+public enum PlaceStatus
+{
+    Next,
+    Searching,
+    Done,
+    /// <summary>The disk was removed before the search ended.</summary>
+    Unplugged,
+}
+
+/// <param name="Games">What was found there, each game once.</param>
+public sealed record SearchedPlace(SearchPlace Place, PlaceStatus Status, IReadOnlyList<FoundGame> Games);
+
+public enum SessionWork
+{
+    None,
+    Searching,
+    /// <summary>The search ended and the games are being sent.</summary>
+    Sending,
+}
+
+public enum SessionProblem
+{
+    /// <summary>The state could not be written.</summary>
+    Storage,
+    /// <summary>The system did not delete the key.</summary>
+    Key,
+    Unexpected,
+}
+
+public enum LinkState
+{
+    Linked,
+    NotLinked,
+    /// <summary>The system did not give the key, so nobody knows.</summary>
+    KeyUnreadable,
+}
+
+/// <summary>
+/// Runs the work of the app: search, send, try again, watch the disks and link. Its values only change in the thread of
+/// the window, and <see cref="Changed"/> tells when.
+/// </summary>
+public sealed class AppSession : IDisposable
+{
+    private static readonly TimeSpan DiskInterval = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(15);
+    private readonly AppParts _parts;
+    private readonly RetryDelay _delay = new();
+    private readonly CancellationTokenSource _closing = new();
+    private IServerLink _server;
+    // Ends when the PC is unlinked, with everything that needs the key.
+    private CancellationTokenSource _link;
+    private CancellationTokenSource? _search;
+    private CancellationTokenSource? _retry;
+    private Task _pairing = Task.CompletedTask;
+    // The connected disks that a search already went through.
+    private readonly HashSet<string> _knownDisks = new(RealPath.Comparer);
+    private bool _isWatching;
+    private bool _hasNewLink;
+    private bool _searchesAgain;
+    private int _sending;
+
+    public AppSession(AppParts parts)
+    {
+        _parts = parts;
+        _link = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+        _server = Connect();
+    }
+
+    public event Action? Changed;
+
+    /// <summary>The site no longer accepts this PC. Not raised when the person unlinks it here.</summary>
+    public event Action? LinkLost;
+
+    public AppSettings Settings => _parts.State.Settings;
+
+    public IReadOnlyList<LocalGame> Games => _parts.State.Games;
+
+    public bool IsLinked { get; private set; }
+
+    public SessionWork Work { get; private set; }
+
+    /// <summary>Something is being sent, during a search or not.</summary>
+    public bool IsSending => _sending > 0;
+
+    /// <summary>The places of the last search.</summary>
+    public IReadOnlyList<SearchedPlace> Places { get; private set; } = [];
+
+    /// <summary>What the last search found, or found so far.</summary>
+    public IReadOnlyList<FoundGame> Found { get; private set; } = [];
+
+    /// <summary>The programs that are not games.</summary>
+    public IReadOnlyList<string> LeftOut { get; private set; } = [];
+
+    /// <summary>What stopped the last sending.</summary>
+    public ApiFailure? Failure { get; private set; }
+
+    public SessionProblem? Problem { get; private set; }
+
+    /// <summary>The page to confirm the code has to be opened by hand.</summary>
+    public bool BrowserFailed { get; private set; }
+
+    /// <summary>Reads the key and, when there is one, goes on with what was left to do.</summary>
+    public async Task<LinkState> StartAsync()
+    {
+        if (!_isWatching)
+        {
+            _isWatching = true;
+            RunApart(WatchDisksAsync);
+        }
+
+        try
+        {
+            if (await Task.Run(_server.LoadKeyAsync))
+            {
+                BeginLink();
+            }
+        }
+        catch (KeyStoreException exception)
+        {
+            _parts.Log.Write("Session.Key", exception);
+            return LinkState.KeyUnreadable;
+        }
+
+        Notify();
+        if (!IsLinked)
+        {
+            return LinkState.NotLinked;
+        }
+
+        RunApart(CheckAndSendAsync);
+        return LinkState.Linked;
+    }
+
+    /// <exception cref="ApiException">The code could not be asked for.</exception>
+    public Task<PairingOutcome> PairAsync(string pcName, Action<PairingCode> show, CancellationToken cancellationToken)
+    {
+        var pairing = LinkAsync(pcName, show, cancellationToken);
+        _pairing = pairing;
+        return pairing;
+    }
+
+    /// <summary>
+    /// Only for a PC that is not linked, because the key belongs to the address. A link that was cancelled can still end
+    /// linked, and then the address stays.
+    /// </summary>
+    public async Task<LinkState> ChangeAddressAsync(ServerAddress address)
+    {
+        if (IsLinked)
+        {
+            throw new InvalidOperationException("The PC is linked.");
+        }
+
+        while (!_pairing.IsCompleted)
+        {
+            // Its errors belong to who started it.
+            await _pairing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        }
+
+        if (IsLinked)
+        {
+            return LinkState.Linked;
+        }
+
+        // Together, so that no link can start with the old address in between.
+        _parts.State.Settings = Settings with { Address = address };
+        _server.Dispose();
+        _server = Connect();
+        await SaveAsync();
+        return await StartAsync();
+    }
+
+    /// <summary>Searches every disk and every folder of the person, and sends what is found.</summary>
+    public async Task SearchAsync()
+    {
+        if (!IsLinked || Work != SessionWork.None)
+        {
+            return;
+        }
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_link.Token);
+        _search = stop;
+        _hasNewLink = false;
+        Places = [];
+        Found = [];
+        Failure = null;
+        Work = SessionWork.Searching;
+        Notify();
+        try
+        {
+            SearchPlace[] places = [.. await Task.Run(_parts.Places.Current, stop.Token), .. Settings.Folders.Select(AsPlace)];
+            Places = [.. places.Select(place => new SearchedPlace(place, PlaceStatus.Next, []))];
+            _knownDisks.UnionWith(DisksOf(places));
+            Notify();
+
+            var result = await _parts.Find(places, new Progress(this, stop), stop.Token);
+            await Task.Run(() => _parts.State.Merge(result.Games), stop.Token);
+            Found = result.Games;
+            LeftOut = result.LeftOut;
+            if (!Settings.HasSearched)
+            {
+                await ChangeSettingsAsync(settings => settings with { HasSearched = true });
+            }
+
+            await FindUnpluggedAsync(stop.Token);
+            Work = SessionWork.Sending;
+            Notify();
+            await DeliverAsync(_server.ImportAsync);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // The person stopped it, or the PC is no longer linked. What was already decided stays.
+        }
+        finally
+        {
+            _search = null;
+            Work = SessionWork.None;
+            Notify();
+            if (_searchesAgain)
+            {
+                _searchesAgain = false;
+                RunApart(SearchAsync);
+            }
+        }
+    }
+
+    /// <summary>Adds a folder to every search and searches again.</summary>
+    public async Task AddFolderAsync(string path)
+    {
+        if (!Settings.Folders.Contains(path, RealPath.Comparer))
+        {
+            await ChangeSettingsAsync(settings => settings with { Folders = [.. settings.Folders, path] });
+        }
+
+        // The disk watch can have started a search while the person was choosing.
+        if (Work != SessionWork.None)
+        {
+            _searchesAgain = true;
+            return;
+        }
+
+        await SearchAsync();
+    }
+
+    /// <summary>The games that were found there stay.</summary>
+    public Task RemoveFolderAsync(string path) =>
+        ChangeSettingsAsync(settings => settings with { Folders = [.. settings.Folders.Where(folder => folder != path)] });
+
+    public void StopSearch()
+    {
+        _searchesAgain = false;
+        _search?.Cancel();
+    }
+
+    /// <summary>Sends what waits, without waiting for the next try.</summary>
+    public Task SendAsync() => IsLinked && Games.Any(game => game.Status == LocalGameStatus.Waiting)
+        ? DeliverAsync(_server.ImportAsync)
+        : Task.CompletedTask;
+
+    /// <summary>Keeps what the person chose and sends it.</summary>
+    public async Task ConfirmAsync(IReadOnlyList<Choice> choices)
+    {
+        // A search can have recognised a game in the meantime.
+        var open = Games.Where(game => game.Status == LocalGameStatus.ToConfirm).Select(game => game.Id).ToHashSet();
+        var valid = choices.Where(choice => open.Contains(choice.Game)).ToList();
+        if (valid.Count > 0)
+        {
+            await DeliverAsync(token => _server.ConfirmAsync(valid, token));
+        }
+    }
+
+    /// <summary>Lets the person choose again about a game that was not wanted.</summary>
+    public async Task AskAgainAsync(Guid id)
+    {
+        _parts.State.Update(id, game => game.Status == LocalGameStatus.Skipped ? game with { Status = LocalGameStatus.ToConfirm } : game);
+        await SaveAsync();
+    }
+
+    /// <summary>What stopped it, or null when the PC is no longer linked.</summary>
+    public async Task<ApiFailure?> UnlinkAsync()
+    {
+        try
+        {
+            await Task.Run(() => _server.UnlinkAsync(_closing.Token));
+        }
+        catch (ApiException exception)
+        {
+            _parts.Log.Write("Session.Unlink", exception);
+            return exception.Kind;
+        }
+
+        EndLink();
+        await ForgetKeyAsync();
+        return null;
+    }
+
+    public void SetLanguage(string language) => RunApart(() => ChangeSettingsAsync(settings => settings with { Language = language }));
+
+    public Task SetTrayNoticeShownAsync() => ChangeSettingsAsync(settings => settings with { TrayNoticeShown = true });
+
+    public Task<string?> GetCoverAsync(string url) => Task.Run(() => _parts.GetCover(url, _closing.Token));
+
+    /// <summary>Opens a game of the library, or the library.</summary>
+    public async Task<bool> OpenSiteAsync(int? gameId = null)
+    {
+        try
+        {
+            await _parts.OpenBrowser(new Uri(gameId is null ? $"{Settings.Address}/library" : $"{Settings.Address}/library/{gameId}"));
+            return true;
+        }
+        catch (IOException exception)
+        {
+            _parts.Log.Write("Session.Browser", exception);
+            return false;
+        }
+    }
+
+    public void Report(SessionProblem problem)
+    {
+        Problem = problem;
+        Notify();
+    }
+
+    public void DismissProblem()
+    {
+        Problem = null;
+        Notify();
+    }
+
+    /// <summary>Cancels everything that is running.</summary>
+    public void Dispose()
+    {
+        if (!_closing.IsCancellationRequested)
+        {
+            _closing.Cancel();
+            _server.Dispose();
+        }
+    }
+
+    private static SearchPlace AsPlace(string folder) => new(folder, PlaceKind.Folder);
+
+    private static HashSet<string> DisksOf(IEnumerable<SearchPlace> places) =>
+        places.Where(place => place.Kind != PlaceKind.Folder).Select(place => place.Root).ToHashSet(RealPath.Comparer);
+
+    private IServerLink Connect() => _parts.Connect(Settings.Address, async page =>
+    {
+        try
+        {
+            await _parts.OpenBrowser(page);
+        }
+        catch (IOException)
+        {
+            _parts.OnUi(() =>
+            {
+                BrowserFailed = true;
+                Notify();
+            });
+            throw;
+        }
+    });
+
+    private async Task<PairingOutcome> LinkAsync(string pcName, Action<PairingCode> show, CancellationToken cancellationToken)
+    {
+        BrowserFailed = false;
+        PairingOutcome outcome;
+        try
+        {
+            outcome = await Task.Run(
+                () => _server.PairAsync(pcName, code => _parts.OnUi(() => show(code)), cancellationToken), cancellationToken);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The list is only stored after the key, so the PC is linked and it is the disk that failed.
+            _parts.Log.Write("Session.Pair", exception);
+            Problem = SessionProblem.Storage;
+            outcome = PairingOutcome.Linked;
+        }
+
+        if (outcome == PairingOutcome.Linked)
+        {
+            BeginLink();
+            _hasNewLink = true;
+            Notify();
+        }
+
+        return outcome;
+    }
+
+    private async Task FindUnpluggedAsync(CancellationToken cancellationToken)
+    {
+        var connected = DisksOf(await Task.Run(_parts.Places.Current, cancellationToken));
+        Places = [.. Places.Select(place => place.Place.Kind == PlaceKind.Disk && !connected.Contains(place.Place.Root)
+            ? place with { Status = PlaceStatus.Unplugged }
+            : place)];
+        // So that they are searched when they come back.
+        _knownDisks.IntersectWith(connected);
+    }
+
+    private void Follow(SearchProgress progress)
+    {
+        Places = [.. Places.Select(place => place.Place == progress.Place
+            ? place with { Status = progress.Done ? PlaceStatus.Done : PlaceStatus.Searching, Games = progress.Games }
+            : place)];
+        Found = progress.All;
+        Notify();
+    }
+
+    private async Task DeliverAsync(Func<CancellationToken, Task<ImportSummary>> send)
+    {
+        _retry?.Cancel();
+        _retry = null;
+        var link = _link.Token;
+        _sending++;
+        Notify();
+        try
+        {
+            var summary = await Task.Run(() => send(link), link);
+            Failure = summary.Failure;
+            switch (summary.Failure)
+            {
+                case ApiFailure.Unauthorized:
+                    LoseLink();
+                    break;
+                case ApiFailure.Offline or ApiFailure.Limited or ApiFailure.Server:
+                    var wait = _delay.Next();
+                    var asked = summary.RetryAfter > wait ? summary.RetryAfter.Value : wait;
+                    RunApart(() => SendLaterAsync(asked < LongestWait ? asked : LongestWait));
+                    break;
+                default:
+                    _delay.Reset();
+                    break;
+            }
+        }
+        catch (OperationCanceledException) when (link.IsCancellationRequested)
+        {
+            // The app is closing or the PC was unlinked. What was not sent stays waiting.
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _parts.Log.Write("Session.Send", exception);
+            Problem = SessionProblem.Storage;
+        }
+        finally
+        {
+            _sending--;
+            Notify();
+        }
+    }
+
+    private async Task SendLaterAsync(TimeSpan wait)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_link.Token);
+        _retry?.Cancel();
+        _retry = stop;
+        try
+        {
+            await Task.Delay(wait, _parts.Clock, stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (_retry == stop)
+            {
+                _retry = null;
+            }
+        }
+
+        await SendAsync();
+    }
+
+    private async Task CheckAndSendAsync()
+    {
+        try
+        {
+            await Task.Run(() => _server.CheckAsync(_link.Token), _link.Token);
+        }
+        catch (ApiException exception)
+        {
+            _parts.Log.Write("Session.Check", exception);
+            if (exception.Kind == ApiFailure.Unauthorized)
+            {
+                LoseLink();
+                await ForgetKeyAsync();
+                return;
+            }
+        }
+
+        await SendAsync();
+    }
+
+    private async Task WatchDisksAsync()
+    {
+        while (true)
+        {
+            await Task.Delay(DiskInterval, _parts.Clock, _closing.Token);
+            if (Work != SessionWork.None)
+            {
+                continue;
+            }
+
+            var connected = DisksOf(await Task.Run(_parts.Places.Current));
+            _knownDisks.IntersectWith(connected);
+            if (!IsLinked || Work != SessionWork.None)
+            {
+                continue;
+            }
+
+            if (_hasNewLink)
+            {
+                // Who has just linked is asked whether to search.
+                _hasNewLink = false;
+                _knownDisks.UnionWith(connected);
+            }
+
+            // Before the first search, the person was not told yet what is sent. When the app opens no disk is known, so
+            // it also finds what changed while it was closed.
+            if (Settings.HasSearched && !connected.IsSubsetOf(_knownDisks))
+            {
+                await SearchAsync();
+            }
+        }
+    }
+
+    private void BeginLink()
+    {
+        _link = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
+        IsLinked = true;
+        Failure = null;
+    }
+
+    private void LoseLink()
+    {
+        if (IsLinked)
+        {
+            EndLink();
+            LinkLost?.Invoke();
+        }
+    }
+
+    private void EndLink()
+    {
+        IsLinked = false;
+        Failure = null;
+        _delay.Reset();
+        _link.Cancel();
+        Notify();
+    }
+
+    private async Task ForgetKeyAsync()
+    {
+        try
+        {
+            await Task.Run(_server.ForgetKeyAsync);
+        }
+        catch (KeyStoreException exception)
+        {
+            _parts.Log.Write("Session.Key", exception);
+            Report(SessionProblem.Key);
+        }
+    }
+
+    private async Task ChangeSettingsAsync(Func<AppSettings, AppSettings> change)
+    {
+        _parts.State.Settings = change(_parts.State.Settings);
+        await SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        Notify();
+        try
+        {
+            await Task.Run(_parts.State.Save);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _parts.Log.Write("Session.Save", exception);
+            Report(SessionProblem.Storage);
+        }
+    }
+
+    /// <summary>Starts work that nobody waits for. Its errors are noted and shown.</summary>
+    private async void RunApart(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (OperationCanceledException) when (_closing.IsCancellationRequested || _link.IsCancellationRequested)
+        {
+            // The app is closing or the PC was unlinked.
+        }
+        catch (Exception exception)
+        {
+            _parts.Log.Write("Session", exception);
+            Report(SessionProblem.Unexpected);
+        }
+    }
+
+    private void Notify() => _parts.OnUi(() => Changed?.Invoke());
+
+    private sealed class Progress(AppSession session, CancellationTokenSource search) : IProgress<SearchProgress>
+    {
+        public void Report(SearchProgress value) => session._parts.OnUi(() =>
+        {
+            if (session._search == search && session.Work == SessionWork.Searching)
+            {
+                session.Follow(value);
+            }
+        });
+    }
+}

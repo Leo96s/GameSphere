@@ -1,0 +1,127 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The tokens of the approved design (styles.css). Views only use these names. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Page" Color="#F3F5F5" />
+      <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Sunken" Color="#E6EAEB" />
+      <SolidColorBrush x:Key="Ink" Color="#16191C" />
+      <SolidColorBrush x:Key="Muted" Color="#525B61" />
+      <SolidColorBrush x:Key="Line" Color="#C2C9CC" />
+      <SolidColorBrush x:Key="Edge" Color="#8B959A" />
+      <SolidColorBrush x:Key="Action" Color="#1F46D8" />
+      <SolidColorBrush x:Key="ActionHover" Color="#1E43CF" />
+      <SolidColorBrush x:Key="Link" Color="#1F46D8" />
+      <SolidColorBrush x:Key="LinkHover" Color="#1F1F46D8" />
+      <SolidColorBrush x:Key="InkHover" Color="#1716191C" />
+      <SolidColorBrush x:Key="Focus" Color="#1F46D8" />
+      <SolidColorBrush x:Key="Bad" Color="#B3261E" />
+      <SolidColorBrush x:Key="Good" Color="#17633A" />
+      <SolidColorBrush x:Key="Warn" Color="#804B00" />
+      <SolidColorBrush x:Key="Tray" Color="#D8DDDF" />
+      <SolidColorBrush x:Key="TrayHole" Color="#C5CCD0" />
+      <BoxShadows x:Key="ButtonEdge">0 3 0 0 #C2C9CC</BoxShadows>
+      <BoxShadows x:Key="PickedEdge">inset 0 0 0 2 #1F46D8</BoxShadows>
+      <BoxShadows x:Key="RackShape">inset 0 5 0 0 #A5AFB4, inset 0 -3 0 0 #EEF1F2</BoxShadows>
+      <BoxShadows x:Key="SlotShape">inset 0 4 0 0 #A5AFB4, inset 0 -2 0 0 #EEF1F2</BoxShadows>
+      <BoxShadows x:Key="Lift">0 10 24 0 #2E0E1011</BoxShadows>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Page" Color="#17191B" />
+      <SolidColorBrush x:Key="Surface" Color="#202427" />
+      <SolidColorBrush x:Key="Sunken" Color="#0E1011" />
+      <SolidColorBrush x:Key="Ink" Color="#F3F5F5" />
+      <SolidColorBrush x:Key="Muted" Color="#A9B2B7" />
+      <SolidColorBrush x:Key="Line" Color="#3A4146" />
+      <SolidColorBrush x:Key="Edge" Color="#7D878D" />
+      <SolidColorBrush x:Key="Action" Color="#3D63F0" />
+      <SolidColorBrush x:Key="ActionHover" Color="#385CE4" />
+      <SolidColorBrush x:Key="Link" Color="#9DB3FF" />
+      <SolidColorBrush x:Key="LinkHover" Color="#1F9DB3FF" />
+      <SolidColorBrush x:Key="InkHover" Color="#17F3F5F5" />
+      <SolidColorBrush x:Key="Focus" Color="#9DB3FF" />
+      <SolidColorBrush x:Key="Bad" Color="#FFA197" />
+      <SolidColorBrush x:Key="Good" Color="#86D8A2" />
+      <SolidColorBrush x:Key="Warn" Color="#F4BB6A" />
+      <SolidColorBrush x:Key="Tray" Color="#2A2F33" />
+      <SolidColorBrush x:Key="TrayHole" Color="#1C2023" />
+      <BoxShadows x:Key="ButtonEdge">0 3 0 0 #0E1011</BoxShadows>
+      <BoxShadows x:Key="PickedEdge">inset 0 0 0 2 #3D63F0</BoxShadows>
+      <BoxShadows x:Key="RackShape">inset 0 5 0 0 #0F1112, inset 0 -3 0 0 #41494E</BoxShadows>
+      <BoxShadows x:Key="SlotShape">inset 0 4 0 0 #0F1112, inset 0 -2 0 0 #41494E</BoxShadows>
+      <BoxShadows x:Key="Lift">0 10 24 0 #800E1011</BoxShadows>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- The same in both themes. -->
+  <SolidColorBrush x:Key="OnAction" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Danger" Color="#B3261E" />
+  <SolidColorBrush x:Key="DangerHover" Color="#AB241C" />
+  <SolidColorBrush x:Key="Paper" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="OnPaper" Color="#16191C" />
+  <SolidColorBrush x:Key="Pin" Color="#CFD4D3" />
+  <SolidColorBrush x:Key="PinLit" Color="#F4F6F5" />
+  <SolidColorBrush x:Key="Notice" Color="#17191B" />
+  <SolidColorBrush x:Key="OnNotice" Color="#F3F5F5" />
+  <SolidColorBrush x:Key="NoticeEdge" Color="#525B61" />
+  <SolidColorBrush x:Key="Scrim" Color="#990E1011" />
+  <BoxShadows x:Key="NoShadow">0 0 0 0 #00000000</BoxShadows>
+  <BoxShadows x:Key="ActionEdge">0 3 0 0 #132C8C</BoxShadows>
+  <BoxShadows x:Key="DangerEdge">0 3 0 0 #74140F</BoxShadows>
+  <BoxShadows x:Key="FieldShape">inset 0 -5 0 0 #520E1011</BoxShadows>
+
+  <!-- The colours of the memory cards. White is readable on all of them. -->
+  <Color x:Key="CardColourPc">#1F46D8</Color>
+  <Color x:Key="CardColour0">#0E7C9B</Color>
+  <Color x:Key="CardColour1">#3F7D2C</Color>
+  <Color x:Key="CardColour2">#B5231F</Color>
+  <Color x:Key="CardColour3">#34405A</Color>
+  <Color x:Key="CardColour4">#6B5A2E</Color>
+  <Color x:Key="CardColour5">#C23B72</Color>
+  <Color x:Key="CardColour6">#A8431C</Color>
+  <Color x:Key="CardColour7">#35566B</Color>
+
+  <!-- Each weight is a family of its own. A FontWeight on top would thicken it again, and
+       with the folder instead of the file Avalonia takes the four for the same family. Bold and Black are the wide ones, for titles. -->
+  <FontFamily x:Key="FontRegular">avares://GameSphere/Assets/Fonts/Archivo-Regular.ttf#Archivo GameSphere Regular</FontFamily>
+  <FontFamily x:Key="FontSemiBold">avares://GameSphere/Assets/Fonts/Archivo-SemiBold.ttf#Archivo GameSphere SemiBold</FontFamily>
+  <FontFamily x:Key="FontBold">avares://GameSphere/Assets/Fonts/Archivo-Bold.ttf#Archivo GameSphere Bold</FontFamily>
+  <FontFamily x:Key="FontBlack">avares://GameSphere/Assets/Fonts/Archivo-Black.ttf#Archivo GameSphere Black</FontFamily>
+  <FontFamily x:Key="FontMono">Cascadia Mono, Consolas, DejaVu Sans Mono, Liberation Mono, monospace</FontFamily>
+
+  <x:Double x:Key="TextXs">13</x:Double>
+  <x:Double x:Key="TextSm">14</x:Double>
+  <x:Double x:Key="TextBase">16</x:Double>
+  <x:Double x:Key="TextLg">19</x:Double>
+  <x:Double x:Key="TextXl">24</x:Double>
+  <x:Double x:Key="Text2Xl">32</x:Double>
+  <x:Double x:Key="TextCode">35</x:Double>
+
+  <x:Double x:Key="S2">8</x:Double>
+  <x:Double x:Key="S4">16</x:Double>
+  <x:Double x:Key="Hit">44</x:Double>
+  <Thickness x:Key="PagePadding">32</Thickness>
+  <Thickness x:Key="PagePaddingNarrow">16,24</Thickness>
+  <Thickness x:Key="BarPadding">24,12</Thickness>
+  <Thickness x:Key="BoxPadding">16,12</Thickness>
+
+  <CornerRadius x:Key="RadiusSm">3</CornerRadius>
+  <CornerRadius x:Key="RadiusMd">7</CornerRadius>
+  <CornerRadius x:Key="RadiusLg">14</CornerRadius>
+
+  <!-- Icons: one set, 24 px grid, 2 px stroke. -->
+  <StreamGeometry x:Key="IconSearch">M5 11a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M20 20l-4.600 -4.600</StreamGeometry>
+  <StreamGeometry x:Key="IconPlus">M12 5v14M5 12h14</StreamGeometry>
+  <StreamGeometry x:Key="IconCheck">M5 12.500l4.500 4.500L19 7.500</StreamGeometry>
+  <StreamGeometry x:Key="IconClock">M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 7.500V12l3 2</StreamGeometry>
+  <StreamGeometry x:Key="IconLeft">M14.500 6l-6 6l6 6</StreamGeometry>
+  <StreamGeometry x:Key="IconFolder">M4 6h6l2 2.500h8V19H4z</StreamGeometry>
+  <StreamGeometry x:Key="IconClose">M6 6l12 12M18 6L6 18</StreamGeometry>
+  <StreamGeometry x:Key="IconCard">M6 4h9l3 3v13H6zM9 11h6v5H9z</StreamGeometry>
+  <StreamGeometry x:Key="IconLink">M10 14L14 10M8.500 11L6 13.500a3.200 3.200 0 0 0 4.500 4.500L13 15.500M15.500 13l2.500 -2.500A3.200 3.200 0 0 0 13.500 6L11 8.500</StreamGeometry>
+  <StreamGeometry x:Key="IconRefresh">M19 8a8 8 0 1 0 1 5M19 4v4h-4</StreamGeometry>
+  <StreamGeometry x:Key="IconWarn">M12 4.500L3.500 19.500h17zM12 10v4.500M12 17v0.200</StreamGeometry>
+  <StreamGeometry x:Key="IconInfo">M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 11v5M12 8v0.200</StreamGeometry>
+  <StreamGeometry x:Key="IconCopy">M9 9h10v11H9zM15 9V4H5v11h4</StreamGeometry>
+  <StreamGeometry x:Key="IconLock">M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3</StreamGeometry>
+</ResourceDictionary>

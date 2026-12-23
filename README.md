@@ -75,6 +75,19 @@ O e-mail de cada utilizador é único. A migração cria o índice único sem al
 dados: se uma base de dados legada já tiver e-mails duplicados, a migração falha e esses dados
 devem ser resolvidos manualmente antes de voltar a aplicá-la.
 
+## App para PC
+
+A app (Windows e Linux) procura os jogos instalados e junta-os à biblioteca. Precisa do .NET SDK 10
+e de um site a correr, por omissão em `http://localhost:8080`:
+
+```powershell
+dotnet run --project GameSphere_desktop
+dotnet test GameSphere_desktop.Tests
+```
+
+Para experimentar sem mexer na instalação de sempre, usa outra pasta de dados:
+`dotnet run --project GameSphere_desktop -- --data <pasta>`. Ainda não há instaladores.
+
 ## Ambiente Docker
 
 ### Pré-requisitos

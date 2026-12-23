@@ -146,6 +146,16 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 95. O mesmo tempo nunca deve contar na Steam e na app. Se não for possível saber se a Steam ou as horas escritas à mão já o incluem, o sistema deve contar a menos.
 96. Horas escritas à mão ou de um ficheiro devem ser o novo ponto de partida das sessões seguintes. Se a pessoa voltar a escolher a Steam, essa escolha deve manter-se.
 97. Ao desligar a Steam, as horas que vieram dela devem sair também da fonte da app, e ficam só as das sessões.
+98. Ao abrir pela primeira vez, a app para PC deve deixar escolher o idioma e o nome do PC e ligá-lo à conta com um código confirmado no site, sem nunca pedir a palavra-passe.
+99. A app deve procurar jogos instalados em todos os discos ligados, da Steam, Epic, GOG, EA, Ubisoft, Riot, Rockstar, Xbox e Heroic, e nas pastas que a pessoa indicar, só lendo ficheiros. Um ficheiro ilegível não deve parar a procura.
+100. O mesmo jogo encontrado em vários sítios deve aparecer uma só vez, e programas que não são jogos devem ficar de fora, numa lista que se pode ver.
+101. Os jogos reconhecidos sem dúvida devem entrar logo na biblioteca, com as horas que o PC conhecer. Os outros só devem entrar depois de a pessoa escolher, com o ano a distinguir os que têm o mesmo nome. Jogos com fichas diferentes no catálogo são jogos diferentes, mesmo com o nome igual, e o segundo entra com o ano no título.
+102. Se um PC não souber as horas de um jogo, a app deve dizê-lo, sem inventar um valor.
+103. A app não deve enviar nenhum save na importação, e deve dizê-lo.
+104. Repetir a procura não deve repetir jogos nem voltar a perguntar o que já foi decidido. Um disco desligado não deve tirar nada, e um disco ligado depois deve ser procurado.
+105. Sem ligação ao site, a app deve guardar o que encontrou e enviá-lo quando a ligação voltar.
+106. A chave do PC deve ficar guardada pelo sistema, ir só para o endereço a que pertence e nunca aparecer em registos. Fora do próprio PC, só deve ser usada por `https`. Se o PC for desligado no site, a app deve apagá-la e pedir nova ligação.
+107. A app deve ficar na bandeja ao fechar a janela, ter uma só instância aberta e existir em português e inglês, em tema claro e escuro.
 
 ## Regras aprovadas
 
@@ -237,3 +247,5 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 23/12/2026: precisões do PR 2B depois da revisão (critérios 86 e 87): arrays estáticos, listas de bytes numéricos e posições vazias ficam sem medida, `::` só em enumerações, `seen` e `read` como formas novas e versão UE5 até 1010.
 - 23/12/2026: aprovado o plano da app para PC (fase 2), para Windows e Linux e em quatro PRs: servidor e site, app, segundo plano, e cópias completas com pacotes. Critérios 88 a 97 para o primeiro. A pedido do dono, a primeira abertura junta os jogos instalados em todos os discos, o primeiro save é manual e, ao fechar um jogo, a app envia horas e save.
 - 23/12/2026: precisões da app para PC depois da revisão (critérios 93 a 97): as horas da app são um ponto de partida com data mais o tempo jogado depois dela. O dono aceitou que possam ficar alguns minutos abaixo enquanto a Steam não tiver o tempo todo. As conquistas oficiais da Steam só contam para quem tem a conta ligada, mesmo que o jogo tenha sido juntado pela app com o número da Steam.
+- 23/12/2026: aprovados pelo dono os ecrãs de ligar a conta e da primeira importação da app para PC, com o endereço do site à vista e o ano dos jogos com o mesmo nome (critérios 98 a 107). Ficam para os PRs seguintes detetar o jogo aberto, enviar horas e saves, avisos, cópias completas, contacto, arranque com o sistema e pacotes.
+- 23/12/2026: aprovado pelo dono, no critério 101, que um jogo com o nome igual ao de outro já na biblioteca, mas com outra ficha no catálogo, entra como jogo novo (por exemplo "Prey (2017)"), em vez de ser juntado ao que lá estava.

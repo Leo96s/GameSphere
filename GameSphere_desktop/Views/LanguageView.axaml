@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.LanguageView" x:DataType="vm:LanguageViewModel">
+  <Border Classes="seg">
+    <StackPanel Orientation="Horizontal" Spacing="2" AutomationProperties.Name="{l:Text Language}">
+      <RadioButton Classes="seg" Content="Português" IsChecked="{Binding IsPortuguese}" />
+      <RadioButton Classes="seg" Content="English" IsChecked="{Binding IsEnglish}" />
+    </StackPanel>
+  </Border>
+</UserControl>

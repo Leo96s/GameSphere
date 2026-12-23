@@ -1,0 +1,114 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using GameSphere_desktop.Sync;
+
+namespace GameSphere_desktop.Tests.Sync;
+
+/// <summary>
+/// The names of the fields on both sides. The server is another program that this one cannot reference, so its real
+/// types are read from the source in the same repository.
+/// </summary>
+public sealed partial class ServerContractTests
+{
+    private static readonly string Server = File.ReadAllText(Source("InstalledGames/InstalledGameDtos.cs"))
+        + File.ReadAllText(Source("Devices/DeviceDtos.cs"));
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static string Source(string file, [CallerFilePath] string here = "") =>
+        Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "GameSphere_backend", "Features", file);
+
+    /// <summary>The fields of a record of the server, as they are in JSON.</summary>
+    private static string[] Record(string name)
+    {
+        var found = Regex.Match(Server, $@"record {name}\(([^;]*)\);");
+        Assert.True(found.Success, $"The server has no record {name}.");
+        return [.. LastWord().Matches(found.Groups[1].Value).Select(word => JsonNamingPolicy.CamelCase.ConvertName(word.Groups[1].Value)).Order()];
+    }
+
+    /// <summary>The fields that a request of the server reads, with those of its base.</summary>
+    private static string[] Request(string name)
+    {
+        var found = Regex.Match(Server, $@"class {name} : (\w+)\s*\{{(.*?)\n\}}", RegexOptions.Singleline);
+        Assert.True(found.Success, $"The server has no class {name}.");
+        var own = Property().Matches(found.Groups[2].Value).Select(field => JsonNamingPolicy.CamelCase.ConvertName(field.Groups[1].Value));
+        return [.. own.Concat(found.Groups[1].Value == "InstalledGame" ? Request("InstalledGame") : []).Order()];
+    }
+
+    private static string[] Fields(Type type) =>
+        [.. type.GetProperties().Where(field => field.Name != "EqualityContract").Select(field => JsonNamingPolicy.CamelCase.ConvertName(field.Name)).Order()];
+
+    private static string[] Names(JsonElement json) => [.. json.EnumerateObject().Select(field => field.Name).Order()];
+
+    [Fact]
+    public void Answers_have_the_same_fields()
+    {
+        Assert.Equal(Record("PairingStartedDto"), Fields(typeof(PairingStarted)));
+        Assert.Equal(Record("CatalogMatchDto"), Fields(typeof(CatalogMatch)));
+        Assert.Equal(Record("InstalledMatchDto"), Fields(typeof(MatchedGame)));
+        Assert.Equal(Record("InstalledImportDto"), Fields(typeof(ImportedGame)));
+        Assert.Equal(["token"], Record("DeviceTokenDto"));
+        // The app does not need the rest.
+        Assert.Subset(Record("DeviceDto").ToHashSet(), Fields(typeof(LinkedPc)).ToHashSet());
+    }
+
+    [Fact]
+    public async Task Requests_have_the_same_fields()
+    {
+        var handler = new FakeHandler(request => FakeHandler.Json(request.Path switch
+        {
+            "/api/devices/pairings" => """{"deviceCode":"a","userCode":"BCDF-GHJK","expiresInSeconds":600,"intervalSeconds":5}""",
+            "/api/devices/pairings/token" => """{"token":"gsd_a"}""",
+            FakeLibrary.Match => """[{"gameId":null,"match":null,"candidates":[]}]""",
+            _ => """[{"gameId":1,"isNew":true}]""",
+        }));
+        var api = new GameSphereApi(handler, ServerAddress.Default, () => "gsd_a", new ManualClock());
+
+        await api.StartPairingAsync("My PC", "linux", Token);
+        await api.TakeTokenAsync("a", Token);
+        await api.MatchAsync([new GameToMatch("Celeste", 1)], Token);
+        await api.ImportAsync([new GameToImport("Celeste", 1, 2, 3)], Token);
+
+        var sent = handler.Requests.Select(request => JsonDocument.Parse(request.Body).RootElement).ToList();
+        Assert.Equal(Request("StartPairingRequest"), Names(sent[0]));
+        Assert.Equal(["deviceCode"], Names(sent[1]));
+        Assert.Matches(@"class PairingTokenRequest\s*\{[^}]*DeviceCode \{", Server);
+        Assert.Equal(Request("MatchInstalledRequest"), Names(sent[2]));
+        Assert.Equal(Request("InstalledGame"), Names(sent[2].GetProperty("games")[0]));
+        Assert.Equal(Request("ImportInstalledRequest"), Names(sent[3]));
+        Assert.Equal(Request("ImportedGame"), Names(sent[3].GetProperty("games")[0]));
+    }
+
+    [Fact]
+    public void Groups_have_the_largest_size_that_the_server_takes()
+    {
+        var sizes = Regex.Matches(Server, @"const int MaxGames = (\d+);").Select(size => int.Parse(size.Groups[1].Value));
+
+        Assert.Equal([GameSphereApi.MaxMatched, GameSphereApi.MaxImported], sizes);
+    }
+
+    /// <summary>An answer as the controller writes it.</summary>
+    [Fact]
+    public async Task A_real_answer_is_read_whole()
+    {
+        const string answer = """
+            [{"gameId":12,"match":{"catalogId":5,"title":"Celeste","coverUrl":"https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co5.jpg","releaseYear":2018},"candidates":[]},
+             {"gameId":null,"match":null,"candidates":[{"catalogId":6,"title":"Doom","coverUrl":null,"releaseYear":null}]}]
+            """;
+        var api = new GameSphereApi(new FakeHandler(_ => FakeHandler.Json(answer)), ServerAddress.Default, () => "gsd_a", new ManualClock());
+
+        var games = await api.MatchAsync([new GameToMatch("Celeste", 504230), new GameToMatch("Doom", null)], Token);
+
+        Assert.Equal(12, games[0].GameId);
+        Assert.Equal(new CatalogMatch(5, "Celeste", "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co5.jpg", 2018), games[0].Match);
+        Assert.Equal((null, null), (games[1].GameId, games[1].Match));
+        Assert.Equal(new CatalogMatch(6, "Doom", null, null), Assert.Single(games[1].Candidates));
+    }
+
+    [GeneratedRegex(@"(\w+)\s*(?:,|$)")]
+    private static partial Regex LastWord();
+
+    [GeneratedRegex(@"public [\w<>?]+ (\w+) \{ get; set; \}")]
+    private static partial Regex Property();
+}

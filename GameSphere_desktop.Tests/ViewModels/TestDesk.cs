@@ -1,0 +1,377 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using Avalonia.Threading;
+using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Localization;
+using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tests.Sync;
+using GameSphere_desktop.ViewModels;
+
+namespace GameSphere_desktop.Tests.ViewModels;
+
+/// <summary>The app put together with nothing real: no disks, no keyring, no browser, no network and no real clock.</summary>
+internal sealed class TestDesk : IDisposable
+{
+    public static readonly SearchPlace Home = new("/pc/home", PlaceKind.Home);
+    public static readonly SearchPlace Disk = new("/pc/disk", PlaceKind.Disk);
+    public static readonly SearchPlace NewDisk = new("/pc/new", PlaceKind.Disk);
+    private readonly bool _ownsData;
+
+    public TestDesk(TemporaryData? data = null, Texts? texts = null, bool isLinked = true, Action<LocalState>? prepare = null)
+    {
+        (Data, _ownsData) = (data ?? new TemporaryData(), data is null);
+        State = new LocalState(Data.Folder, Log);
+        prepare?.Invoke(State);
+        Texts = texts ?? new Texts(Language.Portuguese);
+        Server = new FakeServer(Library.Importer(State, Log)) { HasKey = isLinked };
+        Session = new AppSession(new AppParts
+        {
+            State = State,
+            Places = Places,
+            Find = Finder.FindAsync,
+            Connect = (address, openBrowser) =>
+            {
+                Connected.Add(address);
+                Server.OpenBrowser = openBrowser;
+                return Server;
+            },
+            OpenBrowser = Desktop.OpenAsync,
+            GetCover = (_, _) => Task.FromResult<string?>(null),
+            Clock = Clock,
+            Log = Log,
+            OnUi = OnUi,
+        });
+        Main = new MainViewModel(Session, Texts, Desktop, Clock, Log, OnUi, "Sala");
+    }
+
+    public TemporaryData Data { get; }
+
+    public MemoryLog Log { get; } = new();
+
+    /// <summary>Only moves when the test says so.</summary>
+    public ManualClock Clock { get; } = new() { SkipsWaits = false };
+
+    public LocalState State { get; }
+
+    /// <summary>The site: what it recognises, what it has and how it fails.</summary>
+    public FakeLibrary Library { get; } = new();
+
+    public FakeServer Server { get; }
+
+    public FakeDesktop Desktop { get; } = new();
+
+    public FakePlaces Places { get; } = new(Home, Disk);
+
+    public FakeFinder Finder { get; } = new();
+
+    public List<ServerAddress> Connected { get; } = [];
+
+    public Texts Texts { get; }
+
+    public AppSession Session { get; }
+
+    public MainViewModel Main { get; }
+
+    public LinkViewModel Link => Main.Link;
+
+    public DoubtsViewModel Doubts => Main.Library.Doubts;
+
+    public static FoundGame Game(string title, int? minutes = 90, GameStore store = GameStore.Steam, bool asks = false) =>
+        new(title, store, $"/pc/home/games/{title}", null, minutes, asks);
+
+    public static HttpResponseMessage Offline() => throw new HttpRequestException("No connection.");
+
+    /// <summary>Waits for work in other threads. The limit is only there so that a broken app does not hang the tests.</summary>
+    public static async Task Until(Func<bool> condition, [CallerArgumentExpression(nameof(condition))] string what = "")
+    {
+        var watch = Stopwatch.StartNew();
+        while (!condition())
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"Did not happen: {what}");
+            await Task.Delay(2, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>Recognised with no doubt, and found by the search.</summary>
+    public TestDesk With(params FoundGame[] games)
+    {
+        foreach (var game in games)
+        {
+            Library.Known(game.Title, 100 + Finder.Games.Count);
+            Finder.Games.Add(game);
+        }
+
+        return this;
+    }
+
+    /// <summary>Found by the search, and with an answer of the site that leaves a doubt.</summary>
+    public TestDesk WithDoubt(string title, params CatalogMatch[] candidates)
+    {
+        Library.Doubtful(title, candidates);
+        Finder.Games.Add(Game(title));
+        return this;
+    }
+
+    public TestDesk WithTwoNamed(string title, int firstYear, int secondYear) => WithDoubt(
+        title, FakeLibrary.Entry(firstYear, title, firstYear), FakeLibrary.Entry(secondYear, title, secondYear));
+
+    /// <summary>Opens the app and lets the first check and sending end.</summary>
+    public async Task<TestDesk> StartAsync()
+    {
+        await Main.StartAsync();
+        if (Session.IsLinked)
+        {
+            await Until(() => Server.Checks > 0 && !Session.IsSending);
+        }
+
+        return this;
+    }
+
+    /// <summary>Links, and searches for the first time.</summary>
+    public async Task<TestDesk> ImportAsync()
+    {
+        Server.HasKey = false;
+        await Main.StartAsync();
+        await Link.LinkCommand.RunAsync();
+        Link.FindGamesCommand.Execute(null);
+        await Until(() => Finder.Calls.Count > 0 && Session.Work == SessionWork.None);
+        return this;
+    }
+
+    /// <summary>Moves the clock to the next look at the disks, once the app is waiting for it.</summary>
+    public async Task NextDiskWatchAsync()
+    {
+        var looks = Places.Looks;
+        await Until(() => Clock.Waits.Contains(TimeSpan.FromSeconds(15)));
+        // The watch can still be on its way to the next wait.
+        for (var i = 0; i < 200 && Places.Looks == looks; i++)
+        {
+            Clock.Advance(TimeSpan.FromSeconds(15));
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+
+        await Until(() => Places.Looks > looks);
+    }
+
+    public LocalGame Kept(string title) => Assert.Single(State.Games, game => game.Title == title);
+
+    public DoubtViewModel Doubt(string title) => Assert.Single(Doubts.Items, item => item.Title == title);
+
+    public void Dispose()
+    {
+        Session.Dispose();
+        Main.Announcer.Dispose();
+        if (_ownsData)
+        {
+            DeleteData();
+        }
+    }
+
+    // A write that had already started can still end in another thread.
+    private void DeleteData()
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                Data.Dispose();
+                return;
+            }
+            catch (IOException) when (i < 50)
+            {
+                Thread.Sleep(10);
+            }
+        }
+    }
+
+    private static void OnUi(Action action)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(action);
+        }
+    }
+}
+
+/// <summary>The site of one address. The library is the real importer against <see cref="FakeLibrary"/>.</summary>
+internal sealed class FakeServer(LibraryImporter importer) : IServerLink
+{
+    public static readonly PairingCode Code = new(
+        "BTKZ-LMRD", new Uri("http://localhost:8080/profile/pc#code=BTKZ-LMRD"), new DateTimeOffset(2026, 12, 23, 10, 10, 0, TimeSpan.Zero));
+
+    public bool HasKey { get; set; }
+
+    public Exception? OnLoadKey { get; set; }
+
+    public Exception? OnCheck { get; set; }
+
+    public Exception? OnUnlink { get; set; }
+
+    public Exception? OnForgetKey { get; set; }
+
+    /// <summary>What linking does after the code is on the screen.</summary>
+    public Func<CancellationToken, Task<PairingOutcome>> Pair { get; set; } = _ => Task.FromResult(PairingOutcome.Linked);
+
+    /// <summary>What asking for the code does.</summary>
+    public Func<CancellationToken, Task> AskCode { get; set; } = _ => Task.CompletedTask;
+
+    public Func<Uri, Task>? OpenBrowser { get; set; }
+
+    public List<string> PcNames { get; } = [];
+
+    public List<IReadOnlyList<Choice>> Confirmed { get; } = [];
+
+    public int Checks { get; private set; }
+
+    public int Unlinks { get; private set; }
+
+    public int ForgottenKeys { get; private set; }
+
+    public Task<bool> LoadKeyAsync() => OnLoadKey is null ? Task.FromResult(HasKey) : Task.FromException<bool>(OnLoadKey);
+
+    public async Task<PairingOutcome> PairAsync(string pcName, Action<PairingCode> show, CancellationToken cancellationToken)
+    {
+        PcNames.Add(pcName);
+        await AskCode(cancellationToken);
+        show(Code);
+        try
+        {
+            await OpenBrowser!(Code.Page);
+        }
+        catch (IOException)
+        {
+            // As in the real one, the code can be typed by hand.
+        }
+
+        return await Pair(cancellationToken);
+    }
+
+    public Task CheckAsync(CancellationToken cancellationToken)
+    {
+        Checks++;
+        return OnCheck is null ? Task.CompletedTask : Task.FromException(OnCheck);
+    }
+
+    public Task<ImportSummary> ImportAsync(CancellationToken cancellationToken) => importer.RunAsync(cancellationToken);
+
+    public Task<ImportSummary> ConfirmAsync(IReadOnlyList<Choice> choices, CancellationToken cancellationToken)
+    {
+        Confirmed.Add(choices);
+        return importer.ConfirmAsync(choices, cancellationToken);
+    }
+
+    public Task UnlinkAsync(CancellationToken cancellationToken)
+    {
+        Unlinks++;
+        return OnUnlink is null ? Task.CompletedTask : Task.FromException(OnUnlink);
+    }
+
+    public Task ForgetKeyAsync()
+    {
+        ForgottenKeys++;
+        return OnForgetKey is null ? Task.CompletedTask : Task.FromException(OnForgetKey);
+    }
+
+    public void Dispose()
+    {
+    }
+}
+
+internal sealed class FakeDesktop : IDesktop
+{
+    public List<Uri> Opened { get; } = [];
+
+    public List<string> Copied { get; } = [];
+
+    public bool HasNoBrowser { get; set; }
+
+    public string? Folder { get; set; }
+
+    public int Hidden { get; private set; }
+
+    public int Minimised { get; private set; }
+
+    public Task OpenAsync(Uri page)
+    {
+        if (HasNoBrowser)
+        {
+            return Task.FromException(new IOException("No browser."));
+        }
+
+        Opened.Add(page);
+        return Task.CompletedTask;
+    }
+
+    public Task CopyAsync(string text)
+    {
+        Copied.Add(text);
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> PickFolderAsync(string title) => Task.FromResult(Folder);
+
+    public void HideWindow() => Hidden++;
+
+    public void MinimiseWindow() => Minimised++;
+}
+
+internal sealed class FakePlaces(params SearchPlace[] places) : IPlaces
+{
+    private volatile IReadOnlyList<SearchPlace> _connected = places;
+    private int _looks;
+
+    public IReadOnlyList<SearchPlace> Connected
+    {
+        get => _connected;
+        set => _connected = value;
+    }
+
+    public int Looks => _looks;
+
+    public IReadOnlyList<SearchPlace> Current()
+    {
+        Interlocked.Increment(ref _looks);
+        return _connected;
+    }
+}
+
+internal sealed class FakeFinder
+{
+    private TaskCompletionSource? _gate;
+
+    public List<FoundGame> Games { get; } = [];
+
+    public List<string> LeftOut { get; } = [];
+
+    /// <summary>The places of each search.</summary>
+    public List<IReadOnlyList<SearchPlace>> Calls { get; } = [];
+
+    public IProgress<SearchProgress>? Progress { get; private set; }
+
+    /// <summary>The next searches only end with <see cref="Finish"/>.</summary>
+    public void Hold() => _gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public void Finish()
+    {
+        var gate = _gate;
+        _gate = null;
+        gate!.SetResult();
+    }
+
+    public async Task<SearchResult> FindAsync(
+        IReadOnlyList<SearchPlace> places, IProgress<SearchProgress>? progress, CancellationToken cancellationToken)
+    {
+        Calls.Add(places);
+        Progress = progress;
+        if (_gate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken);
+        }
+
+        return new SearchResult([.. Games], [.. LeftOut]);
+    }
+}

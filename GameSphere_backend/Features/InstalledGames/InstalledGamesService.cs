@@ -34,6 +34,7 @@ public sealed class InstalledGamesService(
             var title = game.Title!.Trim();
             var match = game.SteamAppId is { } appId && bySteam.Data!.TryGetValue(appId, out var details) ? CatalogGameDto.From(details) : null;
             IReadOnlyList<CatalogGameDto> candidates = [];
+            var isInDoubt = false;
             // A title without letters or numbers says nothing to the catalogue.
             if (match is null && catalog.IsEnabled && title.Any(char.IsLetterOrDigit))
             {
@@ -45,18 +46,28 @@ public sealed class InstalledGamesService(
 
                 var name = SteamService.Simplify(title);
                 var equal = found.Data!.Where(candidate => SteamService.Simplify(candidate.Title) == name).ToList();
-                if (equal.Count == 1)
+                if (equal.Count == 1 && owned.Find(game.SteamAppId, equal[0].Id, title, null) is null && owned.HasTitle(title))
+                {
+                    // Another game with this name is there, and the name alone does not say which of them is installed.
+                    candidates = equal;
+                    isInDoubt = true;
+                }
+                else if (equal.Count == 1)
                 {
                     match = equal[0];
                 }
                 else
                 {
                     candidates = found.Data!.OrderByDescending(equal.Contains).Take(MaxCandidates).ToList();
+                    isInDoubt = equal.Count > 1;
                 }
             }
 
+            var mine = owned.Find(game.SteamAppId, match?.Id, title, match?.Title);
+            var isOnlyTheName = mine?.CatalogGameId is not null
+                && (game.SteamAppId is null || mine.SteamAppId != game.SteamAppId);
             answer.Add(new InstalledMatchDto(
-                owned.Find(game.SteamAppId, match?.Id, title, match?.Title)?.Id,
+                isInDoubt && isOnlyTheName ? null : mine?.Id,
                 match is null ? null : ToMatch(match),
                 candidates.Select(ToMatch).ToList()));
         }
@@ -89,11 +100,14 @@ public sealed class InstalledGamesService(
             var details = game.CatalogId is { } catalogId ? known.Data!.ById.GetValueOrDefault(catalogId)
                 : game.SteamAppId is { } appId ? known.Data!.BySteamId.GetValueOrDefault(appId)
                 : null;
-            var entry = owned.Find(game.SteamAppId, game.CatalogId ?? details?.Id, title, details?.Title);
+            // A number that the catalogue does not know says nothing against the title.
+            var entry = owned.Find(game.SteamAppId, game.CatalogId ?? details?.Id, title, details?.Title)
+                ?? (details is null ? owned.Find(null, null, title, null) : null);
             var isNew = entry is null;
             if (entry is null)
             {
-                entry = LibraryEntry.FromCatalog(userId, details?.Title ?? title, details, game.SteamAppId, now);
+                entry = LibraryEntry.FromCatalog(
+                    userId, owned.FreeTitle(details?.Title ?? title, details?.ReleaseDate?.Year), details, game.SteamAppId, now);
                 entry.SteamAchievementsDueAt = isLinked && game.SteamAppId is not null ? now : null;
                 context.LibraryEntries.Add(entry);
                 owned.Add(entry);
@@ -123,5 +137,5 @@ public sealed class InstalledGamesService(
             imported.Select(item => new InstalledImportDto(item.Entry.Id, item.IsNew)).ToList());
     }
 
-    private static CatalogMatchDto ToMatch(CatalogGameDto game) => new(game.Id, game.Title, game.CoverUrl);
+    private static CatalogMatchDto ToMatch(CatalogGameDto game) => new(game.Id, game.Title, game.CoverUrl, game.ReleaseDate?.Year);
 }
