@@ -10,6 +10,7 @@ import RegisterPage from '@/views/Register/RegisterPage.vue';
 import Profile from '@/views/Profile/ProfilePage.vue';
 import SteamImportPage from '@/features/library/SteamImportPage.vue';
 import SteamLinkPage from '@/views/Profile/SteamLinkPage.vue';
+import ContactPage from '@/features/contact/ContactPage.vue';
 import AddGamePage from '@/features/library/AddGamePage.vue';
 import GamePage from '@/features/library/GamePage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
@@ -93,6 +94,12 @@ export const routes = [
     name: 'game',
     component: GamePage,
     props: (route) => ({ id: Number(route.params.id) }),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: '/contact',
+    name: 'contact',
+    component: ContactPage,
     meta: { requiresAuth: true },
   },
   {

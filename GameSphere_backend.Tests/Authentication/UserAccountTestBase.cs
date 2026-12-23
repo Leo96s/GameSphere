@@ -132,6 +132,13 @@ public abstract class UserAccountTestBase : IAsyncLifetime
     {
         public string LastBody { get; private set; } = string.Empty;
         public bool IsAvailable { get; set; } = true;
+        public List<EmailMessage> Messages { get; } = [];
+
+        public Task<EmailDelivery> SendEmailAsync(EmailMessage message, CancellationToken cancellationToken)
+        {
+            Messages.Add(message);
+            return Task.FromResult(IsAvailable ? EmailDelivery.Sent : EmailDelivery.Refused);
+        }
 
         public Task<bool> SendEmailAsync(string to, string subject, string body)
         {

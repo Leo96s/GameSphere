@@ -11,6 +11,7 @@ services:
     build:
       context: ./GameSphere_backend
       target: production
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -31,6 +32,7 @@ services:
       EmailSettings__Username: ${SMTP_USERNAME:?SMTP_USERNAME is required}
       EmailSettings__Password: ${SMTP_PASSWORD:?SMTP_PASSWORD is required}
       EmailSettings__EnableSSL: ${SMTP_ENABLE_SSL:?SMTP_ENABLE_SSL is required}
+      Contact__Recipient: ${CONTACT_EMAIL:-}
       Saves__StoragePath: /data/saves
       Saves__DefaultQuotaBytes: ${SAVES_DEFAULT_QUOTA_BYTES:-1073741824}
       Catalog__ClientId: ${IGDB_CLIENT_ID:-}
@@ -52,6 +54,7 @@ services:
         VITE_API_BASE_URL: /api
         VITE_PRIVACY_OWNER: ${PRIVACY_OWNER:-}
         VITE_PRIVACY_EMAIL: ${PRIVACY_EMAIL:-}
+    restart: unless-stopped
     depends_on:
       api-prod:
         condition: service_started

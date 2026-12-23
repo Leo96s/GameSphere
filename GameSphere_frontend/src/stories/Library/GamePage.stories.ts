@@ -47,6 +47,7 @@ const meta: Meta = {
     { path: '/', name: 'home', component: { template: '<div />' } },
     { path: '/library', name: 'library', component: { template: '<div />' } },
     { path: '/login', name: 'login', component: { template: '<div />' } },
+    { path: '/contact', name: 'contact', component: { template: '<div />' } },
   ])],
   beforeEach: () => {
     const { adapter, baseURL } = api.defaults;
@@ -135,6 +136,18 @@ export const RefusedUpload: StoryObj = {
     const canvas = within(canvasElement);
     await userEvent.upload(await canvas.findByLabelText('Upload save'), new File(['{}'], 'stats.json'));
     await canvas.findByText('This save is from another game.');
+  },
+};
+
+export const ReportOnlyWithoutReader: StoryObj = {
+  render: page({ ...loaded, 'get /library/5/saves': { data: [save(12, 2, null), save(11, 1, 'minecraft')] } }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
+    const links = await canvas.findAllByRole('link', { name: /Report that it does not work/ });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName(/^Report that it does not work\s*, version 2$/);
+    expect(links[0]).toHaveAttribute('href', expect.stringContaining('/contact?game=5&save=12'));
   },
 };
 
@@ -1117,5 +1130,24 @@ export const UploadSaveShowsItsFocus: StoryObj = {
       const ink = color === 'orange' ? 'var(--card-ink-dark)' : 'var(--card-ink)';
       expect(contrast(colorIn(hero, ink), colorIn(hero, `var(--card-${color})`))).toBeGreaterThanOrEqual(3);
     }
+  },
+};
+
+export const ReportFitsNarrowScreen: StoryObj = {
+  render: () => {
+    answerWith({ ...loaded, 'get /library/5/saves': { data: [save(12, 2, null)] } });
+    setLocale('pt');
+    return { components: { GamePage }, template: '<div data-narrow style="width: 320px"><GamePage :id="5" /></div>' };
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
+    const link = await canvas.findByRole('link', { name: /^Avisar que não funciona\s*, versão 2$/ });
+    const right = canvasElement.querySelector('[data-narrow]')!.getBoundingClientRect().right;
+    const row = link.parentElement!;
+    for (const element of row.querySelectorAll('*')) expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(right + 0.5);
+    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    link.focus();
+    expect(link).toHaveFocus();
   },
 };

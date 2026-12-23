@@ -35,5 +35,9 @@
         /// 4. Support HTML content in the email body
         /// </remarks>
         Task<bool> SendEmailAsync(string to, string subject, string body);
+
+        /// <summary>Sends an HTML email with a reply address and an optional attachment.</summary>
+        /// <returns>Whether it was sent and, when not, whether it may have left anyway.</returns>
+        Task<EmailDelivery> SendEmailAsync(EmailMessage message, CancellationToken cancellationToken);
     }
 }

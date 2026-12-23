@@ -149,12 +149,14 @@ Configurações externas necessárias (uma vez):
 Constrói e arranca localmente as imagens de produção com o Nginx como ponto de entrada. Este fluxo usa HTTP apenas em `localhost` e não substitui um deployment público com terminação TLS:
 
 ```powershell
-infisical run --env=dev -- docker compose -f compose.yml -f compose.prod.yml up --build
+infisical run --env=dev -- docker compose -f compose.yml -f compose.prod.yml up --build -d
 ```
 
 O CORS da API de producao aceita a origem definida por `CORS_ALLOWED_ORIGIN`; o Compose usa `http://localhost:8080` por defeito. Num deployment publico, substitui-o pela origem HTTPS real do frontend.
 
 O cabecalho `Host` aceite pela API e definido por `API_ALLOWED_HOST`; o Compose usa `localhost` por defeito. Num deployment publico, substitui-o pelo dominio real da API (apenas o nome do host, sem porta). Fora de Development, a API falha ao arrancar se `AllowedHosts` ficar por definir ou como `*`.
+
+Com os contentores em segundo plano (`-d`), a API e o site voltam a arrancar sozinhos com o computador, até serem parados. Em Linux, o serviço do Docker tem de estar ligado no arranque (`sudo systemctl enable docker.service`).
 
 A aplicação fica disponível em <http://localhost:8080>. A API não é publicada diretamente; é acessível internamente através do caminho `/api`.
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue"
+import { RouterLink } from "vue-router"
 import { DownloadIcon, Trash2Icon } from "lucide-vue-next"
 import { toast } from "vue-sonner"
 import { Button } from "@/components/ui/button"
@@ -63,6 +64,11 @@ const remove = async () => {
           <p class="text-sm break-all text-muted-foreground">{{ save.fileName }}, {{ formatBytes(save.sizeBytes) }}</p>
           <p class="text-sm text-muted-foreground">{{ save.reader ? t(`readers.${save.reader}`) : t('game.missingReader') }}</p>
         </div>
+        <Button v-if="!save.reader" as-child variant="outline" class="h-11 whitespace-normal">
+          <RouterLink :to="{ path: '/contact', query: { game: gameId, save: save.id } }">
+            {{ t('contact.report') }}<span class="sr-only">, {{ t('contact.reportVersion', { version: save.version }) }}</span>
+          </RouterLink>
+        </Button>
         <Button variant="ghost" size="icon" class="size-11" :disabled="downloading === save.id" :aria-label="t('game.downloadVersion', { version: save.version })" :title="t('game.downloadVersion', { version: save.version })" @click="download(save)">
           <DownloadIcon aria-hidden="true" />
         </Button>
