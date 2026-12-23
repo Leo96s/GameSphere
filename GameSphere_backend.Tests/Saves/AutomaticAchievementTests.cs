@@ -103,6 +103,22 @@ public sealed class AutomaticAchievementTests : UserAccountTestBase, IClassFixtu
     }
 
     [Fact]
+    public async Task Unreal_save_creates_a_set_that_another_person_sees()
+    {
+        var (first, second) = await SeedUsersAsync();
+        var game = await CreateGameAsync(first, "Invented Engine");
+
+        await UploadAsync(first, game, Gvas.Save(
+            Gvas.Int("kills", 30), Gvas.Array("metNpcs", "NameProperty", Gvas.Text("a"), Gvas.Text("b"))));
+        var mine = await AchievementsAsync(first, game);
+        var theirs = await AchievementsAsync(second, await CreateGameAsync(second, "Invented Engine"));
+
+        Assert.Equal(["auto:set:people", "mobs"], Metrics(mine));
+        Assert.Equal(Definitions(mine), Definitions(theirs));
+        Assert.All(theirs, item => Assert.NotEqual("done", item.GetProperty("state").GetString()));
+    }
+
+    [Fact]
     public async Task Stored_save_without_a_reader_is_read_again_and_earns_achievements()
     {
         var (owner, _) = await SeedUsersAsync();
@@ -149,10 +165,44 @@ public sealed class AutomaticAchievementTests : UserAccountTestBase, IClassFixtu
         Assert.Subset(Definitions(after).ToHashSet(), Definitions(before).ToHashSet());
         Assert.Subset(Done(after), Done(before));
         Assert.Contains(("auto:level", 10L), Done(after));
-        Assert.Equal(6, await saves.Select(save => save.ReadRevision).SingleAsync(Token));
+        Assert.Equal(7, await saves.Select(save => save.ReadRevision).SingleAsync(Token));
 
         static HashSet<(string, long)> Done(IEnumerable<JsonElement> items) =>
             Definitions(items.Where(item => item.GetProperty("state").GetString() == "done")).ToHashSet();
+    }
+
+    [Fact]
+    public async Task Rereading_from_revision_6_adds_to_a_set_and_takes_nothing_away()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, "Invented Cache");
+        await UploadAsync(owner, game, Utf8("""{"kills":30,"deaths":7}"""));
+        var before = await AchievementsAsync(owner, game);
+        await using var context = CreateContext();
+        var saves = context.SaveFiles.Where(save => save.LibraryEntryId == game);
+        var key = await saves.Select(save => save.StorageKey).SingleAsync(Token);
+        using (var scope = Services.CreateScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<ISaveStorage>();
+            storage.Delete(key);
+            // The new revision no longer reads what is cached, and reads the people that were met.
+            await storage.WriteAsync(key, new MemoryStream(Gvas.Save(
+                Gvas.Struct("cachedPlayerInfo", Gvas.Int("kills", 30)), Gvas.Int("deaths", 7),
+                Gvas.Array("metNpcs", "NameProperty", Gvas.Text("a")))), Token);
+            await saves.ExecuteUpdateAsync(set => set.SetProperty(save => save.ReadRevision, 6), Token);
+            await scope.ServiceProvider.GetRequiredService<SaveRereader>().RereadOutdatedAsync(Token);
+        }
+
+        var after = await AchievementsAsync(owner, game);
+
+        Assert.Equal(["auto:set:people", "deaths", "mobs"], Metrics(after));
+        Assert.Subset(Definitions(after).ToHashSet(), Definitions(before).ToHashSet());
+        Assert.Subset(
+            Definitions(after.Where(item => item.GetProperty("state").GetString() == "done")).ToHashSet(),
+            Definitions(before.Where(item => item.GetProperty("state").GetString() == "done")).ToHashSet());
+        Assert.Equal(7, await saves.Select(save => save.ReadRevision).SingleAsync(Token));
+        // The class shares one database, and another test expects its save to be the only one.
+        await saves.ExecuteDeleteAsync(Token);
     }
 
     [Fact]

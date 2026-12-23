@@ -10,7 +10,7 @@ public sealed class AutomaticReader : ISaveReader
     private const int MaxLayers = 3;
     private const double MaxValue = 1_000_000_000_000;
 
-    private static readonly ISaveFormat[] Formats = [new JsonFormat(), new LooseJsonFormat(), new XmlFormat(), new IniFormat()];
+    private static readonly ISaveFormat[] Formats = [new UnrealFormat(), new JsonFormat(), new LooseJsonFormat(), new XmlFormat(), new IniFormat()];
 
     // Below the 2 seconds of the limit, to leave room for the work between two checks.
     private static readonly TimeSpan DefaultTimeLimit = TimeSpan.FromMilliseconds(1500);

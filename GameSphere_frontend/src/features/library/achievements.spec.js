@@ -155,6 +155,15 @@ describe('achievements', () => {
     expect(metricName('auto:set:levels')).toBe(name);
   });
 
+  it.each([
+    ['pt', 'Pessoas encontradas', 'Documentos vistos, lidos ou encontrados'],
+    ['en', 'People met', 'Documents seen, read or found'],
+  ])('diz em %s as pessoas e os documentos', (locale, people, documents) => {
+    setLocale(locale);
+    expect(metricName('auto:set:people')).toBe(people);
+    expect(metricName('auto:set:documents')).toBe(documents);
+  });
+
   it.each(['pt', 'en'])('tem em %s um nome diferente para o nível, cada marca e cada coleção do servidor', (locale) => {
     setLocale(locale);
     const source = readFileSync(resolve(process.cwd(),
@@ -166,7 +175,7 @@ describe('achievements', () => {
     const keys = ['auto:level', ...marks.map((id) => `auto:best:${id}`), ...collections.map((id) => `auto:set:${id}`)];
     const names = keys.map(metricName);
 
-    expect([marks.length, collections.length]).toEqual([7, 17]);
+    expect([marks.length, collections.length]).toEqual([7, 18]);
     expect(names.filter((name) => name.startsWith('auto:'))).toEqual([]);
     expect(new Set(names).size).toBe(names.length);
   });

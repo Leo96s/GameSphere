@@ -250,7 +250,8 @@ export default {
     'auto:set:secrets': 'Segredos revelados',
     'auto:set:vehicles': 'Veículos desbloqueados',
     'auto:set:creatures': 'Criaturas descobertas',
-    'auto:set:documents': 'Documentos encontrados',
+    'auto:set:documents': 'Documentos vistos, lidos ou encontrados',
+    'auto:set:people': 'Pessoas encontradas',
   },
   counters: {
     kills: 'Abates',

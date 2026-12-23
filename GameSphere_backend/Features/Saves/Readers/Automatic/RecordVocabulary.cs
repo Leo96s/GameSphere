@@ -34,13 +34,21 @@ internal static class RecordVocabulary
         ("upgrades", "upgrade upgrades"), ("cards", "card cards"),
         ("collectibles", "collectible collectibles treasure treasures relic relics wing wings"), ("trophies", "trophy trophies medal medals"),
         ("secrets", "secret secrets"), ("vehicles", "vehicle vehicles car cars ship ships boat boats"),
-        ("creatures", "creature creatures monster monsters pet pets"), ("documents", "document documents book books note notes"),
+        ("creatures", "creature creatures monster monsters pet pets"), ("documents", "document documents book books note notes"), ("people", "npcs npc people"),
     ];
 
     private static readonly HashSet<string> MarkActions = [.. "reached cleared beaten survived completed".Split(' ')];
 
     private static readonly HashSet<string> CollectionActions =
         [.. "unlocked discovered collected visited explored found completed cleared".Split(' ')];
+
+    /// <summary>The only actions of people, who are not unlocked or collected.</summary>
+    private static readonly HashSet<string> PeopleActions = [.. "visited met found discovered".Split(' ')];
+
+    /// <summary>Only documents: of anything else, these are usually notices that the menu has already shown.</summary>
+    private static readonly HashSet<string> SeenDocuments = [.. "seen read".Split(' ')];
+
+    private static readonly HashSet<string> AnyAction = [.. CollectionActions, .. PeopleActions, .. SeenDocuments];
 
     private static readonly Dictionary<string, string> MarkWords = ByWord(Marks);
 
@@ -70,14 +78,25 @@ internal static class RecordVocabulary
         return isMark && rest is [var thing] && MarkWords.TryGetValue(thing, out var id) ? BestPrefix + id : null;
     }
 
+    /// <summary>Whether this is an action that was added to a collection that already existed.</summary>
+    public static bool IsNewAction(string word) => SeenDocuments.Contains(word);
+
     /// <param name="words">The words of the name of a list without the neutral ones.</param>
     /// <returns>The key of a collection: one action and one thing.</returns>
     public static string? Collection(IReadOnlyList<string> words)
     {
         var rest = words.ToList();
-        return rest.RemoveAll(CollectionActions.Contains) == 1 && rest is [var thing] && CollectionWords.TryGetValue(thing, out var id)
-            ? SetPrefix + id
-            : null;
+        var actions = rest.Where(AnyAction.Contains).ToList();
+        rest.RemoveAll(AnyAction.Contains);
+        if (actions is not [var action] || rest is not [var thing] || !CollectionWords.TryGetValue(thing, out var id))
+        {
+            return null;
+        }
+
+        var allowed = id == "people"
+            ? PeopleActions.Contains(action)
+            : CollectionActions.Contains(action) || (id == "documents" && SeenDocuments.Contains(action));
+        return allowed ? SetPrefix + id : null;
     }
 
     private static Dictionary<string, string> ByWord((string Id, string Words)[] things) => things
