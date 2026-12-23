@@ -7,6 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <!-- Without it only the totals are shown, and the name of a failing test is lost with the CI machine. -->
+    <TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
