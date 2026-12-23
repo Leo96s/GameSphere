@@ -47,3 +47,12 @@ describe('profile route', () => {
     expect(routes.find((route) => route.name === name)?.meta).toEqual({ requiresAuth: true });
   });
 });
+
+describe('pc link route', () => {
+  it('abre sem sessão, para a página guardar o código antes de pedir para entrar', () => {
+    const route = routes.find((item) => item.name === 'pcLink');
+
+    expect(route.path).toBe('/profile/pc');
+    expect(createNavigationGuard({ getToken: () => null })({ meta: route.meta ?? {} })).toBe(true);
+  });
+});

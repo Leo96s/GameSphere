@@ -43,7 +43,7 @@ public sealed class MedalFacts(AppDbContext context, AchievementService achievem
             })
             .ToListAsync(cancellationToken);
         var cards = await cardProgress.ReadAsync(
-            entries.Select(entry => new CardGame(entry.Id, entry.GameKey, entry.Title, entry.CatalogGameId, entry.SteamAppId)).ToList(), cancellationToken);
+            entries.Select(entry => new CardGame(entry.Id, entry.GameKey, entry.Title, entry.CatalogGameId)).ToList(), cancellationToken);
         var completed = await achievements.CountByDifficultyAsync(userId, cancellationToken);
         var progress = await achievements.GetProgressAsync(userId, completed, cancellationToken);
 

@@ -6,10 +6,15 @@ using Microsoft.Extensions.Options;
 
 namespace GameSphere_backend.Features.Catalog;
 
+public sealed record InstalledCatalogGames(
+    IReadOnlyDictionary<int, CatalogGameDetails> ById, IReadOnlyDictionary<int, CatalogGameDetails> BySteamId);
+
 /// <summary>Searches the catalogue and keeps the games that people add to a library.</summary>
 public sealed class CatalogService(AppDbContext context, CatalogCache catalog, IgdbClient client, GameLengthReader lengths, IOptions<CatalogOptions> options, TimeProvider clock, ILogger<CatalogService> logger)
 {
     private static readonly TimeSpan LengthTimeLimit = TimeSpan.FromSeconds(5);
+
+    public bool IsEnabled => options.Value.IsEnabled;
 
     public async Task<ServiceResponse<IReadOnlyList<CatalogGameDto>>> SearchAsync(string title, CancellationToken cancellationToken)
     {
@@ -68,6 +73,56 @@ public sealed class CatalogService(AppDbContext context, CatalogCache catalog, I
         catch (CatalogUnavailableException exception)
         {
             return Unavailable<IReadOnlyDictionary<int, CatalogGameDetails>>(exception);
+        }
+    }
+
+    /// <summary>Gets games by their Steam number without keeping them. Without a catalogue, none is found.</summary>
+    public async Task<ServiceResponse<IReadOnlyDictionary<int, CatalogGameDetails>>> FindBySteamAsync(
+        IReadOnlyCollection<int> steamIds, CancellationToken cancellationToken)
+    {
+        if (!IsEnabled || steamIds.Count == 0)
+        {
+            return FeatureResponse.Ok<IReadOnlyDictionary<int, CatalogGameDetails>>(new Dictionary<int, CatalogGameDetails>());
+        }
+
+        try
+        {
+            return FeatureResponse.Ok(await client.FindBySteamIdAsync(steamIds, cancellationToken));
+        }
+        catch (CatalogUnavailableException exception)
+        {
+            return Unavailable<IReadOnlyDictionary<int, CatalogGameDetails>>(exception);
+        }
+    }
+
+    /// <summary>
+    /// Gets and keeps the games of an import, by their catalogue number and, for the others, by their Steam number.
+    /// Nothing is kept when one of them cannot be read. Without a catalogue, none is found.
+    /// </summary>
+    public async Task<ServiceResponse<InstalledCatalogGames>> AddInstalledAsync(
+        IReadOnlyCollection<int> ids, IReadOnlyCollection<int> steamIds, CancellationToken cancellationToken)
+    {
+        var none = new Dictionary<int, CatalogGameDetails>();
+        if (!IsEnabled)
+        {
+            return FeatureResponse.Ok(new InstalledCatalogGames(none, none));
+        }
+
+        try
+        {
+            var byId = ids.Count == 0 ? none : await catalog.FindManyAsync(ids, cancellationToken);
+            if (ids.Any(id => !byId.ContainsKey(id)))
+            {
+                return FeatureResponse.Fail<InstalledCatalogGames>("BadRequest", "catalog_game_not_found");
+            }
+
+            var bySteam = steamIds.Count == 0 ? none : await client.FindBySteamIdAsync(steamIds, cancellationToken);
+            await KeepAsync(byId.Values.Concat(bySteam.Values).DistinctBy(game => game.Id).OrderBy(game => game.Id).ToList(), cancellationToken);
+            return FeatureResponse.Ok(new InstalledCatalogGames(byId, bySteam));
+        }
+        catch (CatalogUnavailableException exception)
+        {
+            return Unavailable<InstalledCatalogGames>(exception);
         }
     }
 

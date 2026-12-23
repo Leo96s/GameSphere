@@ -10,6 +10,7 @@ import RegisterPage from '@/views/Register/RegisterPage.vue';
 import Profile from '@/views/Profile/ProfilePage.vue';
 import SteamImportPage from '@/features/library/SteamImportPage.vue';
 import SteamLinkPage from '@/views/Profile/SteamLinkPage.vue';
+import PcLinkPage from '@/views/Profile/PcLinkPage.vue';
 import ContactPage from '@/features/contact/ContactPage.vue';
 import AddGamePage from '@/features/library/AddGamePage.vue';
 import GamePage from '@/features/library/GamePage.vue';
@@ -123,6 +124,12 @@ export const routes = [
     name: 'steamLink',
     component: SteamLinkPage,
     meta: { requiresAuth: true },
+  },
+  {
+    // No requiresAuth: without a session the page keeps the code and asks to sign in.
+    path: '/profile/pc',
+    name: 'pcLink',
+    component: PcLinkPage,
   },
   {
     path: '/forgetPassword/sentCode',

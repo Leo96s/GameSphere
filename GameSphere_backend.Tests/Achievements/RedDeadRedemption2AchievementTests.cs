@@ -67,6 +67,8 @@ public sealed class RedDeadRedemption2AchievementTests : UserAccountTestBase, IC
             GameAchievement = steam, AppId = appId, ApiName = "INVENTED", NamePt = "Inventada", NameEn = "Invented", Percent = 12,
         });
         var entry = await context.LibraryEntries.Include(candidate => candidate.PlayTimes).SingleAsync(candidate => candidate.Id == game, Token);
+        // Official achievements only show for who linked an account.
+        context.SteamAccounts.Add(new SteamAccount { UserId = user.Id, SteamId = "76561197960287930", LinkedAt = DateTime.UtcNow });
         entry.SteamAppId = appId;
         entry.SetPlayTime(PlayTimeSource.Steam, 6000, DateTime.UtcNow);
         entry.SelectedPlayTimeSource = PlayTimeSource.Steam;

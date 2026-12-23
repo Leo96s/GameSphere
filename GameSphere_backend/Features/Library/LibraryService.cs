@@ -97,12 +97,12 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
     internal static ServiceResponse<LibraryEntryDto> NotFound() =>
         FeatureResponse.Fail<LibraryEntryDto>("NotFound", "game_not_found");
 
-    /// <summary>Reads the progress of all the given games with five queries, however many games there are.</summary>
+    /// <summary>Reads the progress of all the given games with six queries, however many games there are.</summary>
     private async Task<List<LibraryEntryDto>> WithProgressAsync(List<LibraryEntry> entries, CancellationToken cancellationToken)
     {
         var ids = entries.Select(entry => entry.Id).ToList();
         var cards = await cardProgress.ReadAsync(
-            entries.Select(entry => new CardGame(entry.Id, entry.GameKey, entry.Title, entry.CatalogGameId, entry.SteamAppId)).ToList(), cancellationToken);
+            entries.Select(entry => new CardGame(entry.Id, entry.GameKey, entry.Title, entry.CatalogGameId)).ToList(), cancellationToken);
         var lastSaves = await context.SaveFiles
             .Where(save => ids.Contains(save.LibraryEntryId))
             .GroupBy(save => save.LibraryEntryId)

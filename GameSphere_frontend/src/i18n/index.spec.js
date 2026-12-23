@@ -33,6 +33,12 @@ describe('i18n', () => {
     expect(tn('library.games', 2)).toBe('2 jogos');
   });
 
+  it('dá nome à fonte de horas da app do PC', () => {
+    expect(t('game.sources.pc')).toBe('App do PC');
+    setLocale('en');
+    expect(t('game.sources.pc')).toBe('PC app');
+  });
+
   it('ignora uma língua que não existe', () => {
     setLocale('xx');
     expect(t('library.title')).toBe('Biblioteca');

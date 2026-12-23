@@ -32,6 +32,30 @@ public sealed class CatalogCache(IgdbClient client) : IDisposable
             ? known
             : (await client.FindAsync([id], cancellationToken)).FirstOrDefault(game => game.Id == id);
 
+    /// <summary>The ones that the catalogue does not know are missing.</summary>
+    public async Task<IReadOnlyDictionary<int, CatalogGameDetails>> FindManyAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    {
+        var games = new Dictionary<int, CatalogGameDetails>();
+        foreach (var id in ids)
+        {
+            if (_cache.TryGetValue(id, out CatalogGameDetails? known))
+            {
+                games[id] = known!;
+            }
+        }
+
+        var missing = ids.Where(id => !games.ContainsKey(id)).ToList();
+        if (missing.Count > 0)
+        {
+            foreach (var game in await client.FindAsync(missing, cancellationToken))
+            {
+                games[game.Id] = game;
+            }
+        }
+
+        return games;
+    }
+
     public void Dispose() => _cache.Dispose();
 
     private void Remember<T>(object key, T value) =>

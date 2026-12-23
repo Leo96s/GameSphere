@@ -1,4 +1,5 @@
 using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Devices;
 using GameSphere_backend.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,7 @@ public sealed class SaveFilesController(SaveFileService saves) : FeatureControll
     public const int RequestLimit = 51 * 1024 * 1024;
 
     [HttpGet("storage")]
+    [AllowDevice]
     public async Task<IActionResult> Storage(CancellationToken cancellationToken) =>
         Ok(await saves.GetStorageAsync(CurrentUserId, cancellationToken));
 
@@ -24,16 +26,19 @@ public sealed class SaveFilesController(SaveFileService saves) : FeatureControll
         ToNoContent(await saves.DeleteGameAsync(CurrentUserId, gameId, cancellationToken));
 
     [HttpPost("identify-save")]
+    [AllowDevice]
     [RequestSizeLimit(RequestLimit)]
     [EnableRateLimiting(SavesServiceCollectionExtensions.UploadRateLimit)]
     public async Task<IActionResult> Identify(IFormFile file, CancellationToken cancellationToken) =>
         ToActionResult(await saves.IdentifyAsync(file, cancellationToken));
 
     [HttpGet("{gameId:int}/saves")]
+    [AllowDevice]
     public async Task<IActionResult> List(int gameId, CancellationToken cancellationToken) =>
         ToActionResult(await saves.ListAsync(CurrentUserId, gameId, cancellationToken));
 
     [HttpPost("{gameId:int}/saves")]
+    [AllowDevice]
     [RequestSizeLimit(RequestLimit)]
     [EnableRateLimiting(SavesServiceCollectionExtensions.UploadRateLimit)]
     public async Task<IActionResult> Upload(int gameId, IFormFile file, CancellationToken cancellationToken)

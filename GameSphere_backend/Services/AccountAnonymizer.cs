@@ -75,6 +75,11 @@ public sealed class AccountAnonymizer : IAccountAnonymizer
                 await _context.LibraryEntries.Where(entry => userIds.Contains(entry.UserId)).ToListAsync(cancellationToken));
             _context.SteamAccounts.RemoveRange(
                 await _context.SteamAccounts.Where(account => userIds.Contains(account.UserId)).ToListAsync(cancellationToken));
+            _context.Devices.RemoveRange(
+                await _context.Devices.Where(device => userIds.Contains(device.UserId)).ToListAsync(cancellationToken));
+            _context.DevicePairings.RemoveRange(
+                await _context.DevicePairings.Where(pairing => pairing.UserId != null && userIds.Contains(pairing.UserId.Value))
+                    .ToListAsync(cancellationToken));
             await _context.SaveChangesAsync(cancellationToken);
         }
 

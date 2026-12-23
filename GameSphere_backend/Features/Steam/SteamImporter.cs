@@ -12,8 +12,6 @@ namespace GameSphere_backend.Features.Steam;
 public sealed class SteamImporter(AppDbContext context, SteamService steam, CatalogService catalog, HourAchievements hourAchievements, SteamAchievementsSignal achievements,
     TimeProvider clock)
 {
-    private static readonly CardColor[] Colors = Enum.GetValues<CardColor>();
-
     public Task<ServiceResponse<SteamImportDto>> ImportAsync(int userId, IReadOnlyCollection<int> appIds, CancellationToken cancellationToken) =>
         steam.WithGamesAsync(userId, async (steamId, games) =>
         {
@@ -54,21 +52,9 @@ public sealed class SteamImporter(AppDbContext context, SteamService steam, Cata
                 continue;
             }
 
-            var entry = new LibraryEntry
-            {
-                UserId = userId,
-                Title = title,
-                Description = known?.Description ?? string.Empty,
-                Genres = known?.Genres.ToList() ?? [],
-                ReleaseDate = known?.ReleaseDate,
-                CardColor = Colors[game.AppId % Colors.Length],
-                CatalogGameId = known?.Id,
-                SteamAppId = game.AppId,
-                SteamAchievementsDueAt = now,
-                SelectedPlayTimeSource = PlayTimeSource.Steam,
-                CreatedAt = now,
-                UpdatedAt = now,
-            };
+            var entry = LibraryEntry.FromCatalog(userId, title, known, game.AppId, now);
+            entry.SteamAchievementsDueAt = now;
+            entry.SelectedPlayTimeSource = PlayTimeSource.Steam;
             entry.SetPlayTime(PlayTimeSource.Steam, game.Minutes, now);
             context.LibraryEntries.Add(entry);
             titles.Add(SteamService.Simplify(title));

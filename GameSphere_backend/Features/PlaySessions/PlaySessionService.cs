@@ -1,0 +1,92 @@
+using GameSphere_backend.Data;
+using GameSphere_backend.Features.Achievements;
+using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.Shared;
+using GameSphere_backend.ServicesResponses;
+using Microsoft.EntityFrameworkCore;
+
+namespace GameSphere_backend.Features.PlaySessions;
+
+/// <summary>
+/// Adds the time played in a PC to the hours of a game. The same time never counts twice, not even when
+/// Steam or typed hours may already have it: in case of doubt, less is counted.
+/// </summary>
+public sealed class PlaySessionService(AppDbContext context, LibraryService library, HourAchievements hourAchievements, TimeProvider clock)
+{
+    private static readonly TimeSpan OldestStart = TimeSpan.FromDays(90);
+    // The clock of a PC is not exact.
+    private static readonly TimeSpan ClockMargin = TimeSpan.FromMinutes(5);
+
+    public async Task<ServiceResponse<PlaySessionDto>> ReportAsync(
+        int userId, int gameId, Guid key, DateTime startedAt, int minutes, CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.LockUserAsync(userId, cancellationToken);
+        if (await library.FindOwnedAsync(userId, gameId, cancellationToken) is not { } entry)
+        {
+            return FeatureResponse.Fail<PlaySessionDto>("NotFound", "game_not_found");
+        }
+
+        var session = await context.PlaySessions
+            .SingleOrDefaultAsync(found => found.LibraryEntryId == gameId && found.Key == key, cancellationToken);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var start = session?.StartedAt ?? startedAt;
+        if (start > now + ClockMargin || start < now - OldestStart || minutes < 0 || minutes > (now - start + ClockMargin).TotalMinutes)
+        {
+            return FeatureResponse.Fail<PlaySessionDto>("BadRequest", "session_invalid");
+        }
+
+        if (session is not null && minutes <= session.Minutes)
+        {
+            return FeatureResponse.Ok(new PlaySessionDto(LibraryEntryDto.From(entry).PlayTime, []));
+        }
+
+        var before = await EarnedHours(gameId).Select(earned => earned.GameAchievementId).ToListAsync(cancellationToken);
+        var app = entry.PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Pc) ?? StartAppTime(entry, now);
+        // The hours that the person typed stay chosen until the app sees new time.
+        if (minutes > (session?.Minutes ?? 0) && entry.SelectedPlayTimeSource is PlayTimeSource.Manual or PlayTimeSource.File)
+        {
+            entry.SelectedPlayTimeSource = PlayTimeSource.Pc;
+        }
+
+        var sessions = await context.PlaySessions.Where(found => found.LibraryEntryId == gameId).ToListAsync(cancellationToken);
+        if (session is null)
+        {
+            session = new PlaySession { LibraryEntryId = gameId, Key = key, StartedAt = start };
+            context.PlaySessions.Add(session);
+            sessions.Add(session);
+        }
+
+        session.Minutes = minutes;
+        var total = AppHours.Total(app.AnchorMinutes, app.AnchorAt, sessions);
+        if (total != app.Minutes)
+        {
+            entry.SetPlayTime(PlayTimeSource.Pc, total, now);
+        }
+
+        entry.UpdatedAt = now;
+        await context.SaveChangesAsync(cancellationToken);
+        await hourAchievements.SyncAsync(entry.Id, cancellationToken);
+        var unlocked = await EarnedHours(gameId).AsNoTracking()
+            .Where(earned => !before.Contains(earned.GameAchievementId))
+            .OrderBy(earned => earned.GameAchievement!.Tier)
+            .Select(earned => new { earned.GameAchievement, earned.EarnedAt })
+            .ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return FeatureResponse.Ok(new PlaySessionDto(
+            LibraryEntryDto.From(entry).PlayTime,
+            unlocked.Select(earned => AchievementDto.From(earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt)).ToList()));
+    }
+
+    /// <summary>The hours of the app start from those that count, which it replaces as the source.</summary>
+    private static PlayTimeRecord StartAppTime(LibraryEntry entry, DateTime now)
+    {
+        var selected = entry.PlayTimes.FirstOrDefault(record => record.Source == entry.SelectedPlayTimeSource);
+        var app = entry.AnchorAppTime(selected?.Minutes ?? 0, selected?.RecordedAt, now);
+        app.FollowsSteam = selected is null ? entry.SteamAppId is not null : selected.Source == PlayTimeSource.Steam;
+        entry.SelectedPlayTimeSource = PlayTimeSource.Pc;
+        return app;
+    }
+
+    private IQueryable<EarnedAchievement> EarnedHours(int gameId) =>
+        context.EarnedAchievements.Where(earned => earned.LibraryEntryId == gameId && earned.GameAchievement!.Metric == HourLadder.Metric);
+}

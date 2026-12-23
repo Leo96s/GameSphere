@@ -12,6 +12,7 @@ import { useAppForm } from "@/composables/useAppForm"
 import { t } from "@/i18n"
 import { accountError } from "@/services/accountErrors"
 import { login } from "@/services/authService"
+import { pathAfterSignIn } from "@/services/deviceService"
 
 const router = useRouter()
 const failure = ref("")
@@ -24,7 +25,7 @@ const onSubmit = submit(async ({ email, password }) => {
   failure.value = ""
   try {
     await login(email, password)
-    await router.push("/library")
+    await router.push(pathAfterSignIn())
   } catch (error) {
     failure.value = accountError("signIn", error)
   }

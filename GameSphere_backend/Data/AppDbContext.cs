@@ -1,6 +1,8 @@
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Catalog;
+using GameSphere_backend.Features.Devices;
 using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.PlaySessions;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Features.Steam;
 using GameSphere_backend.Models.BackendModels;
@@ -36,6 +38,12 @@ public class AppDbContext : DbContext
     public DbSet<SteamAchievement> SteamAchievements { get; set; }
 
     public DbSet<SteamGameReading> SteamGames { get; set; }
+
+    public DbSet<Device> Devices { get; set; }
+
+    public DbSet<DevicePairing> DevicePairings { get; set; }
+
+    public DbSet<PlaySession> PlaySessions { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
