@@ -135,4 +135,39 @@ describe('achievements', () => {
     expect(names.filter((name) => name.startsWith('auto:'))).toEqual([]);
     expect(new Set(names).size).toBe(names.length);
   });
+
+  it.each([
+    ['pt', 'Nível alcançado', 'Melhor vaga', 'Armas desbloqueadas'],
+    ['en', 'Level reached', 'Best wave', 'Weapons unlocked'],
+  ])('diz em %s o nível, uma marca e uma coleção', (locale, level, wave, weapons) => {
+    setLocale(locale);
+    expect(metricName('auto:level')).toBe(level);
+    expect(metricName('auto:best:wave')).toBe(wave);
+    expect(metricName('auto:set:weapons')).toBe(weapons);
+    expect(metricName('auto:set:brandNew')).toBe('auto:set:brandNew');
+  });
+
+  it.each([
+    ['pt', 'Níveis desbloqueados ou concluídos'],
+    ['en', 'Levels unlocked or completed'],
+  ])('diz em %s que os níveis de uma lista podem estar só concluídos', (locale, name) => {
+    setLocale(locale);
+    expect(metricName('auto:set:levels')).toBe(name);
+  });
+
+  it.each(['pt', 'en'])('tem em %s um nome diferente para o nível, cada marca e cada coleção do servidor', (locale) => {
+    setLocale(locale);
+    const source = readFileSync(resolve(process.cwd(),
+      '../GameSphere_backend/Features/Saves/Readers/Automatic/RecordVocabulary.cs'), 'utf8');
+    const ids = (from, to) => [...source.slice(source.indexOf(from), source.indexOf(to)).matchAll(/\("(\w+)", "/g)]
+      .map((match) => match[1]);
+    const marks = ids('Marks =', 'Collections =');
+    const collections = ids('Collections =', 'MarkActions =');
+    const keys = ['auto:level', ...marks.map((id) => `auto:best:${id}`), ...collections.map((id) => `auto:set:${id}`)];
+    const names = keys.map(metricName);
+
+    expect([marks.length, collections.length]).toEqual([7, 17]);
+    expect(names.filter((name) => name.startsWith('auto:'))).toEqual([]);
+    expect(new Set(names).size).toBe(names.length);
+  });
 });

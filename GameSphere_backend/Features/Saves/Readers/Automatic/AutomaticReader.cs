@@ -10,7 +10,7 @@ public sealed class AutomaticReader : ISaveReader
     private const int MaxLayers = 3;
     private const double MaxValue = 1_000_000_000_000;
 
-    private static readonly ISaveFormat[] Formats = [new JsonFormat(), new XmlFormat(), new IniFormat()];
+    private static readonly ISaveFormat[] Formats = [new JsonFormat(), new LooseJsonFormat(), new XmlFormat(), new IniFormat()];
 
     // Below the 2 seconds of the limit, to leave room for the work between two checks.
     private static readonly TimeSpan DefaultTimeLimit = TimeSpan.FromMilliseconds(1500);
@@ -126,34 +126,33 @@ public sealed class AutomaticReader : ISaveReader
 
     private static Dictionary<string, long> Measures(IReadOnlyList<NamedNumber> numbers, ReadBudget budget)
     {
-        // Null for a measure with different values: progress is never guessed.
-        var found = new Dictionary<string, long?>();
-        var withoutTotal = new Dictionary<string, long?>();
+        // For each measure, the values of the clearest names. Null when they differ: progress is never guessed.
+        var found = new Dictionary<string, (NameRank Rank, long? Value)>();
         var seen = 0;
-        foreach (var (parent, name, value) in numbers)
+        foreach (var number in numbers)
         {
             if ((++seen & 1023) == 0)
             {
                 budget.CheckTime();
             }
 
-            if (value is not (>= 0 and <= MaxValue) || CounterVocabulary.Measure(parent, name, value) is not { } measure)
+            if (number.Value is not (>= 0 and <= MaxValue) || CounterVocabulary.Measure(number) is not { } measure)
             {
                 continue;
             }
 
-            var measures = measure.OnlyWithoutTotal ? withoutTotal : found;
-            measures[measure.Key] = !measures.TryGetValue(measure.Key, out var other) || other == measure.Value ? measure.Value : null;
+            if (!found.TryGetValue(measure.Key, out var other) || measure.Rank < other.Rank)
+            {
+                found[measure.Key] = (measure.Rank, measure.Value);
+            }
+            else if (measure.Rank == other.Rank && other.Value != measure.Value)
+            {
+                found[measure.Key] = (other.Rank, measure.TakesLargest ? Math.Max(other.Value!.Value, measure.Value) : null);
+            }
         }
 
-        // A total counts over them, also when its own values make it ambiguous.
-        foreach (var (key, value) in withoutTotal)
-        {
-            found.TryAdd(key, value);
-        }
-
-        return found.Where(measure => measure.Value is not null)
+        return found.Where(measure => measure.Value.Value is not null)
             .OrderBy(measure => CounterVocabulary.OrderOf(measure.Key))
-            .ToDictionary(measure => measure.Key, measure => measure.Value!.Value);
+            .ToDictionary(measure => measure.Key, measure => measure.Value.Value!.Value);
     }
 }

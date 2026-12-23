@@ -3,8 +3,11 @@ using System.Text;
 
 namespace GameSphere_backend.Features.Saves.Readers.Automatic;
 
-/// <summary>A number of a save, with its name and the name of the level above it.</summary>
-internal readonly record struct NamedNumber(string? Parent, string Name, double Value);
+/// <summary>
+/// A number of a save, with its name and the name of the level above it. <c>AtTop</c> says that every level above only
+/// groups data and none is a list, and <c>IsList</c> that the value is how many entries a collection with this name has.
+/// </summary>
+internal readonly record struct NamedNumber(string? Parent, string Name, double Value, bool AtTop = false, bool IsList = false);
 
 /// <summary>Interprets one text format. Nothing of the content is executed or turned into types.</summary>
 internal interface ISaveFormat
