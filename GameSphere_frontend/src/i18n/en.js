@@ -250,7 +250,8 @@ export default {
     'auto:set:secrets': 'Secrets revealed',
     'auto:set:vehicles': 'Vehicles unlocked',
     'auto:set:creatures': 'Creatures discovered',
-    'auto:set:documents': 'Documents found',
+    'auto:set:documents': 'Documents seen, read or found',
+    'auto:set:people': 'People met',
   },
   counters: {
     kills: 'Kills',

@@ -422,8 +422,8 @@ public sealed class AutomaticReaderRealSavesTests
 
         Assert.Equal(["completion", "auto:level", "auto:best:wave", "auto:best:round", "auto:best:floor", "auto:best:stage",
             "auto:best:level", "auto:best:score", "auto:best:combo", "mobs"], keys.Take(10));
-        Assert.Equal(17, keys.Count(key => key.StartsWith("auto:set:", StringComparison.Ordinal)));
-        Assert.All(keys.TakeLast(17), key => Assert.StartsWith("auto:set:", key));
+        Assert.Equal(18, keys.Count(key => key.StartsWith("auto:set:", StringComparison.Ordinal)));
+        Assert.All(keys.TakeLast(18), key => Assert.StartsWith("auto:set:", key));
         Assert.True(keys.IndexOf("auto:hands") > keys.IndexOf("auto:flown:main"));
         Assert.True(keys.IndexOf("auto:rebirths") > keys.IndexOf("auto:hands"));
         Assert.All(keys, key => Assert.True(key.Length <= SaveMetric.MaxKeyLength && MetricLadders.All.ContainsKey(key), key));
@@ -640,7 +640,7 @@ public sealed class AutomaticReaderRealSavesTests
     [Fact]
     public void Reading_of_saves_is_redone()
     {
-        Assert.Equal(6, SaveReaderCatalog.Revision);
+        Assert.Equal(7, SaveReaderCatalog.Revision);
     }
 
     private const string Loose = "{stats:{kills:120,},level:5}";

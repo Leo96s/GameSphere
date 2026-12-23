@@ -29,6 +29,15 @@ internal sealed class ReadBudget(TimeSpan maxTime)
         }
     }
 
+    /// <summary>Before bytes are made that are only counted when they are written.</summary>
+    public void CheckRoom(long bytes)
+    {
+        if (_produced + bytes > MaxLayerBytes)
+        {
+            throw new ReadLimitException();
+        }
+    }
+
     /// <param name="count">How many values the current interpretation has seen.</param>
     public void Values(int count)
     {

@@ -155,7 +155,7 @@ public static partial class CounterVocabulary
     private static readonly HashSet<string> Refusing =
     [
         .. ("max maximum min minimum limit limits cap goal goals target targets required requirement requirements objective objectives "
-            + "session daily weekly monthly today current run runs last best highest record records average "
+            + "session daily weekly monthly today current run runs last best highest record records average cached "
             + "setting settings config options control controls binding bindings keybindings input keyboard "
             + "price prices cost costs reward rewards "
             + "friend friends party team teams teammate teammates ally allies guild clan squad "
@@ -338,8 +338,13 @@ public static partial class CounterVocabulary
     /// <summary>The measure of a collection with this name, still without how many entries it has.</summary>
     internal static Measurement? Collection(string name) =>
         Words(name) is { } words && RecordVocabulary.Collection(words.Where(word => !Neutral.Contains(word)).ToList()) is { } key
-            ? new Measurement(key, 0, RankOf(words))
+            ? new Measurement(key, 0, RankOfCollection(words))
             : null;
+
+    /// <summary>"seen" and "read" are newer than the other actions, so they never void what "found" gives.</summary>
+    private static NameRank RankOfCollection(List<string> words) =>
+        !words.Any(RecordVocabulary.IsNewAction) ? RankOf(words)
+        : RankOf(words) == NameRank.Forever ? NameRank.ForeverOfNewForm : NameRank.NewForm;
 
     private static NameRank RankOf(List<string> words) =>
         words.Any(word => word is "ever" or "alltime" or "lifetime") ? NameRank.Forever : NameRank.Normal;
