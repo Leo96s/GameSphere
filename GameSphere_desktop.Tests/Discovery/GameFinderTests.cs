@@ -291,9 +291,10 @@ public sealed class GameFinderTests : DiscoveryTest
             new UbisoftSource(Log, registry), new RockstarSource(Log, registry), new RiotSource(Log), new FolderSource(Log));
     }
 
+    // The time is asked for each entry: the one Windows gives while listing a folder may be late.
     private List<string> Tree()
         => [.. new DirectoryInfo(Root).EnumerateFileSystemInfos("*", SearchOption.AllDirectories)
-            .Select(entry => $"{entry.FullName}|{entry.LastWriteTimeUtc.Ticks}|{entry.Attributes}|"
+            .Select(entry => $"{entry.FullName}|{File.GetLastWriteTimeUtc(entry.FullName).Ticks}|{entry.Attributes}|"
                 + (entry is FileInfo ? Convert.ToHexString(File.ReadAllBytes(entry.FullName)) : ""))
             .Order(StringComparer.Ordinal)];
 
