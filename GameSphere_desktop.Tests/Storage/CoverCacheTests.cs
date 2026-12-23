@@ -123,8 +123,10 @@ public sealed class CoverCacheTests : IDisposable
     [Fact]
     public async Task Many_requests_for_the_same_cover_leave_one_file()
     {
+        var downloads = 0;
         var cache = Cache(new FakeHandler(async _ =>
         {
+            Interlocked.Increment(ref downloads);
             await Task.Yield();
             return Picture(Image);
         }));
@@ -132,6 +134,7 @@ public sealed class CoverCacheTests : IDisposable
         var paths = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => cache.GetAsync(Cover, Token)));
 
         Assert.NotNull(Assert.Single(paths.Distinct()));
+        Assert.Equal(1, downloads);
         Assert.Equal(Image, await File.ReadAllBytesAsync(Assert.Single(_data.Files), Token));
     }
 }

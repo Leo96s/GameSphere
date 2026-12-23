@@ -63,7 +63,7 @@ public sealed class SingleInstanceTests : IDisposable
     {
         Assert.False(await _shown.WaitAsync(TimeSpan.FromMilliseconds(300), Token), "The window was shown.");
         Assert.Empty(_log.Entries.Select(entry => entry.Error.ToString()));
-        await SendAsync("show");
+        await SendAsync("show\n");
         Assert.True(await _shown.WaitAsync(Limit, Token), "It no longer listens.");
     }
 
@@ -91,9 +91,25 @@ public sealed class SingleInstanceTests : IDisposable
         Assert.Empty(_log.Entries);
     }
 
+    [Fact]
+    public async Task Every_request_in_a_row_shows_the_window()
+    {
+        OpenAndListen();
+
+        for (var request = 0; request < 200; request++)
+        {
+            Assert.True(await Task.Run(() => AskToShow(_name), Token), $"Request {request} had no answer.");
+            // The answer only comes after the window was shown.
+            Assert.True(_shown.Wait(0, Token), $"Request {request} was lost.");
+        }
+
+        Assert.Empty(_log.Entries);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("sho")]
+    [InlineData("show")]
     [InlineData("SHOW")]
     [InlineData("quit")]
     [InlineData("shower")]
