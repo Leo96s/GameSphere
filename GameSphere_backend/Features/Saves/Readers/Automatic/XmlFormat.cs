@@ -103,9 +103,17 @@ internal sealed class XmlFormat : ISaveFormat
         var name = key ?? pairName ?? (tag is "dict" or "array" ? parent?.Name : tag);
         var above = parent?.Refused == true;
         var tagRefused = above || CounterVocabulary.Refuses(tag);
-        var refused = tagRefused || (name is not null && CounterVocabulary.Refuses(name));
+        // A name inherited from the level above was already checked there, however long it is.
+        var refused = tagRefused || (name is not null && !ReferenceEquals(name, parent?.Name) && CounterVocabulary.Refuses(name));
+        // The tag has to group data. Only in the tags of structure does the key or the name decide, and without one
+        // they are transparent. The root does not count, unless it is a list.
+        var givenName = key ?? pairName;
+        var atTop = parent is null ? tag != "array" : parent.AtTop && (tag is "dict" or "object"
+            ? givenName is null || RecordVocabulary.IsContainer(givenName)
+            : RecordVocabulary.IsContainer(tag));
         var element = new Element(name, tag, key is not null || pairName is not null, attributes.Count)
         {
+            AtTop = atTop,
             Refused = refused,
             TagRefused = tagRefused,
             PairName = pairName,
@@ -116,7 +124,7 @@ internal sealed class XmlFormat : ISaveFormat
             {
                 if (!refused)
                 {
-                    numbers.Add(new NamedNumber(name, attribute, number));
+                    numbers.Add(new NamedNumber(name, attribute, number, atTop));
                 }
 
                 if (pairName is not null)
@@ -135,7 +143,7 @@ internal sealed class XmlFormat : ISaveFormat
         var parent = elements.Count > 0 ? elements.Peek() : null;
         if (!element.TagRefused && element.PairName is not null && element.PairValue is { } pair)
         {
-            numbers.Add(new NamedNumber(parent?.Name, element.PairName, pair));
+            numbers.Add(new NamedNumber(parent?.Name, element.PairName, pair, parent?.AtTop ?? true));
         }
 
         if (element.HasChildren || element.Text is not { } text)
@@ -148,7 +156,7 @@ internal sealed class XmlFormat : ISaveFormat
         var refused = element.IsRenamed ? element.TagRefused : parent?.Refused == true;
         if (isNumber && !refused && element.Name is not null)
         {
-            numbers.Add(new NamedNumber(parent?.Name, element.Name, number));
+            numbers.Add(new NamedNumber(parent?.Name, element.Name, number, parent?.AtTop ?? true));
         }
 
         if (parent is null || element.AttributeCount > 0 || element.IsRenamed)
@@ -194,6 +202,8 @@ internal sealed class XmlFormat : ISaveFormat
         public string? PairName { get; set; }
 
         public double? PairValue { get; private set; }
+
+        public bool AtTop { get; init; }
 
         public bool Refused { get; init; }
 

@@ -94,7 +94,16 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
         {
             var highest = ladder.Steps.Select(step => step.Difficulty).ToList();
             // The counters of the automatic reader have no known maximum either.
-            if (counters.Contains(metric) || metric.StartsWith("auto:", StringComparison.Ordinal))
+            // Of the automatic reader, the level and the best marks but the score end in legendary, and collections in hard.
+            if (metric.StartsWith("auto:set:", StringComparison.Ordinal))
+            {
+                Assert.True(highest[^1] == AchievementDifficulty.Hard, metric);
+            }
+            else if (metric == "auto:level" || (metric.StartsWith("auto:best:", StringComparison.Ordinal) && metric != "auto:best:score"))
+            {
+                Assert.True(highest[^1] == AchievementDifficulty.Legendary, metric);
+            }
+            else if (counters.Contains(metric) || metric.StartsWith("auto:", StringComparison.Ordinal))
             {
                 Assert.Equal([AchievementDifficulty.Legendary, AchievementDifficulty.Unique], highest.TakeLast(2));
             }

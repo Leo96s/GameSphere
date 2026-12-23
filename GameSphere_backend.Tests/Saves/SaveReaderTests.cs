@@ -102,7 +102,6 @@ public sealed class SaveReaderTests
     [InlineData("-1")]
     [InlineData("1e300")]
     [InlineData("99999999999999999999")]
-    [InlineData("\"12\"")]
     [InlineData("null")]
     [InlineData("{}")]
     public void Impossible_values_are_never_used(string value)
@@ -111,6 +110,19 @@ public sealed class SaveReaderTests
         var minecraft = Catalog.Read(Encoding.UTF8.GetBytes("""{"stats":{"minecraft:custom":{"minecraft:deaths":VALUE}},"DataVersion":1}""".Replace("VALUE", value)))!;
         Assert.False(minecraft.Metrics.ContainsKey("deaths"));
         var dave = Catalog.Read(SaveSamples.Dave("""{"PlayerInfo":{"m_BestReachDepth":VALUE},"AchieveUserData":{"AchieveKeyToCount":{"KillFish_1":VALUE}}}""".Replace("VALUE", value)))!;
+        Assert.False(dave.Metrics.ContainsKey("depth"));
+        Assert.False(dave.Metrics.ContainsKey("fish"));
+    }
+
+    [Fact]
+    public void Number_between_quotes_counts_only_for_the_automatic_reader()
+    {
+        var auto = Catalog.Read(Encoding.UTF8.GetBytes("""{"deaths":"12"}"""))!;
+        var minecraft = Catalog.Read(Encoding.UTF8.GetBytes("""{"stats":{"minecraft:custom":{"minecraft:deaths":"12"}},"DataVersion":1}"""))!;
+        var dave = Catalog.Read(SaveSamples.Dave("""{"PlayerInfo":{"m_BestReachDepth":"12"},"AchieveUserData":{"AchieveKeyToCount":{"KillFish_1":"12"}}}"""))!;
+
+        Assert.Equal(("auto", 12L), (auto.ReaderId, auto.Metrics["deaths"]));
+        Assert.False(minecraft.Metrics.ContainsKey("deaths"));
         Assert.False(dave.Metrics.ContainsKey("depth"));
         Assert.False(dave.Metrics.ContainsKey("fish"));
     }

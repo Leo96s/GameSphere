@@ -11,9 +11,33 @@ public enum CounterFrequency
     VeryFrequent,
 }
 
+/// <summary>How clearly a name says the whole of a measure. The clearest one that a save has wins.</summary>
+internal enum NameRank
+{
+    /// <summary>The name says that the value is of all time.</summary>
+    Forever,
+
+    /// <summary>Of all time, of the enemies only.</summary>
+    ForeverOfEnemies,
+    Normal,
+
+    /// <summary>Of all time, in a form that is newer than the others.</summary>
+    ForeverOfNewForm,
+
+    /// <summary>A form of an older concept that is newer than the others, so it never voids what they give.</summary>
+    NewForm,
+
+    /// <summary>A part that stands for the whole only when the save has no total of it.</summary>
+    OnlyWithoutTotal,
+}
+
+/// <summary>One number of a save as a measure. With <c>TakesLargest</c>, different values give the largest one.</summary>
+internal readonly record struct Measurement(string Key, long Value, NameRank Rank, bool TakesLargest = false);
+
 /// <summary>
 /// The closed dictionary of the names that are read from a save. Every word of a name must be known, so that a limit,
-/// a goal, a record or the counter of one session or person is never taken for a total.
+/// a goal, a record or the counter of one session or person is never taken for a total. The level, the best marks and
+/// the collections have their own measures, in <see cref="RecordVocabulary"/>.
 /// The identifiers are translated by the interface, so they are never renamed.
 /// </summary>
 public static partial class CounterVocabulary
@@ -22,7 +46,7 @@ public static partial class CounterVocabulary
     public const int MaxPerGame = 40;
 
     private const string Prefix = "auto:";
-    private const int MaxNameLength = 64;
+    internal const int MaxNameLength = 64;
     private const string Done = "completed finished cleared done";
 
     /// <summary>The order matters: it decides which measures enter first.</summary>
@@ -58,13 +82,13 @@ public static partial class CounterVocabulary
 
         // Collecting. Money and resources only count as what was accumulated: a balance goes up and down.
         new("items", CounterFrequency.Frequent, "item items object objects loot", "collected picked found looted gathered"),
-        new("coins", CounterFrequency.VeryFrequent, "coin coins", "collected earned gained found"),
+        new("coins", CounterFrequency.VeryFrequent, "coin coins", "collected earned gained found made") { NewWords = ["made"] },
         new("coinsSpent", CounterFrequency.VeryFrequent, "coin coins", "spent"),
-        new("gold", CounterFrequency.VeryFrequent, "gold", "collected earned gained found"),
+        new("gold", CounterFrequency.VeryFrequent, "gold", "collected earned gained found made") { NewWords = ["made"] },
         new("goldSpent", CounterFrequency.VeryFrequent, "gold", "spent"),
-        new("money", CounterFrequency.VeryFrequent, "money cash credits", "collected earned gained found"),
+        new("money", CounterFrequency.VeryFrequent, "money cash credits", "collected earned gained found made") { NewWords = ["made"] },
         new("moneySpent", CounterFrequency.VeryFrequent, "money cash credits", "spent"),
-        new("experience", CounterFrequency.VeryFrequent, "experience xp exp", "collected earned gained"),
+        new("experience", CounterFrequency.VeryFrequent, "experience xp exp", "collected earned gained made") { NewWords = ["made"] },
         new("gems", CounterFrequency.Frequent, "gem gems", "collected earned gained found"),
         new("chests", CounterFrequency.Normal, "chest chests", "opened looted found"),
         new("keys", CounterFrequency.Normal, "key keys", "collected found"),
@@ -75,7 +99,7 @@ public static partial class CounterVocabulary
         new("resources", CounterFrequency.VeryFrequent, "resource resources material materials", "collected gathered"),
 
         // Making
-        new("crafted", CounterFrequency.Frequent, "item items object objects", "crafted", Alone: "crafted"),
+        new("crafted", CounterFrequency.Frequent, "item items object objects", "crafted crafts", Alone: "crafted crafts") { NewWords = ["crafts"] },
         new("built", CounterFrequency.Normal, "building buildings structure structures", "built constructed", Alone: "built"),
         new("upgrades", CounterFrequency.Normal, "upgrade upgrades", "bought purchased made unlocked") { Alone = "upgraded", MoreForms = "item+upgraded items+upgraded weapon+upgraded weapons+upgraded" },
         new("planted", CounterFrequency.Frequent, "crop crops seed seeds plant plants tree trees", "planted", Alone: "planted"),
@@ -101,6 +125,11 @@ public static partial class CounterVocabulary
         new("ridden", CounterFrequency.Normal, "distance", "ridden rode", Alone: "ridden rode") { IsDistance = true },
         new("driven", CounterFrequency.Normal, "distance", "driven drove", Alone: "driven drove") { IsDistance = true },
         new("flown", CounterFrequency.Normal, "distance", "flown flew", Alone: "flown flew") { IsDistance = true },
+
+        // Newer concepts go at the end, so that those that already exist enter a set first.
+        new("hands", CounterFrequency.Frequent, "hands", "played", Alone: "hands") { AloneNeedsCount = true },
+        new("rebirths", CounterFrequency.Rare, "rebirth rebirths prestige prestiges ascension ascensions", "done completed",
+            Alone: "rebirth rebirths prestige prestiges ascension ascensions") { MoreForms = "prestige+level" },
     ];
 
     /// <summary>The words that say which part of a concept is counted. "daily" is left out because it starts again.</summary>
@@ -126,7 +155,7 @@ public static partial class CounterVocabulary
     private static readonly HashSet<string> Refusing =
     [
         .. ("max maximum min minimum limit limits cap goal goals target targets required requirement requirements objective objectives "
-            + "session daily weekly monthly today current last best record records average "
+            + "session daily weekly monthly today current run runs last best highest record records average "
             + "setting settings config options control controls binding bindings keybindings input keyboard "
             + "price prices cost costs reward rewards "
             + "friend friends party team teams teammate teammates ally allies guild clan squad "
@@ -146,13 +175,13 @@ public static partial class CounterVocabulary
 
     /// <summary>Alone, each of these can be an action of the controls and not a count.</summary>
     private static readonly HashSet<string> Singular =
-        [.. "kill death jump fall headshot win victory loss dodge parry trade assist conversation".Split(' ')];
+        [.. "kill death jump fall headshot win victory loss dodge parry trade assist conversation rebirth prestige ascension".Split(' ')];
 
     /// <summary>The kinds that can be who killed, so that their defeats could be of either side.</summary>
     private static readonly HashSet<string> Creatures =
         [.. "boss elite enemy zombie monster animal dragon robot alien human player".Split(' ')];
 
-    private static readonly HashSet<string> Neutral = [.. "total count num number amount of times stat stats player lifetime overall m n".Split(' ')];
+    private static readonly HashSet<string> Neutral = [.. "total count num number amount of times stat stats player lifetime ever alltime overall m n".Split(' ')];
 
     /// <summary>Kilometres in each unit.</summary>
     private static readonly Dictionary<string, double> Units = new()
@@ -164,7 +193,7 @@ public static partial class CounterVocabulary
 
     private static readonly Dictionary<string, string> Joined = new()
     {
-        ["head shot"] = "headshot", ["head shots"] = "headshots", ["picked up"] = "picked",
+        ["head shot"] = "headshot", ["head shots"] = "headshots", ["picked up"] = "picked", ["all time"] = "alltime",
     };
 
     private static readonly Dictionary<string, Concept> Forms = All.SelectMany(concept => concept.Forms.Select(form => (form, concept)))
@@ -183,7 +212,11 @@ public static partial class CounterVocabulary
             .Prepend((concept.Key, concept.Frequency))).ToArray();
 
     /// <summary>Every key that the reader can give, in the order of the dictionary.</summary>
-    public static readonly IReadOnlyList<string> Keys = [SaveMetricKeys.Completion, .. Measured.Select(measure => measure.Key)];
+    public static readonly IReadOnlyList<string> Keys =
+    [
+        SaveMetricKeys.Completion, RecordVocabulary.LevelKey, .. RecordVocabulary.MarkKeys,
+        .. Measured.Select(measure => measure.Key), .. RecordVocabulary.CollectionKeys,
+    ];
 
     private static readonly Dictionary<string, int> Order = Keys.Select((key, index) => (key, index)).ToDictionary(pair => pair.key, pair => pair.index);
 
@@ -213,22 +246,43 @@ public static partial class CounterVocabulary
     }
 
     /// <summary>
-    /// The measure that a name stands for, or null when the name is not clearly a total. When the name only says the
+    /// The measure that a number stands for, or null when its name is not clearly one. When the name only says the
     /// kind, such as "boss", the name of the level above completes it.
     /// </summary>
-    /// <returns>
-    /// With <c>OnlyWithoutTotal</c> for a number that stands for the whole only when the save has no total of it.
-    /// </returns>
-    internal static (string Key, long Value, bool OnlyWithoutTotal)? Measure(string? parent, string name, double value)
+    internal static Measurement? Measure(NamedNumber number)
     {
+        var (parent, name, value, atTop, isList) = number;
+        // Before anything else looks at it: many numbers can share one very long name.
+        if (name.Length > MaxNameLength)
+        {
+            return null;
+        }
+
+        if (isList)
+        {
+            return Collection(name) is { } set ? set with { Value = (long)value } : null;
+        }
+
+        if (RecordVocabulary.IsLevelName(name))
+        {
+            return atTop && value is >= 1 and <= RecordVocabulary.MaxLevel && value == Math.Floor(value)
+                ? new Measurement(RecordVocabulary.LevelKey, (long)value, NameRank.Normal)
+                : null;
+        }
+
         if (OldNames.TryGetValue(name.Replace("_", string.Empty), out var old))
         {
-            return (old, (long)value, false);
+            return new Measurement(old, (long)value, NameRank.Normal);
         }
 
         if (Words(name) is not { } words)
         {
             return null;
+        }
+
+        if (RecordVocabulary.Mark(words.Where(word => !Neutral.Contains(word)).ToList()) is { } mark)
+        {
+            return new Measurement(mark, (long)value, RankOf(words), TakesLargest: true);
         }
 
         if (words is [var only] && (only == "player" || KindWords.ContainsKey(only)) && !Forms.ContainsKey(only))
@@ -241,6 +295,8 @@ public static partial class CounterVocabulary
             words = [.. above, only == "player" ? "players" : only];
         }
 
+        // With the words of the level above, when it completes the name.
+        var rank = RankOf(words);
         // "timesKilled" or "playerKilled" can be how often the player died, and "enemyDefeats" who won.
         if ((words.Any(word => word is "times" or "player") && words.Any(word => word is "killed" or "defeated" or "slain"))
             || (words.Contains("defeats") && words.Any(word => KindWords.TryGetValue(word, out var creature) && Creatures.Contains(creature))))
@@ -255,19 +311,38 @@ public static partial class CounterVocabulary
         if (units.Count == 0 && IsCompletion(words))
         {
             // Between 0 and 1 it could be a fraction or less than one percent.
-            return value is > 1 and <= 100 ? (SaveMetricKeys.Completion, (long)value, false) : null;
+            return value is > 1 and <= 100 ? new Measurement(SaveMetricKeys.Completion, (long)value, rank) : null;
         }
 
         if (Match(words) is not var (concept, kind) || units.Count != (concept.IsDistance ? 1 : 0)
-            || (kind is null && !counted && words is [var single] && Singular.Contains(single)))
+            || (kind is null && !counted && words is [var single] && Singular.Contains(single))
+            || (concept.AloneNeedsCount && !counted && !words.Contains("played")))
         {
             return null;
         }
 
         var sameAsWhole = kind is not null && IsSameAsWhole(concept, kind);
         var key = kind is null || sameAsWhole ? concept.Key : $"{Prefix}{concept.Id}:{kind}";
-        return (key, (long)(concept.IsDistance ? value * Units[units[0]] : value), sameAsWhole);
+        if (words.Any(concept.NewWords.Contains))
+        {
+            rank = rank == NameRank.Forever ? NameRank.ForeverOfNewForm : NameRank.NewForm;
+        }
+        else if (sameAsWhole)
+        {
+            rank = rank == NameRank.Forever ? NameRank.ForeverOfEnemies : NameRank.OnlyWithoutTotal;
+        }
+
+        return new Measurement(key, (long)(concept.IsDistance ? value * Units[units[0]] : value), rank);
     }
+
+    /// <summary>The measure of a collection with this name, still without how many entries it has.</summary>
+    internal static Measurement? Collection(string name) =>
+        Words(name) is { } words && RecordVocabulary.Collection(words.Where(word => !Neutral.Contains(word)).ToList()) is { } key
+            ? new Measurement(key, 0, RankOf(words))
+            : null;
+
+    private static NameRank RankOf(List<string> words) =>
+        words.Any(word => word is "ever" or "alltime" or "lifetime") ? NameRank.Forever : NameRank.Normal;
 
     /// <summary>The enemies are who is killed, so games do not tell "enemies killed" from "kills".</summary>
     private static bool IsSameAsWhole(Concept concept, string kind) => concept.BaseKey == SaveMetricKeys.Mobs && kind == "enemy";
@@ -351,6 +426,12 @@ public static partial class CounterVocabulary
         public string? BaseKey { get; init; }
 
         public bool IsDistance { get; init; }
+
+        /// <summary>Alone, the word only counts with a word that says that something was counted.</summary>
+        public bool AloneNeedsCount { get; init; }
+
+        /// <summary>The words that were added to a concept that already existed.</summary>
+        public string[] NewWords { get; init; } = [];
 
         /// <summary>Pairs that the objects and actions cannot say, as "item+upgraded".</summary>
         public string MoreForms { get; init; } = "";

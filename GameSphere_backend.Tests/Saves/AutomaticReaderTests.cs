@@ -108,7 +108,6 @@ public sealed class AutomaticReaderTests
     [InlineData("coins")]
     [InlineData("gold")]
     [InlineData("money")]
-    [InlineData("level")]
     [InlineData("missions")]
     [InlineData("distance")]
     [InlineData("distanceWalked")]

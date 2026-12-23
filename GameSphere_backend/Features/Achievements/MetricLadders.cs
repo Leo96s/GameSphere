@@ -4,7 +4,7 @@ using GameSphere_backend.Features.Saves.Readers.Automatic;
 namespace GameSphere_backend.Features.Achievements;
 
 /// <summary>The highest targets that can be drawn for one metric, by difficulty.</summary>
-/// <remarks>Only counters without a known maximum have legendary and unique targets.</remarks>
+/// <remarks>Only counters without a known maximum have unique targets, and legendary ones are for them, levels and marks.</remarks>
 public sealed record MetricLadder(long[] Easy, long[] Medium, long[] Hard, long[] Epic, long[]? Legendary = null, long[]? Unique = null)
 {
     public IEnumerable<(AchievementDifficulty Difficulty, long Target)> Steps =>
@@ -107,7 +107,7 @@ public static class MetricLadders
         [SaveMetricKeys.Rdr2Shacks] = new([1, 3], [5, 8], [12], [15]),
     });
 
-    /// <summary>The metrics of the automatic reader, whose scale follows how often a game counts them.</summary>
+    /// <summary>The metrics of the automatic reader, whose totals have a scale by how often a game counts them.</summary>
     private static Dictionary<string, MetricLadder> WithAutomaticScales(Dictionary<string, MetricLadder> ladders)
     {
         var scales = new Dictionary<CounterFrequency, MetricLadder>
@@ -120,6 +120,28 @@ public static class MetricLadders
         foreach (var (key, frequency) in CounterVocabulary.NewScales)
         {
             ladders.Add(key, scales[frequency]);
+        }
+
+        // A level, the best marks and the collections have fixed targets, and most have a known end.
+        var level = new MetricLadder([5, 10, 15], [20, 30], [40, 50], [75], [100]) { FixedTargets = true };
+        ladders.Add(RecordVocabulary.LevelKey, level);
+        foreach (var key in RecordVocabulary.MarkKeys)
+        {
+            ladders.Add(key, key switch
+            {
+                "auto:best:combo" => new([10, 25, 50], [75, 100], [150, 200], [300], [500]) { FixedTargets = true },
+                "auto:best:score" => new([100, 1000, 10_000], [50_000, 100_000], [500_000, 1_000_000], [10_000_000], [100_000_000], [1_000_000_000])
+                {
+                    FixedTargets = true,
+                },
+                _ => level,
+            });
+        }
+
+        var collection = new MetricLadder([1, 3, 5], [10, 15], [25, 40], []) { FixedTargets = true };
+        foreach (var key in RecordVocabulary.CollectionKeys)
+        {
+            ladders.Add(key, collection);
         }
 
         return ladders;

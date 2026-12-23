@@ -79,6 +79,30 @@ public sealed class AutomaticAchievementTests : UserAccountTestBase, IClassFixtu
     }
 
     [Fact]
+    public async Task Level_marks_and_collections_create_a_set_that_another_person_sees()
+    {
+        var (first, second) = await SeedUsersAsync();
+        var game = await CreateGameAsync(first, "Invented Records");
+
+        await UploadAsync(first, game, Utf8("""{"level":17,"highestWave":42,"unlockedWeapons":["a","b","c"]}"""));
+        var mine = await AchievementsAsync(first, game);
+        var theirs = await AchievementsAsync(second, await CreateGameAsync(second, "Invented Records"));
+
+        Assert.Equal(["auto:best:wave", "auto:level", "auto:set:weapons"], Metrics(mine));
+        Assert.Equal(Definitions(mine), Definitions(theirs));
+        Assert.All(theirs, item => Assert.NotEqual("done", item.GetProperty("state").GetString()));
+        Assert.Equal(
+            [5, 10, 15],
+            mine.Where(item => item.GetProperty("metric").GetString() == "auto:level" && item.GetProperty("state").GetString() == "done")
+                .Select(item => item.GetProperty("target").GetInt64()).Order());
+
+        // A value that goes down takes no achievement away.
+        var done = mine.Count(item => item.GetProperty("state").GetString() == "done");
+        await UploadAsync(first, game, Utf8("""{"level":1,"highestWave":1,"unlockedWeapons":[]}"""));
+        Assert.Equal(done, (await AchievementsAsync(first, game)).Count(item => item.GetProperty("state").GetString() == "done"));
+    }
+
+    [Fact]
     public async Task Stored_save_without_a_reader_is_read_again_and_earns_achievements()
     {
         var (owner, _) = await SeedUsersAsync();
@@ -97,6 +121,56 @@ public sealed class AutomaticAchievementTests : UserAccountTestBase, IClassFixtu
 
         Assert.Equal("auto", await context.SaveFiles.AsNoTracking().Select(save => save.ReaderId).SingleAsync(Token));
         Assert.Contains(await AchievementsAsync(owner, game), item => item.GetProperty("state").GetString() == "done");
+    }
+
+    [Fact]
+    public async Task Rereading_with_the_new_revision_only_adds_to_a_stored_set()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, "Invented Growth");
+        await UploadAsync(owner, game, Utf8("""{"kills":30}"""));
+        var before = await AchievementsAsync(owner, game);
+        await using var context = CreateContext();
+        var saves = context.SaveFiles.Where(save => save.LibraryEntryId == game);
+        var key = await saves.Select(save => save.StorageKey).SingleAsync(Token);
+        using (var scope = Services.CreateScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<ISaveStorage>();
+            storage.Delete(key);
+            // What the stored file has and the older revision did not see.
+            await storage.WriteAsync(key, new MemoryStream(Utf8("""{kills:30,level:12,unlockedWeapons:["a"],}""")), Token);
+            await saves.ExecuteUpdateAsync(set => set.SetProperty(save => save.ReadRevision, 5), Token);
+            await scope.ServiceProvider.GetRequiredService<SaveRereader>().RereadOutdatedAsync(Token);
+        }
+
+        var after = await AchievementsAsync(owner, game);
+
+        Assert.Equal(["auto:level", "auto:set:weapons", "mobs"], Metrics(after));
+        Assert.Subset(Definitions(after).ToHashSet(), Definitions(before).ToHashSet());
+        Assert.Subset(Done(after), Done(before));
+        Assert.Contains(("auto:level", 10L), Done(after));
+        Assert.Equal(6, await saves.Select(save => save.ReadRevision).SingleAsync(Token));
+
+        static HashSet<(string, long)> Done(IEnumerable<JsonElement> items) =>
+            Definitions(items.Where(item => item.GetProperty("state").GetString() == "done")).ToHashSet();
+    }
+
+    [Fact]
+    public async Task Level_and_marks_enter_a_full_set_first_and_collections_last()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, "Invented Order");
+        var totals = CounterVocabulary.Qualifiers.SelectMany(qualifier => new[] { $"\"{qualifier}Kills\":1", $"\"{qualifier}Deaths\":1" });
+
+        await UploadAsync(owner, game, Utf8("{\"unlockedWeapons\":[\"a\"]," + string.Join(',', totals) + ",\"level\":5,\"bestScore\":100}"));
+        var metrics = Metrics(await AchievementsAsync(owner, game)).ToList();
+
+        Assert.Equal(40, metrics.Count);
+        Assert.Contains("auto:level", metrics);
+        Assert.Contains("auto:best:score", metrics);
+        Assert.DoesNotContain("auto:set:weapons", metrics);
+        await UploadAsync(owner, game, Utf8("""{"highestWave":9,"foundSecrets":["a"]}"""));
+        Assert.Equal(metrics, Metrics(await AchievementsAsync(owner, game)));
     }
 
     [Fact]
