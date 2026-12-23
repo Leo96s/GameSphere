@@ -1,8 +1,8 @@
 # Modelação de ameaças: app para PC
 
 - Data: 23/12/2026
-- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 97
-- Estado: aprovada com o plano, para o servidor e o site. Os riscos da própria app são revistos antes do PR 2.
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 107
+- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2).
 
 ## O que estamos a construir
 
@@ -38,6 +38,22 @@ Ativos: chave de cada PC, biblioteca, horas, saves, lista de jogos instalados.
 | P9 | IGDB | D | Muitos títulos esgotam o limite do catálogo | Mitigar | 20 jogos por pedido, limite por utilizador, cache existente | Teste de limite |
 | P10 | Nome do PC e títulos | T | Texto malicioso na página | Mitigar | Tamanho limitado, sem caracteres de controlo, sempre mostrado como texto | Teste |
 
+### A própria app (PR 2)
+
+Fronteiras de confiança novas: ficheiros das lojas e discos externos, que qualquer programa pode ter escrito; e o site cujo endereço a pessoa indica.
+
+| ID | Componente | STRIDE | Ameaça | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|
+| A1 | Chave no PC | I | Outro programa ou utilizador lê a chave | Mitigar em parte | DPAPI no Windows, serviço de segredos no Linux; sem este, ficheiro só do próprio utilizador. Um programa malicioso com a sessão da pessoa consegue sempre lê-la; a chave é limitada e desliga-se no site | Testes do ficheiro e das permissões |
+| A2 | Rede | I | A chave é vista na rede ou enviada a outro site | Mitigar | `http` só para o próprio PC, sem redirecionamentos, chave presa ao endereço | Testes do endereço e dos pedidos |
+| A3 | Ficheiros das lojas | T, D | Ficheiro malicioso ou enorme bloqueia a app ou lê fora do sítio | Mitigar | Limites de tamanho e profundidade, XML sem DTD, cada fonte isolada, só leitura, caminhos que têm de existir | Testes com ficheiros inválidos |
+| A4 | Títulos | T | Texto malicioso na janela ou no site | Mitigar | Limpos e limitados, mostrados como texto; o servidor volta a validar | Testes |
+| A5 | Navegador | E | Um endereço ou código recebido abre outra coisa | Mitigar | Só `http` e `https` do endereço guardado; código validado antes de abrir | Testes |
+| A6 | Capas | I, T | Imagens de outro sítio ou grandes demais | Mitigar | Só do IGDB, por `https`, até 2 MB | Testes |
+| A7 | Lista de jogos | I | Jogos que a pessoa não quer mostrar vão para o site | Aceitar | Só títulos, número da Steam e horas; o ecrã avisa antes de procurar; a biblioteca é privada; o servidor não guarda os que não são juntos | Texto do ecrã |
+| A8 | Segunda instância | S | Outro utilizador do PC comanda a app | Mitigar | Canal só do próprio utilizador, que apenas mostra a janela | Teste |
+| A9 | Dependências | T | Pacote comprometido | Mitigar | Versões exatas, ficheiro de bloqueio, auditoria no CI | CI |
+
 Atrás do Nginx, os limites por endereço são partilhados por todas as pessoas, como já acontece nas rotas da conta. A resolver antes de abrir o site.
 
 ## Privacidade
@@ -56,3 +72,4 @@ DPIA necessária: não, pelas razões da [análise do envio de saves](save-uploa
 - [x] Riscos altos com mitigação verificável.
 - [x] Dados pessoais com finalidade, fundamento e retenção.
 - [x] Verificações executadas em 23/12/2026: suites do servidor e do site, ponta a ponta e ensaio com uma cópia da base de dados.
+- [x] Verificações da app executadas em 23/12/2026: suite da app em Linux, dependências sem falhas conhecidas e ensaio da app real contra um site temporário (ligação, chave no serviço de segredos, importação, bandeja e PC desligado no site). A parte de Windows corre no GitHub.

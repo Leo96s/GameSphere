@@ -2,6 +2,10 @@
 /GameSphere_backend/obj
 /GameSphere_backend.Tests/bin
 /GameSphere_backend.Tests/obj
+/GameSphere_desktop/bin
+/GameSphere_desktop/obj
+/GameSphere_desktop.Tests/bin
+/GameSphere_desktop.Tests/obj
 /GameSphere_frontend/.fleet
 GameSphere_backend/appsettings.json
 GameSphere_backend/appsettings.*.json

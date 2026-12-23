@@ -1,0 +1,73 @@
+using Avalonia.Headless.XUnit;
+using GameSphere_desktop.Localization;
+using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tests.Sync;
+using GameSphere_desktop.ViewModels;
+
+namespace GameSphere_desktop.Tests.ViewModels;
+
+/// <summary>Criteria 98, 101 and 106 from end to end, with the real <see cref="ServerLink"/> and a false network and keyring.</summary>
+[Collection(nameof(TestDesk))]
+public sealed class WholePathTests
+{
+    [AvaloniaFact]
+    public async Task Links_imports_is_unlinked_on_the_site_and_links_again()
+    {
+        using var data = new TemporaryData();
+        var (log, keys, site, desktop) = (new MemoryLog(), new MemoryKeyStore(), new FakeLibrary(), new FakeDesktop());
+        var finder = new FakeFinder { Games = { TestDesk.Game("Hades") } };
+        site.Known("Hades", 1);
+        var isUnlinked = false;
+        site.Before = request => request.Path switch
+        {
+            "/api/devices/pairings" => FakeHandler.Json(
+                """{"deviceCode":"secret-device-code","userCode":"BCDF-GHJK","expiresInSeconds":600,"intervalSeconds":5}"""),
+            "/api/devices/pairings/token" => FakeHandler.Json($$"""{"token":"{{FakeLibrary.Key}}"}"""),
+            _ when isUnlinked => FakeHandler.Error(401),
+            "/api/devices/current" => FakeHandler.Json("""{"id":1,"name":"Sala"}"""),
+            _ => null,
+        };
+        var state = new LocalState(data.Folder, log);
+        using var session = new AppSession(new AppParts
+        {
+            State = state,
+            Places = new FakePlaces(TestDesk.Home),
+            Find = finder.FindAsync,
+            Connect = (address, open) => new ServerLink(address, site.Handler, keys, state, open, site.Clock, log),
+            OpenBrowser = desktop.OpenAsync,
+            GetCover = (_, _) => Task.FromResult<string?>(null),
+            Clock = new ManualClock { SkipsWaits = false },
+            Log = log,
+            OnUi = action => Avalonia.Threading.Dispatcher.UIThread.Post(action),
+        });
+        var main = new MainViewModel(
+            session, new Texts(Language.Portuguese), desktop, new ManualClock { SkipsWaits = false }, log, action => action(), "Sala");
+
+        await main.StartAsync();
+        await main.Link.LinkCommand.RunAsync();
+        Assert.Equal(LinkStep.Linked, main.Link.Step);
+        Assert.Equal("http://localhost:8080/profile/pc#code=BCDF-GHJK", Assert.Single(desktop.Opened).ToString());
+        Assert.Contains(FakeLibrary.Key, keys.Saved);
+        await session.SearchAsync();
+        Assert.Equal(LocalGameStatus.InLibrary, Assert.Single(state.Games).Status);
+
+        isUnlinked = true;
+        finder.Games.Add(TestDesk.Game("Celeste"));
+        await session.SearchAsync();
+        Assert.Null(keys.Saved);
+        Assert.Same(main.Link, main.Screen);
+        Assert.True(main.Link.IsLost);
+        Assert.Equal(2, state.Games.Count);
+
+        isUnlinked = false;
+        site.Owned.Clear();
+        site.Known("Celeste", 2);
+        await main.Link.LinkCommand.RunAsync();
+        Assert.All(state.Games, game => Assert.Equal(LocalGameStatus.Waiting, game.Status));
+        main.Link.NotNowCommand.Execute(null);
+        await TestDesk.Until(() => state.Games.All(game => game.Status == LocalGameStatus.InLibrary) && !session.IsSending);
+        Assert.Equal(["Celeste", "Hades"], site.Owned.Keys.Order());
+        Assert.Empty(data.FilesWith(FakeLibrary.Key));
+        Assert.DoesNotContain(log.Entries, entry => entry.Error.ToString().Contains(FakeLibrary.Key));
+    }
+}

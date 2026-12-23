@@ -91,6 +91,42 @@ jobs:
         working-directory: "GameSphere_frontend"
         run: npm run build
 
+  desktop:
+    name: Desktop tests (${{ matrix.os }})
+    needs: pre_job
+    if: needs.pre_job.outputs.should_skip != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore from the lock file
+        run: dotnet restore GameSphere_desktop.Tests/GameSphere_desktop.Tests.csproj --locked-mode
+
+      - name: Run desktop tests
+        run: dotnet test GameSphere_desktop.Tests/GameSphere_desktop.Tests.csproj --configuration Release --no-restore
+
+      - name: Audit desktop packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$(dotnet list GameSphere_desktop/GameSphere_desktop.csproj package --vulnerable --include-transitive)"
+          echo "$report"
+          if grep -Eq '\b(High|Critical)\b' <<< "$report"; then exit 1; fi
+
   docker-e2e:
     name: Docker smoke and E2E
     needs:

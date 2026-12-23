@@ -125,9 +125,10 @@ public sealed class AutomaticAchievementTests : UserAccountTestBase, IClassFixtu
         var game = await CreateGameAsync(owner, "Invented Quest Again");
         await UploadAsync(owner, game, Utf8(Xml));
         await using var context = CreateContext();
+        var saves = context.SaveFiles.Where(save => save.LibraryEntryId == game);
         await context.EarnedAchievements.ExecuteDeleteAsync(Token);
         await context.SaveMetrics.ExecuteDeleteAsync(Token);
-        await context.SaveFiles.ExecuteUpdateAsync(set => set.SetProperty(save => save.ReaderId, (string?)null)
+        await saves.ExecuteUpdateAsync(set => set.SetProperty(save => save.ReaderId, (string?)null)
             .SetProperty(save => save.ReadRevision, SaveReaderCatalog.Revision - 1), Token);
 
         using (var scope = Services.CreateScope())
@@ -135,7 +136,7 @@ public sealed class AutomaticAchievementTests : UserAccountTestBase, IClassFixtu
             await scope.ServiceProvider.GetRequiredService<SaveRereader>().RereadOutdatedAsync(Token);
         }
 
-        Assert.Equal("auto", await context.SaveFiles.AsNoTracking().Select(save => save.ReaderId).SingleAsync(Token));
+        Assert.Equal("auto", await saves.AsNoTracking().Select(save => save.ReaderId).SingleAsync(Token));
         Assert.Contains(await AchievementsAsync(owner, game), item => item.GetProperty("state").GetString() == "done");
     }
 

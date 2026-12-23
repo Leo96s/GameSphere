@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.FirstImportView" x:DataType="vm:FirstImportViewModel">
+  <Grid RowDefinitions="*,Auto">
+    <ScrollViewer>
+      <StackPanel Classes="page">
+        <DockPanel HorizontalSpacing="16">
+          <c:ReadingCells DockPanel.Dock="Right" IsVisible="{Binding IsWorking}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h1" Text="{Binding Title}" AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock Classes="body" Text="{Binding Body}" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+        </DockPanel>
+
+        <Border Classes="note" IsVisible="{Binding HasLostDisk}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <TextBlock Text="{l:Text DiskLost}" />
+          </DockPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Places}" IsVisible="{Binding ShowsPlaces}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PlaceViewModel">
+              <Border Classes="line" Padding="0,8" MinHeight="62">
+                <DockPanel HorizontalSpacing="12">
+                  <Panel DockPanel.Dock="Left" Width="20">
+                    <c:Icon Classes="link" Data="{StaticResource IconCheck}" IsVisible="{Binding IsDone}" />
+                    <c:Icon Classes="link" Data="{StaticResource IconSearch}" IsVisible="{Binding IsSearching}" />
+                    <c:Icon Classes="link" Data="{StaticResource IconClock}" IsVisible="{Binding IsNext}" />
+                    <c:Icon Classes="warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsUnplugged}" />
+                  </Panel>
+                  <TextBlock DockPanel.Dock="Right" Classes="label" Text="{Binding StatusText}" VerticalAlignment="Center" />
+                  <StackPanel VerticalAlignment="Center">
+                    <WrapPanel ItemSpacing="4">
+                      <TextBlock Classes="strong" Text="{Binding Name}" />
+                      <TextBlock Classes="mono" Text="{Binding Path}" VerticalAlignment="Center" />
+                    </WrapPanel>
+                    <TextBlock Classes="hint" Text="{Binding Stores}" IsVisible="{Binding Stores, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}"
+                IsVisible="{Binding IsNotSent}" />
+
+        <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding IsEmpty}">
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text ChooseFolder}" Command="{Binding ChooseFolderCommand}" />
+          <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text SearchAgain}" Command="{Binding SearchCommand}" />
+        </WrapPanel>
+
+        <Border Classes="rack" IsVisible="{Binding ShowsRack}">
+          <c:Rack Games="{Binding Cards}" Holes="{Binding Holes}">
+            <c:Rack.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel CacheLength="1" />
+              </ItemsPanelTemplate>
+            </c:Rack.ItemsPanel>
+            <c:Rack.ItemTemplate>
+              <DataTemplate x:DataType="c:RackRow">
+                <ItemsControl ItemsSource="{Binding Cells}" Margin="0,0,0,8">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid UseLayoutRounding="False" ColumnSpacing="12" Columns="{Binding Columns, DataType=c:RackRow}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="c:RackCell">
+                      <Panel>
+                        <Border Classes="slot" VerticalAlignment="Top" IsVisible="{Binding !HasGame}">
+                          <c:MemoryCard Inset="0.07" IsMissing="True" />
+                        </Border>
+                        <ContentControl Content="{Binding Game}">
+                          <ContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="vm:GameViewModel">
+                              <StackPanel Spacing="8" AutomationProperties.Name="{Binding Description}">
+                                <Border Classes="slot">
+                                  <c:MemoryCard Inset="0.07" ColourNumber="{Binding ColourNumber}">
+                                    <v:CardLabel />
+                                  </c:MemoryCard>
+                                </Border>
+                                <StackPanel>
+                                  <TextBlock Classes="cardName" Text="{Binding Title}" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                                  <TextBlock Classes="xs" Text="{Binding Store}" />
+                                  <DockPanel HorizontalSpacing="3">
+                                    <c:Icon DockPanel.Dock="Left" Classes="tiny" Data="{StaticResource IconCheck}" IsVisible="{Binding WasAlreadyThere}" />
+                                    <TextBlock Classes="xs" Text="{Binding Hours}" />
+                                  </DockPanel>
+                                </StackPanel>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ContentControl.ContentTemplate>
+                        </ContentControl>
+                      </Panel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </DataTemplate>
+            </c:Rack.ItemTemplate>
+          </c:Rack>
+        </Border>
+        <Button Classes="sm" Content="{Binding SeeAllText}" Command="{Binding SeeAllCommand}" IsVisible="{Binding CanSeeAll}" />
+        <TextBlock Classes="hint body" Text="{l:Text HoursHint}" IsVisible="{Binding HasUnknownHours}" />
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsResult}">
+          <v:DoubtsView DataContext="{Binding Doubts}" IsVisible="{Binding HasItems}" Margin="0,16,0,0" />
+          <Border Classes="line" Padding="0,16,0,0">
+            <StackPanel Spacing="8">
+              <WrapPanel ItemSpacing="16" LineSpacing="8">
+                <ToggleButton Classes="more" Content="{Binding LeftOutText}" IsChecked="{Binding ShowsLeftOut}" IsVisible="{Binding HasLeftOut}" />
+                <Button c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text OtherFolder}" Command="{Binding ChooseFolderCommand}" />
+              </WrapPanel>
+              <TextBlock Classes="hint" Text="{Binding LeftOutNames}" IsVisible="{Binding ShowsLeftOutNames}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="1" Classes="foot">
+      <DockPanel HorizontalSpacing="16">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Classes="ghost" Content="{l:Text Stop}" Command="{Binding StopCommand}" IsVisible="{Binding IsSearching}" />
+          <Button Classes="ghost" Content="{l:Text ContinueWithout}" Command="{Binding OpenAppCommand}" IsVisible="{Binding IsEmpty}" />
+          <Button Content="{l:Text OpenApp}" Command="{Binding OpenAppCommand}" IsVisible="{Binding CanOpenApp}"
+                  Classes.primary="{Binding IsDone}" />
+        </StackPanel>
+        <TextBlock Classes="hint" Text="{l:Text ConfirmLater}" IsVisible="{Binding ShowsConfirmLater}" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

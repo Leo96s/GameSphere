@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.CardLabel" x:DataType="vm:GameViewModel">
+  <Border Background="{StaticResource Paper}" CornerRadius="{StaticResource RadiusSm}" ClipToBounds="True">
+    <Panel>
+      <TextBlock Classes="cardTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+      <c:CoverImage Path="{Binding Cover.Path}" />
+    </Panel>
+  </Border>
+</UserControl>

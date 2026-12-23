@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.DoubtsView" x:DataType="vm:DoubtsViewModel">
+  <StackPanel Spacing="12">
+    <DockPanel HorizontalSpacing="16">
+      <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text PickFirst}" Command="{Binding PickFirstCommand}" IsVisible="{Binding CanPickFirst}" />
+      <TextBlock Classes="h2" Text="{Binding Title}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
+    <ItemsControl ItemsSource="{Binding Items}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <VirtualizingStackPanel CacheLength="1" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:DoubtViewModel">
+          <Border Classes="line" Padding="0,16">
+            <Panel>
+              <StackPanel Spacing="8" IsVisible="{Binding IsOpen}" AutomationProperties.Name="{Binding Title}">
+                <StackPanel>
+                  <WrapPanel ItemSpacing="4">
+                    <TextBlock Classes="strong" Text="{Binding Title}" />
+                    <TextBlock Classes="mono muted" Text="{Binding Path}" VerticalAlignment="Center" />
+                  </WrapPanel>
+                  <TextBlock Classes="hint" Text="{Binding Reason}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Options}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <UniformGrid Classes="options" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DoubtOption">
+                      <RadioButton Classes="opt" GroupName="{Binding Group}" IsChecked="{Binding IsPicked}" AutomationProperties.Name="{Binding Description}">
+                        <DockPanel HorizontalSpacing="12">
+                          <c:MiniCard DockPanel.Dock="Left" ColourNumber="{Binding ColourNumber}" IsVisible="{Binding IsCandidate}" VerticalAlignment="Center" />
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="strong" Text="{Binding Title}" />
+                            <TextBlock Classes="hint" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          </StackPanel>
+                        </DockPanel>
+                      </RadioButton>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <WrapPanel ItemSpacing="8" IsVisible="{Binding IsAnswered}">
+                <c:Icon Classes="good" Data="{StaticResource IconCheck}" />
+                <TextBlock Classes="strong" Text="{Binding Title}" />
+                <TextBlock Text="{Binding Result}" />
+              </WrapPanel>
+            </Panel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button Classes="primary" c:Look.Icon="{StaticResource IconPlus}" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}"
+            IsVisible="{Binding HasOpen}" />
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.LibraryView" x:DataType="vm:LibraryViewModel">
+  <Panel>
+    <DockPanel IsVisible="{Binding ShowsGames}">
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="16,12" IsVisible="{Binding HasNotices}">
+        <Border Classes="note" IsVisible="{Binding HasToConfirm}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="link" Data="{StaticResource IconInfo}" />
+            <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text Confirm}" Command="{Binding ConfirmCommand}" />
+            <TextBlock Text="{Binding Doubts.Title}" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+        <Border Classes="note" IsVisible="{Binding HasFailure}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+            <TextBlock Text="{Binding FailureText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+        <Border Classes="note" IsVisible="{Binding IsSearching}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="link" Data="{StaticResource IconSearch}" />
+            <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text Stop}" Command="{Binding StopCommand}" />
+            <TextBlock Text="{Binding SearchingText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+      </StackPanel>
+
+      <Border Classes="line">
+        <DockPanel>
+          <ListBox Classes="games" ItemsSource="{Binding Games}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{l:Text Games}">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="vm:GameViewModel">
+                <Setter Property="AutomationProperties.Name" Value="{Binding DescriptionWithState}" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:GameViewModel">
+                <DockPanel HorizontalSpacing="12">
+                  <c:MiniCard DockPanel.Dock="Left" ColourNumber="{Binding ColourNumber}" VerticalAlignment="Center" />
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Classes="strong" Text="{Binding Title}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" Spacing="4" TextElement.Foreground="{DynamicResource Muted}">
+                      <Panel>
+                        <c:Icon Classes="tiny" Data="{StaticResource IconCheck}" IsVisible="{Binding IsInLibrary}" />
+                        <c:Icon Classes="tiny" Data="{StaticResource IconInfo}" IsVisible="{Binding IsToConfirm}" />
+                        <c:Icon Classes="tiny" Data="{StaticResource IconClock}" IsVisible="{Binding IsWaiting}" />
+                      </Panel>
+                      <TextBlock Classes="xs" Text="{Binding State}" />
+                    </StackPanel>
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <ScrollViewer>
+            <ContentControl Content="{Binding Selected}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:GameViewModel">
+                  <StackPanel Spacing="16" Margin="24,16,24,24">
+                    <Border CornerRadius="{StaticResource RadiusMd}" Padding="16" BoxShadow="{StaticResource FieldShape}"
+                            Background="{Binding ColourNumber, Converter={x:Static c:CardColours.ToBrush}}" TextElement.Foreground="{StaticResource OnAction}">
+                      <DockPanel HorizontalSpacing="16">
+                        <c:MemoryCard DockPanel.Dock="Left" Width="110" ColourNumber="{Binding ColourNumber}">
+                          <v:CardLabel />
+                        </c:MemoryCard>
+                        <StackPanel VerticalAlignment="Center" Spacing="4">
+                          <TextBlock Classes="h2" Text="{Binding Title}" />
+                          <TextBlock Text="{Binding State}" />
+                        </StackPanel>
+                      </DockPanel>
+                    </Border>
+                    <StackPanel Spacing="4">
+                      <TextBlock Classes="label" Text="{l:Text Folder}" />
+                      <Border Classes="path" Padding="12,8">
+                        <SelectableTextBlock Classes="mono" Text="{Binding Path}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      </Border>
+                    </StackPanel>
+                    <WrapPanel ItemSpacing="32" LineSpacing="16">
+                      <StackPanel Spacing="4">
+                        <TextBlock Classes="label" Text="{l:Text Store}" />
+                        <TextBlock Text="{Binding Store}" />
+                      </StackPanel>
+                      <StackPanel Spacing="4">
+                        <TextBlock Classes="label" Text="{l:Text HoursFound}" />
+                        <TextBlock Text="{Binding HoursFound}" />
+                      </StackPanel>
+                    </WrapPanel>
+                    <Button Classes="primary" c:Look.Icon="{StaticResource IconLink}" Content="{l:Text SeeOnSite}" IsVisible="{Binding IsInLibrary}"
+                            Command="{Binding $parent[v:LibraryView].((vm:LibraryViewModel)DataContext).SeeOnSiteCommand}" />
+                    <Button Classes="primary" Content="{l:Text Confirm}" IsVisible="{Binding IsToConfirm}"
+                            Command="{Binding $parent[v:LibraryView].((vm:LibraryViewModel)DataContext).ConfirmCommand}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+
+    <Border Classes="line" IsVisible="{Binding IsEmpty}">
+      <ScrollViewer>
+        <StackPanel Classes="page" MaxWidth="620" HorizontalAlignment="Left">
+          <TextBlock Classes="h2" Text="{Binding EmptyTitle}" />
+          <TextBlock Classes="body" Text="{Binding EmptyBody}" />
+          <TextBlock Classes="hint" Text="{l:Text WhatIsSent}" />
+          <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding IsIdle}">
+            <Button Classes="primary" c:Look.Icon="{StaticResource IconSearch}" Content="{l:Text FindGames}" Command="{Binding SearchCommand}" />
+            <Button c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text ChooseFolder}" Command="{Binding ChooseFolderCommand}" />
+          </WrapPanel>
+          <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding !IsIdle}">
+            <c:ReadingCells VerticalAlignment="Center" />
+            <TextBlock Text="{Binding SearchingText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            <Button Classes="sm" Content="{l:Text Stop}" Command="{Binding StopCommand}" IsVisible="{Binding IsSearching}" />
+          </WrapPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <Border Classes="line" IsVisible="{Binding IsConfirming}">
+      <ScrollViewer>
+        <StackPanel Classes="page">
+          <Button Classes="ghost sm" c:Look.Icon="{StaticResource IconLeft}" Content="{l:Text Back}" Command="{Binding BackCommand}" />
+          <v:DoubtsView DataContext="{Binding Doubts}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Panel>
+</UserControl>

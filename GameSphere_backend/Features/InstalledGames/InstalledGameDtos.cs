@@ -63,7 +63,7 @@ public sealed class ImportInstalledRequest : IValidatableObject
     }
 }
 
-public sealed record CatalogMatchDto(int CatalogId, string Title, string? CoverUrl);
+public sealed record CatalogMatchDto(int CatalogId, string Title, string? CoverUrl, int? ReleaseYear);
 
 public sealed record InstalledMatchDto(int? GameId, CatalogMatchDto? Match, IReadOnlyList<CatalogMatchDto> Candidates);
 
