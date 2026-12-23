@@ -4,12 +4,15 @@ namespace GameSphere_desktop;
 
 /// <summary>
 /// Keeps one app open for each person and data folder. Another one only asks the first to show its window: the channel
-/// belongs to the person and understands a single word.
+/// belongs to the person, understands a single word and answers it with one byte.
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {
     private const PipeOptions OnlyThisPerson = PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous;
-    private static readonly byte[] Show = "show"u8.ToArray();
+    // The end of the line says that the word is complete, because the sender stays connected for the answer.
+    private static readonly byte[] Show = "show\n"u8.ToArray();
+    private static readonly byte[] Shown = [1];
+    private static readonly TimeSpan BetweenTries = TimeSpan.FromMilliseconds(20);
     private static readonly TimeSpan AnswerLimit = TimeSpan.FromSeconds(5);
     private readonly CancellationTokenSource _closing = new();
     private readonly string _name;
@@ -39,17 +42,17 @@ internal sealed class SingleInstance : IDisposable
         return null;
     }
 
-    /// <summary>Asks the app that is open to show its window.</summary>
+    /// <summary>Asks the app that is open to show its window. True only when it answered.</summary>
     public static bool AskToShow(string name)
     {
+        using var limit = new CancellationTokenSource(AnswerLimit);
         try
         {
-            using var pipe = new NamedPipeClientStream(".", name, PipeDirection.Out, OnlyThisPerson);
-            pipe.Connect(AnswerLimit);
-            pipe.Write(Show);
+            // Outside the caller's context, which is blocked until the end.
+            Task.Run(() => AskUntilAnsweredAsync(name, limit.Token)).GetAwaiter().GetResult();
             return true;
         }
-        catch (Exception exception) when (exception is IOException or TimeoutException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is OperationCanceledException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"GameSphere is open but did not answer: {exception.GetType().Name}");
             return false;
@@ -84,18 +87,50 @@ internal sealed class SingleInstance : IDisposable
         _mutex.Dispose();
     }
 
+    private static async Task AskUntilAnsweredAsync(string name, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            try
+            {
+                await using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, OnlyThisPerson);
+                await pipe.ConnectAsync(cancellationToken);
+                await pipe.WriteAsync(Show, cancellationToken);
+                if (await pipe.ReadAsync(new byte[Shown.Length], cancellationToken) > 0)
+                {
+                    return;
+                }
+            }
+            catch (IOException)
+            {
+                // The channel closes after each request, and may have closed on this one: it is tried again below.
+            }
+
+            await Task.Delay(BetweenTries, cancellationToken);
+        }
+    }
+
     private async Task WaitForOneAsync(Action show)
     {
-        await using var pipe = new NamedPipeServerStream(_name, PipeDirection.In, 1, PipeTransmissionMode.Byte, OnlyThisPerson);
+        await using var pipe = new NamedPipeServerStream(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, OnlyThisPerson);
         await pipe.WaitForConnectionAsync(_closing.Token);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         limit.CancelAfter(AnswerLimit);
-        // One more, to know that the word ends there.
-        var word = new byte[Show.Length + 1];
+        var word = new byte[Show.Length];
         var read = await pipe.ReadAtLeastAsync(word, word.Length, throwOnEndOfStream: false, limit.Token);
-        if (word.AsSpan(0, read).SequenceEqual(Show))
+        if (!word.AsSpan(0, read).SequenceEqual(Show))
         {
-            show();
+            return;
+        }
+
+        show();
+        try
+        {
+            await pipe.WriteAsync(Shown, limit.Token);
+        }
+        catch (IOException)
+        {
+            // The one that asked is gone, and the window is already shown.
         }
     }
 }

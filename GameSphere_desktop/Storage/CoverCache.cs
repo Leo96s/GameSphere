@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -15,6 +16,8 @@ public sealed class CoverCache
     private readonly TimeProvider _clock;
     private readonly IErrorLog _log;
     private readonly SemaphoreSlim _turns = new(MaxAtOnce);
+    // One for each cover, because Windows may refuse two writes of the same file at once.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _covers = new();
 
     /// <param name="handler">Must not follow redirects, as <see cref="Sync.HttpHandlers.ForCovers"/>.</param>
     public CoverCache(DataFolder folder, HttpMessageHandler handler, TimeProvider clock, IErrorLog log)
@@ -40,15 +43,14 @@ public sealed class CoverCache
             return path;
         }
 
-        await _turns.WaitAsync(cancellationToken);
+        var cover = _covers.GetOrAdd(path, _ => new SemaphoreSlim(1));
+        await cover.WaitAsync(cancellationToken);
         try
         {
             // Another request may have brought it while this one waited.
             if (!File.Exists(path))
             {
-                var image = await DownloadAsync(address, cancellationToken);
-                Directory.CreateDirectory(_folder);
-                AtomicFile.Write(path, image);
+                await BringAsync(address, path, cancellationToken);
             }
 
             return path;
@@ -58,6 +60,21 @@ public sealed class CoverCache
         {
             _log.Write("CoverCache", exception);
             return null;
+        }
+        finally
+        {
+            cover.Release();
+        }
+    }
+
+    private async Task BringAsync(Uri address, string path, CancellationToken cancellationToken)
+    {
+        await _turns.WaitAsync(cancellationToken);
+        try
+        {
+            var image = await DownloadAsync(address, cancellationToken);
+            Directory.CreateDirectory(_folder);
+            AtomicFile.Write(path, image);
         }
         finally
         {
