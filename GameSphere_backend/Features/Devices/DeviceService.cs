@@ -15,10 +15,14 @@ public sealed class DeviceService(AppDbContext context, TimeProvider clock)
             .Select(device => new DeviceDto(device.Id, device.Name, device.Platform, device.CreatedAt, device.LastUsedAt))
             .ToListAsync(cancellationToken);
 
-    public async Task<ServiceResponse<DeviceDto>> GetAsync(int userId, int id, CancellationToken cancellationToken)
+    public async Task<ServiceResponse<CurrentDeviceDto>> GetCurrentAsync(int userId, int id, CancellationToken cancellationToken)
     {
-        var device = (await ListAsync(userId, cancellationToken)).SingleOrDefault(found => found.Id == id);
-        return device is null ? NotFound<DeviceDto>() : FeatureResponse.Ok(device);
+        var device = await Of(userId).Where(found => found.Id == id)
+            .Select(found => new CurrentDeviceDto(
+                found.Id, found.Name, found.Platform, found.CreatedAt, found.LastUsedAt,
+                new DeviceAccountDto(found.User!.FirstName, found.User.LastName)))
+            .SingleOrDefaultAsync(cancellationToken);
+        return device is null ? NotFound<CurrentDeviceDto>() : FeatureResponse.Ok(device);
     }
 
     public async Task<ServiceResponse<bool>> DeleteAsync(int userId, int id, CancellationToken cancellationToken) =>

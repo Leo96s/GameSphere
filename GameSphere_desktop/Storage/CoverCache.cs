@@ -4,14 +4,16 @@ using System.Text;
 
 namespace GameSphere_desktop.Storage;
 
-/// <summary>Keeps the covers of the catalogue in this PC. A cover that fails is only missing.</summary>
+/// <summary>Keeps the images of one host in this PC. One that fails is only missing.</summary>
 public sealed class CoverCache
 {
     private const int MaxBytes = 2 * 1024 * 1024;
     private const int MaxAtOnce = 4;
-    private const string Host = "images.igdb.com";
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(15);
     private readonly string _folder;
+    private readonly string _host;
+    private readonly Lock _gate = new();
+    private int _generation;
     private readonly HttpClient _client;
     private readonly TimeProvider _clock;
     private readonly IErrorLog _log;
@@ -20,9 +22,12 @@ public sealed class CoverCache
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _covers = new();
 
     /// <param name="handler">Must not follow redirects, as <see cref="Sync.HttpHandlers.ForCovers"/>.</param>
-    public CoverCache(DataFolder folder, HttpMessageHandler handler, TimeProvider clock, IErrorLog log)
+    public CoverCache(
+        DataFolder folder, HttpMessageHandler handler, TimeProvider clock, IErrorLog log, string name = "covers",
+        string host = "images.igdb.com")
     {
-        _folder = folder.FilePath("covers");
+        _folder = folder.FilePath(name);
+        _host = host;
         _client = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
         _clock = clock;
         _log = log;
@@ -32,7 +37,7 @@ public sealed class CoverCache
     public async Task<string?> GetAsync(string? coverUrl, CancellationToken cancellationToken)
     {
         if (!Uri.TryCreate(coverUrl, UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttps
-            || address.Host != Host || !address.IsDefaultPort || address.UserInfo.Length > 0)
+            || address.Host != _host || !address.IsDefaultPort || address.UserInfo.Length > 0)
         {
             return null;
         }
@@ -43,17 +48,20 @@ public sealed class CoverCache
             return path;
         }
 
+        // Before any wait, so that what was asked for before a Clear is never kept after it.
+        var generation = Volatile.Read(ref _generation);
         var cover = _covers.GetOrAdd(path, _ => new SemaphoreSlim(1));
         await cover.WaitAsync(cancellationToken);
         try
         {
             // Another request may have brought it while this one waited.
-            if (!File.Exists(path))
+            if (!File.Exists(path) && generation == Volatile.Read(ref _generation))
             {
-                await BringAsync(address, path, cancellationToken);
+                await BringAsync(address, path, generation, cancellationToken);
             }
 
-            return path;
+            // Cleared while it was coming.
+            return File.Exists(path) ? path : null;
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
@@ -67,14 +75,45 @@ public sealed class CoverCache
         }
     }
 
-    private async Task BringAsync(Uri address, string path, CancellationToken cancellationToken)
+    /// <summary>Deletes every image kept, and drops what is still coming.</summary>
+    /// <returns>False when something could not be deleted.</returns>
+    public bool Clear()
+    {
+        lock (_gate)
+        {
+            _generation++;
+            try
+            {
+                Directory.Delete(_folder, recursive: true);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // Nothing was kept.
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _log.Write("CoverCache.Clear", exception);
+                return false;
+            }
+
+            return true;
+        }
+    }
+
+    private async Task BringAsync(Uri address, string path, int generation, CancellationToken cancellationToken)
     {
         await _turns.WaitAsync(cancellationToken);
         try
         {
             var image = await DownloadAsync(address, cancellationToken);
-            Directory.CreateDirectory(_folder);
-            AtomicFile.Write(path, image);
+            lock (_gate)
+            {
+                if (generation == _generation)
+                {
+                    Directory.CreateDirectory(_folder);
+                    AtomicFile.Write(path, image);
+                }
+            }
         }
         finally
         {

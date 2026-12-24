@@ -7,7 +7,11 @@ public sealed record PairingStarted(string DeviceCode, string UserCode, int Expi
 }
 
 /// <summary>This PC as the server knows it.</summary>
-public sealed record LinkedPc(int Id, string Name);
+public sealed record LinkedPc(int Id, string Name)
+{
+    /// <summary>Who the PC belongs to, when the server says it.</summary>
+    public SiteAccount? Account { get; init; }
+}
 
 public sealed record GameToMatch(string Title, int? SteamAppId);
 
@@ -31,4 +35,5 @@ public sealed record SessionAnswer(IReadOnlyList<UnlockedAchievement> Unlocked, 
 public sealed record UploadedSave(IReadOnlyList<UnlockedAchievement> Unlocked);
 
 /// <summary>A version of a save that the server has.</summary>
-public sealed record ServerSave(int Version, string FileName, long SizeBytes, DateTimeOffset UploadedAt);
+public sealed record ServerSave(
+    int Version, string FileName, long SizeBytes, DateTimeOffset UploadedAt, int Id = 0, string? Reader = null);

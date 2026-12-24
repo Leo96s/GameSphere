@@ -147,7 +147,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 96. Horas escritas à mão ou de um ficheiro devem ser o novo ponto de partida das sessões seguintes. Se a pessoa voltar a escolher a Steam, essa escolha deve manter-se.
 97. Ao desligar a Steam, as horas que vieram dela devem sair também da fonte da app, e ficam só as das sessões.
 98. Ao abrir pela primeira vez, a app para PC deve deixar escolher o idioma e o nome do PC e ligá-lo à conta com um código confirmado no site, sem nunca pedir a palavra-passe.
-99. A app deve procurar jogos instalados em todos os discos ligados, da Steam, Epic, GOG, EA, Ubisoft, Riot, Rockstar, Xbox e Heroic, e nas pastas que a pessoa indicar, só lendo ficheiros. Um ficheiro ilegível não deve parar a procura.
+99. A app deve procurar jogos instalados em todos os discos ligados, da Steam, Epic, GOG, EA, Ubisoft, Riot, Rockstar, Xbox e Heroic, e nas pastas que a pessoa indicar, e também jogos em pastas fora das lojas (critério 122), só lendo ficheiros. Um ficheiro ilegível não deve parar a procura.
 100. O mesmo jogo encontrado em vários sítios deve aparecer uma só vez, e programas que não são jogos devem ficar de fora, numa lista que se pode ver.
 101. Os jogos reconhecidos sem dúvida devem entrar logo na biblioteca, com as horas que o PC conhecer. Os outros só devem entrar depois de a pessoa escolher, com o ano a distinguir os que têm o mesmo nome. Jogos com fichas diferentes no catálogo são jogos diferentes, mesmo com o nome igual, e o segundo entra com o ano no título.
 102. Se um PC não souber as horas de um jogo, a app deve dizê-lo, sem inventar um valor.
@@ -166,6 +166,14 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 115. Depois de fechar um jogo, a app deve mostrar um só aviso com as conquistas ganhas, que se pode desligar. Nunca deve mostrar nada com um jogo aberto.
 116. A app só deve ver que programas estão abertos e onde estão. Nunca deve ler a memória deles, nem escrever nas pastas dos jogos.
 117. Quando chega tempo novo de um jogo da Steam, com a conta ligada, o site deve voltar a ler as conquistas oficiais desse jogo, no máximo de 10 em 10 minutos. As ganhas no fim da sessão não devem esperar pela releitura seguinte da conta.
+118. A app deve mostrar a biblioteca da conta com os mesmos cartões, dados, pesquisa, filtros e ordem do site. Cada jogo abre uma ficha com as conquistas, os saves, as horas e os detalhes, só para ver, com uma ligação para mudar no site. O que mudar no site aparece ao voltar à janela da app, e um jogo removido lá sai também dos cartões. Os textos que o site esconde de uma conquista secreta da Steam também ficam escondidos.
+119. Só os jogos deste PC devem ter, na capa, o acesso às opções da app (como o save e o jogo aberto).
+120. A app deve mostrar as conquistas gerais e as medalhas como o site, e o nome da conta, o nível e a barra de XP, com o perfil a abrir no navegador e a opção de desligar o PC. A primeira página deve ficar ao centro em qualquer largura de janela.
+121. Sem ligação, a app deve mostrar a biblioteca, as conquistas e o nível lidos da última vez, com a data, e as fichas já abertas. Essa cópia só pode ser lida pela pessoa e deve ser apagada ao desligar o PC ou ao mudar de conta.
+122. A app deve procurar jogos fora das lojas: nas pastas da raiz de cada disco e nas que estão dentro delas, com um programa até 3 níveis. Nos Programas e na pasta pessoal só contam pastas com sinal de um motor de jogo. As pastas do sistema, das lojas e de outros utilizadores ficam de fora, e um jogo de loja não se repete.
+123. Um jogo encontrado fora das lojas deve ficar por validar. Até a pessoa confirmar, o nome não sai do PC, não contam horas e os saves não são seguidos. Os que já estavam na biblioteca ficam.
+124. A pessoa deve poder confirmar vários de uma vez, corrigindo o nome, ou dizer que não é um jogo. O recusado não volta a ser perguntado e pode ser recuperado na lista dos ignorados.
+125. A chave do PC só deve dar as leituras de que a app precisa (biblioteca, conquistas, gerais, medalhas, progresso e saves), além do que o critério 90 já permite. Nunca o email, a palavra-passe, as contas ligadas ou desativar a conta.
 
 ## Regras aprovadas
 
@@ -260,3 +268,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 23/12/2026: aprovados pelo dono os ecrãs de ligar a conta e da primeira importação da app para PC, com o endereço do site à vista e o ano dos jogos com o mesmo nome (critérios 98 a 107). Ficam para os PRs seguintes detetar o jogo aberto, enviar horas e saves, avisos, cópias completas, contacto, arranque com o sistema e pacotes.
 - 23/12/2026: aprovado pelo dono, no critério 101, que um jogo com o nome igual ao de outro já na biblioteca, mas com outra ficha no catálogo, entra como jogo novo (por exemplo "Prey (2017)"), em vez de ser juntado ao que lá estava.
 - 24/12/2026: aprovado pelo dono o segundo plano da app para PC (critérios 108 a 117): horas, save e conquistas ao fechar um jogo, com pergunta quando houver dúvida sobre o save. O site relê as conquistas oficiais da Steam do jogo. O Minecraft, que a app ainda não encontra, fica para o PR seguinte, com as cópias completas. Em Windows, enquanto não houver instalador, o aviso é uma janela pequena da app.
+- 24/12/2026: aprovado pelo dono o PR da biblioteca na app (critérios 118 a 125 e acerto do critério 99): biblioteca, ficha só para ver, conquistas gerais e medalhas, conta e nível, cópia para quando não há ligação, e jogos fora das lojas, que ficam por validar antes de qualquer nome sair do PC.

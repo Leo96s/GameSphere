@@ -1,0 +1,72 @@
+using System.Text.Json.Serialization;
+
+namespace GameSphere_desktop.Sync;
+
+// What the site says about the account, with the names of its answers. Only to be shown.
+
+[JsonConverter(typeof(JsonStringEnumConverter<SiteGameStatus>))]
+public enum SiteGameStatus { Playing, Finished, Paused, Backlog, Completed, Abandoned, Archived }
+
+[JsonConverter(typeof(JsonStringEnumConverter<SiteCardColor>))]
+public enum SiteCardColor { Sea, Green, Red, Slate, Orange, Pink }
+
+[JsonConverter(typeof(JsonStringEnumConverter<SitePlayTimeSource>))]
+public enum SitePlayTimeSource { Manual, File, Steam, Pc }
+
+[JsonConverter(typeof(JsonStringEnumConverter<AchievementDifficulty>))]
+public enum AchievementDifficulty { Easy, Medium, Hard, Epic, Legendary, Unique, GodGamer }
+
+[JsonConverter(typeof(JsonStringEnumConverter<AchievementState>))]
+public enum AchievementState { Locked, InProgress, Done }
+
+public sealed record SiteAccount(string FirstName, string? LastName);
+
+public sealed record SitePlayTimeRecord(SitePlayTimeSource Source, int Minutes, DateTimeOffset RecordedAt);
+
+public sealed record SiteGameHours(int? Minutes, SitePlayTimeSource? SelectedSource, IReadOnlyList<SitePlayTimeRecord> Sources);
+
+public sealed record SiteAddOn(string Name, int Minutes);
+
+public sealed record SiteGameLength(
+    int? StoryMinutes, int? NormalMinutes, int? CompleteMinutes, bool IsEndless, IReadOnlyList<SiteAddOn> AddOns);
+
+public sealed record SiteReview(int Score, string Text, DateTimeOffset ReviewedAt);
+
+public sealed record SiteCardProgress(int Completed, int Total, DateTimeOffset? LastSaveAt);
+
+/// <param name="Genres">The names the server uses, such as <c>rpg</c>.</param>
+/// <param name="CoverUrl">Of the catalogue, or <c>/library/{id}/cover/{key}</c> for one of the person.</param>
+public sealed record SiteGame(
+    int Id, string Title, string? Description, IReadOnlyList<string> Genres, DateOnly? ReleaseDate, SiteCardColor CardColor,
+    SiteGameStatus Status, int? CatalogId, string? CoverUrl, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, SiteGameHours PlayTime,
+    SiteGameLength? Length, bool HasOwnCover, SiteReview? Review, SiteCardProgress? Progress);
+
+public sealed record SitePage(IReadOnlyList<SiteGame> Items, int Total, int Page, int PageSize);
+
+public sealed record SiteText(string Pt, string En);
+
+/// <summary>A hidden achievement that was not won has no texts or image.</summary>
+public sealed record SiteSteamAchievement(SiteText? Name, SiteText? Description, string? IconUrl, double Percent, bool IsHidden);
+
+public sealed record SiteAchievement(
+    int Id, string Metric, int Tier, long Target, AchievementDifficulty Difficulty, int Xp, long Progress, AchievementState State,
+    DateTimeOffset? EarnedAt, SiteSteamAchievement? Steam);
+
+public sealed record SiteGameAchievements(int Total, int Completed, IReadOnlyList<SiteAchievement> Items);
+
+public sealed record SiteProgress(long Xp, int Level, long XpInLevel, long XpForNextLevel, int Completed);
+
+public sealed record SiteMedal(string Id, string Group, long Value, int Tier, IReadOnlyList<int> Goals);
+
+public sealed record SiteGoal(long Target, int Tier, int Xp);
+
+public sealed record SiteGeneralAchievement(string Id, long Value, int Tier, int EarnedXp, int TotalXp, IReadOnlyList<SiteGoal> Goals);
+
+/// <summary>The whole library as it was read at <see cref="ReadAt"/>.</summary>
+public sealed record LibrarySnapshot(
+    DateTimeOffset ReadAt, SiteAccount? Account, SiteProgress Progress, IReadOnlyList<SiteGame> Games, IReadOnlyList<SiteMedal> Medals,
+    IReadOnlyList<SiteGeneralAchievement> General);
+
+/// <summary>What the page of one game shows.</summary>
+public sealed record GameSnapshot(
+    DateTimeOffset ReadAt, SiteGame Game, SiteGameAchievements Achievements, IReadOnlyList<ServerSave> Saves);

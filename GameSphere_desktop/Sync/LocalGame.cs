@@ -11,6 +11,10 @@ public enum LocalGameStatus
     ToConfirm,
     /// <summary>The person does not want it in the library.</summary>
     Skipped,
+    /// <summary>
+    /// Found outside the stores, and the person did not say yet that it is a game. Nothing of it leaves the PC.
+    /// </summary>
+    ToValidate,
 }
 
 public sealed record LastSession(DateTimeOffset StartedAt, int Minutes)
@@ -31,6 +35,9 @@ public sealed record LastSession(DateTimeOffset StartedAt, int Minutes)
 public sealed record LocalGame(
     Guid Id, string Title, GameStore Store, string Path, int? SteamAppId, int? Minutes, bool NeedsConfirmation, LocalGameStatus Status)
 {
+    /// <summary>The person said that this game, found outside the stores, is one.</summary>
+    public bool IsValidated { get; init; }
+
     /// <summary>As in <see cref="FoundGame.IsProgram"/>.</summary>
     public bool IsProgram { get; init; }
 
@@ -76,7 +83,7 @@ public sealed record LocalGame(
 
     internal static LocalGame From(FoundGame found) => new(
         Guid.NewGuid(), found.Title, found.Store, found.Path, found.SteamAppId, found.Minutes, found.NeedsConfirmation,
-        LocalGameStatus.Waiting)
+        found.Store == GameStore.Folder ? LocalGameStatus.ToValidate : LocalGameStatus.Waiting)
     {
         IsProgram = found.IsProgram,
     };
@@ -86,6 +93,15 @@ public sealed record LocalGame(
     /// <param name="isSameSearch">This search already found the game once, so the most hours stay.</param>
     internal LocalGame With(FoundGame found, bool isSameSearch)
     {
+        // A folder that the person never said anything about, also one left out in an earlier version.
+        var isUnanswered = Status == LocalGameStatus.ToValidate
+            || (Status == LocalGameStatus.Skipped && Store == GameStore.Folder && !IsValidated && !IsDecided);
+        // A store knows it, so there is nothing to ask.
+        if (isUnanswered && found.Store != GameStore.Folder)
+        {
+            return From(found) with { Id = Id, LastSession = LastSession };
+        }
+
         var isBetter = SteamAppId is null && found.SteamAppId is not null;
         var isClearer = isBetter || (NeedsConfirmation && !found.NeedsConfirmation);
         // In the same store, another path means that the game was moved.
@@ -102,4 +118,13 @@ public sealed record LocalGame(
             Status = Status == LocalGameStatus.ToConfirm && isClearer ? LocalGameStatus.Waiting : Status,
         };
     }
+
+    /// <summary>What an earlier version of the app left without the person saying that it is a game.</summary>
+    internal LocalGame Migrated() =>
+        Store != GameStore.Folder || IsValidated ? this
+        : IsDecided || Status == LocalGameStatus.InLibrary ? this with { IsValidated = true }
+        : Status is LocalGameStatus.Waiting or LocalGameStatus.ToConfirm
+            // The candidates came from the name, which was not to be sent.
+            ? this with { Status = LocalGameStatus.ToValidate, Candidates = [], CoverUrl = null, SaveQuestion = null }
+            : this;
 }

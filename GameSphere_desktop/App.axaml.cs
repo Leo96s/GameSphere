@@ -115,6 +115,7 @@ public partial class App : Application
         var system = new WindowDesktop(window);
         var keys = options.HasOwnFolder ? options.KeysOfFolder(folder, log) : KeyStores.Create(folder, log);
         var covers = new CoverCache(folder, HttpHandlers.ForCovers(), clock, log);
+        var icons = new CoverCache(folder, HttpHandlers.ForCovers(), clock, log, "icons", "shared.akamai.steamstatic.com");
         var places = new SystemPlaces(log);
         _session = new AppSession(new AppParts
         {
@@ -128,6 +129,10 @@ public partial class App : Application
                 new ServerLink(address, HttpHandlers.ForServer(address), keys, state, outbox, openBrowser, clock, log),
             OpenBrowser = system.OpenAsync,
             GetCover = covers.GetAsync,
+            GetIcon = icons.GetAsync,
+            // Both, even when the first fails.
+            ClearImages = () => covers.Clear() & icons.Clear(),
+            Cache = new LibraryCache(folder, log),
             Clock = clock,
             Log = log,
             OnUi = OnUi,
@@ -143,6 +148,7 @@ public partial class App : Application
             : new LinuxNotifier(DBusAddress.Session, log);
         _notices = NoticeBoard.Follow(_session, Texts.Shared, clock, notifier, log, OnUi);
         window.CloseRequested += async () => _main.CloseWindow(await DesktopFeatures.HasTrayAsync(log));
+        window.Activated += (_, _) => _main.ComeBack();
         AddTray(desktop, window, _main);
         Instance?.Listen(() => OnUi(window.BringToFront), log);
         window.Show();

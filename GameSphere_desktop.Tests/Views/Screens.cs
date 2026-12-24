@@ -108,7 +108,7 @@ internal static class Screens
         ["library, to confirm"] = async () =>
         {
             var desk = await LibraryAsync();
-            desk.Main.Library.Selected = desk.Main.Library.Games.First(game => game.IsToConfirm);
+            desk.Main.Library.ShowPc(desk.Main.Library.Games.First(game => game.IsToConfirm));
             return desk;
         },
         ["library, not sent"] = async () =>
@@ -160,7 +160,11 @@ internal static class Screens
         },
     };
 
-    static Screens() => BackgroundScreens.AddTo(All);
+    static Screens()
+    {
+        BackgroundScreens.AddTo(All);
+        SiteScreens.AddTo(All);
+    }
 
     public static IEnumerable<string> Names => All.Keys;
 

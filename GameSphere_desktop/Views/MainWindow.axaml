@@ -13,6 +13,12 @@
     <DataTemplate DataType="vm:LibraryViewModel">
       <v:LibraryView />
     </DataTemplate>
+    <DataTemplate DataType="vm:AchievementsViewModel">
+      <v:AchievementsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ValidateViewModel">
+      <v:ValidateView />
+    </DataTemplate>
     <DataTemplate DataType="vm:PreferencesViewModel">
       <v:PreferencesView />
     </DataTemplate>
@@ -27,18 +33,22 @@
           <TextBlock Text="{Binding Problem}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
         </DockPanel>
       </Border>
-      <DockPanel DockPanel.Dock="Top" Margin="16,12" HorizontalSpacing="12" IsVisible="{Binding ShowsTabs}">
-        <!-- Here too, because some desktops have no tray. -->
-        <Button DockPanel.Dock="Right" Classes="sm pause" Classes.paused="{Binding IsPaused}" Content="{Binding PauseText}"
-                Command="{Binding TogglePauseCommand}" />
-        <Border Classes="seg">
-          <StackPanel Orientation="Horizontal" Spacing="2" AutomationProperties.Name="{l:Text TabsName}">
-            <RadioButton Classes="seg" Content="{l:Text Games}" IsChecked="{Binding IsLibrary}" />
-            <RadioButton Classes="seg" Content="{l:Text Preferences}" IsChecked="{Binding IsPreferences}" />
+      <Grid DockPanel.Dock="Top" Margin="12,12" MaxWidth="1200" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding ShowsTabs}">
+        <Border Classes="seg" VerticalAlignment="Center">
+          <StackPanel Classes="sections" Orientation="Horizontal" Spacing="2" AutomationProperties.Name="{l:Text TabsName}">
+            <RadioButton Classes="seg" GroupName="sections" Content="{l:Text Library}" IsChecked="{Binding IsLibrary}" Command="{Binding ShowLibraryCommand}" />
+            <RadioButton Classes="seg" GroupName="sections" Content="{l:Text AchievementsTitle}" IsChecked="{Binding IsAchievements}" />
+            <RadioButton Classes="seg" GroupName="sections" Content="{l:Text Preferences}" IsChecked="{Binding IsPreferences}" />
           </StackPanel>
         </Border>
-      </DockPanel>
-      <ContentControl Content="{Binding Screen}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+          <!-- Here too, because some desktops have no tray. -->
+          <Button Classes="sm pause" Classes.paused="{Binding IsPaused}" Content="{Binding PauseText}" AutomationProperties.Name="{Binding PauseText}"
+                  ToolTip.Tip="{Binding PauseText}" Command="{Binding TogglePauseCommand}" />
+          <v:AccountView DataContext="{Binding Account}" />
+        </StackPanel>
+      </Grid>
+      <c:ScreenHost Screen="{Binding Screen}" />
     </DockPanel>
 
     <Border Classes="toast" IsVisible="{Binding Announcer.Text, Converter={x:Static ObjectConverters.IsNotNull}}">

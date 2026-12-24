@@ -52,6 +52,22 @@ public sealed class BackgroundWorkTests
     }
 
     [Fact]
+    public async Task Something_accepted_by_the_site_is_told_once()
+    {
+        using var desk = await BackgroundDesk.CreateAsync();
+        var told = 0;
+        desk.Work.Delivered += () => told++;
+        desk.Site = _ => BackgroundDesk.Sent();
+
+        await desk.OpenAsync();
+        await desk.PlayAsync(120);
+        await desk.CloseAsync();
+        await desk.Work.SendAsync();
+
+        Assert.Equal(1, told);
+    }
+
+    [Fact]
     public async Task A_session_under_a_minute_is_not_sent_but_its_save_is()
     {
         using var desk = await BackgroundDesk.CreateAsync();

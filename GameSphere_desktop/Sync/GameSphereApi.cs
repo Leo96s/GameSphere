@@ -73,14 +73,17 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
             },
             UploadTimeLimit, CurrentKey(), Repeat.IfNeverSent, answer => IsValid(answer.Unlocked), cancellationToken);
 
-    public async Task<IReadOnlyList<ServerSave>> SavesAsync(int gameId, CancellationToken cancellationToken) =>
-        await SendAsync<List<ServerSave>>(HttpMethod.Get, $"/api/library/{gameId}/saves", null, CurrentKey(), Repeat.Always,
-            answer => answer.All(save => save is { FileName: not null }), cancellationToken);
+    public Task<IReadOnlyList<ServerSave>> SavesAsync(int gameId, CancellationToken cancellationToken) =>
+        ReadAsync<List<ServerSave>, IReadOnlyList<ServerSave>>(
+            $"/api/library/{gameId}/saves", SiteDataRules.CleanSaves, cancellationToken);
 
     /// <summary>Asks if this PC is still linked.</summary>
-    public Task<LinkedPc> CheckAsync(CancellationToken cancellationToken) =>
-        SendAsync<LinkedPc>(HttpMethod.Get, "/api/devices/current", null, CurrentKey(), Repeat.Always,
+    public async Task<LinkedPc> CheckAsync(CancellationToken cancellationToken)
+    {
+        var pc = await SendAsync<LinkedPc>(HttpMethod.Get, "/api/devices/current", null, CurrentKey(), Repeat.Always,
             answer => answer.Id > 0 && IsText(answer.Name), cancellationToken);
+        return pc with { Account = SiteDataRules.Clean(pc.Account) };
+    }
 
     public Task UnlinkAsync(CancellationToken cancellationToken) => UnlinkAsync(key(), cancellationToken);
 
@@ -173,7 +176,7 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         try
         {
             using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token);
-            await response.Content.LoadIntoBufferAsync(MaxAnswerBytes, either.Token);
+            await response.Content.LoadIntoBufferAsync(AnswerLimit(path), either.Token);
             var content = await response.Content.ReadAsByteArrayAsync(either.Token);
             return response.IsSuccessStatusCode ? content : throw ToFailure(response, content);
         }

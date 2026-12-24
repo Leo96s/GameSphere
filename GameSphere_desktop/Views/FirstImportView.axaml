@@ -108,6 +108,13 @@
 
         <StackPanel Spacing="16" IsVisible="{Binding IsResult}">
           <v:DoubtsView DataContext="{Binding Doubts}" IsVisible="{Binding HasItems}" Margin="0,16,0,0" />
+          <Border Classes="note" IsVisible="{Binding HasLoose}">
+            <DockPanel HorizontalSpacing="12">
+              <c:Icon DockPanel.Dock="Left" Classes="link" Data="{StaticResource IconInfo}" />
+              <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text Validate}" Command="{Binding ValidateCommand}" />
+              <TextBlock Text="{Binding LooseText}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Border>
           <Border Classes="line" Padding="0,16,0,0">
             <StackPanel Spacing="8">
               <WrapPanel ItemSpacing="16" LineSpacing="8">

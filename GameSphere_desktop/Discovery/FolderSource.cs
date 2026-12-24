@@ -7,7 +7,7 @@ public sealed class FolderSource(IErrorLog log) : GameSource(log)
 
     private protected override IEnumerable<FoundGame?> Search(SearchScope scope)
     {
-        if (scope.Place.Kind != PlaceKind.Folder || StoreLibraries.IsLibrary(scope.Root) || IsStoreGame(scope.Root))
+        if (scope.Place.Kind != PlaceKind.Folder || LooseRules.IsLibrary(scope.Root) || IsStoreGame(scope.Root))
         {
             yield break;
         }
@@ -16,7 +16,7 @@ public sealed class FolderSource(IErrorLog log) : GameSource(log)
         foreach (var folder in scope.Root.Folders().Where(folder => !IsHidden(folder)))
         {
             // What belongs to a store is left to its own source, which knows the real title.
-            var isStore = StoreLibraries.IsLibrary(folder) || IsStoreGame(folder);
+            var isStore = LooseRules.IsLibrary(folder) || IsStoreGame(folder);
             if (isStore || Executables.Exist(folder, ProgramLevels, scope))
             {
                 found = true;

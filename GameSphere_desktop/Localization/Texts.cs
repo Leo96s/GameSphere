@@ -89,6 +89,15 @@ public sealed class Texts(Language language) : INotifyPropertyChanged
         : time.Date == now.Date.AddDays(-1) ? this[TextKey.YesterdayInline]
         : time.ToString(Language == Language.Portuguese ? "dd/MM" : "d MMM", Culture)) + ", " + time.ToString("HH:mm", Culture);
 
+    /// <summary>Today, yesterday, how many days ago, or the date when it is more than a month old.</summary>
+    public string Age(DateTimeOffset time, DateTimeOffset now) => (now.Date - time.Date).Days switch
+    {
+        <= 0 => this[TextKey.TodayInline],
+        1 => this[TextKey.YesterdayInline],
+        <= 30 and var days => With(TextKey.DaysAgo, days),
+        _ => Date(time),
+    };
+
     public string Store(GameStore store) => store switch
     {
         GameStore.Gog => "GOG",

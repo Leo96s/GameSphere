@@ -1,8 +1,8 @@
 # Modelação de ameaças: app para PC
 
 - Data: 23/12/2026
-- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 117
-- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2) e os B do segundo plano (PR 3).
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 125
+- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3) e os C da biblioteca na app (PR 4).
 
 ## O que estamos a construir
 
@@ -68,12 +68,24 @@ Fronteiras de confiança novas: ficheiros das lojas e discos externos, que qualq
 
 Atrás do Nginx, os limites por endereço são partilhados por todas as pessoas, como já acontece nas rotas da conta. A resolver antes de abrir o site.
 
+### Biblioteca na app e jogos fora das lojas (PR 4)
+
+| ID | Componente | STRIDE | Ameaça | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|
+| C1 | Cópia local | I | Outro utilizador do PC, ou a conta ligada depois, vê a biblioteca | Mitigar | Pasta 0700 e ficheiros 0600, apagada ao desligar, ao ser recusada pelo site e ao ligar de novo; uma leitura em curso não a volta a escrever | Testes da cópia e do leitor |
+| C2 | Respostas do site e cópia | T, D | Resposta ou ficheiro malformado ou enorme | Mitigar | Tamanho máximo por pedido, limites por lista, textos limpos, endereços só `https`; ficheiro estragado posto de lado | Testes com respostas inválidas |
+| C3 | Pastas fora das lojas | I | Nomes de pastas privadas saem do PC | Mitigar | Nada é enviado antes de a pessoa confirmar cada jogo; sistema, lojas e outros utilizadores fora | Testes de que nada é pedido ao site |
+| C4 | Procura | D | Um disco grande prende a procura | Mitigar | Profundidade e número de pastas limitados; ligações para fora ignoradas; um erro não para a procura | Testes dos limites |
+| C5 | Conta | I, E | A chave do PC lê mais do que a app precisa | Mitigar | Só o nome, sem email nem imagem | Teste sobre todos os endpoints |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |
 |---|---|---|---|---|---|
 | Nome e sistema do PC, último uso | Reconhecer e desligar PCs | Contrato | Só o dono | Até desligar, 90 dias sem uso, ou o fim da conta | Não |
 | Títulos, números da Steam e horas guardadas no PC dos jogos instalados | Juntá-los à biblioteca | Contrato, a pedido da pessoa | Só o dono; os que não são juntos não ficam guardados | Com o jogo | Título e número da Steam ao IGDB, sem identificar a pessoa |
+| Nome da conta, biblioteca, conquistas, medalhas e nível, e fichas abertas | Mostrar na app, também sem ligação | Contrato | Só quem usa a conta desse PC | No PC até desligar ou mudar de conta | Não; o PC pede as capas ao IGDB |
+| Nomes e caminhos de jogos fora das lojas | Perguntar se são jogos | Contrato | Só a pessoa; ficam no PC até confirmar | No PC | Não |
 | Início e duração de cada sessão | Contar horas sem repetir | Contrato | Só o servidor | Com o jogo | Não |
 
 DPIA necessária: não, pelas razões da [análise do envio de saves](save-upload.md).

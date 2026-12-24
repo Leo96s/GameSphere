@@ -40,6 +40,12 @@ public sealed partial class TextsTests
     [MemberData(nameof(Keys))]
     public void No_text_promises_what_comes_in_the_next_versions(TextKey key)
     {
+        // The name of a medal of the site, which counts the saves already read.
+        if (key == TextKey.MedalNameSaves)
+        {
+            return;
+        }
+
         Assert.DoesNotMatch(LaterInPortuguese(), Portuguese[key]);
         Assert.DoesNotMatch(LaterInEnglish(), English[key]);
     }

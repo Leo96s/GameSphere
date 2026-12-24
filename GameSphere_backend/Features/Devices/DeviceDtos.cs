@@ -32,3 +32,10 @@ public sealed record PairingDto(string Name, string Platform, DateTime CreatedAt
 public sealed record DeviceTokenDto(string Token);
 
 public sealed record DeviceDto(int Id, string Name, string Platform, DateTime CreatedAt, DateTime LastUsedAt);
+
+/// <summary>Who the PC belongs to, so that the app can show it.</summary>
+public sealed record DeviceAccountDto(string FirstName, string? LastName);
+
+/// <summary>The PC that asks. Only this answer has the account: the list of PCs does not.</summary>
+public sealed record CurrentDeviceDto(
+    int Id, string Name, string Platform, DateTime CreatedAt, DateTime LastUsedAt, DeviceAccountDto Account);

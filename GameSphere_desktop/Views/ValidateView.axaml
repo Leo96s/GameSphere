@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.ValidateView" x:DataType="vm:ValidateViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Classes="foot" IsVisible="{Binding HasRows}">
+      <DockPanel>
+        <WrapPanel Classes="footButtons" ItemSpacing="8" LineSpacing="8">
+          <Button Content="{Binding RejectText}" Command="{Binding RejectCommand}" />
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconPlus}" Content="{Binding JoinText}" Command="{Binding JoinCommand}" />
+        </WrapPanel>
+        <StackPanel VerticalAlignment="Center" Spacing="4">
+          <TextBlock Classes="error" Text="{l:Text LooseNotStored}" IsVisible="{Binding IsNotStored}" />
+          <TextBlock Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Classes="page" MaxWidth="900">
+        <Button Name="back" Classes="ghost" c:Look.Icon="{StaticResource IconLeft}" Content="{l:Text LooseBack}" Command="{Binding BackCommand}" />
+        <v:DoubtsView DataContext="{Binding Doubts}" IsVisible="{Binding $parent[v:ValidateView].((vm:ValidateViewModel)DataContext).HasDoubts}" />
+
+        <TextBlock Classes="h1" Text="{l:Text LooseTitle}" IsVisible="{Binding HasRows}" />
+        <TextBlock Classes="h1" Text="{l:Text LooseEmptyTitle}" IsVisible="{Binding ShowsEmptyTitle}" />
+        <TextBlock Classes="body" Text="{l:Text LooseBody}" IsVisible="{Binding HasRows}" />
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsSearching}">
+          <c:ReadingCells HorizontalAlignment="Left" />
+          <TextBlock Classes="hint" Text="{Binding SearchingText}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <Border Classes="note" IsVisible="{Binding IsOffline}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <TextBlock Text="{l:Text LooseOffline}" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+        <Border Classes="note" IsVisible="{Binding HasUnsent}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+            <TextBlock Text="{Binding UnsentText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+
+        <TextBlock Classes="body" Text="{l:Text LooseEmptyBody}" IsVisible="{Binding ShowsEmptyBody}" />
+        <Button c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text ChooseFolder}" Command="{Binding ChooseFolderCommand}"
+                IsVisible="{Binding ShowsEmptyBody}" />
+
+        <Button Classes="sm" Content="{Binding PickAllText}" Command="{Binding PickAllCommand}" IsVisible="{Binding ShowsPickAll}" />
+        <ItemsControl Name="rows" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:LooseRow">
+              <Border Classes="line" Padding="0,16">
+                <DockPanel HorizontalSpacing="12">
+                  <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsPicked}" MinWidth="32" MinHeight="44" VerticalAlignment="Top"
+                            Margin="0,20,0,0" AutomationProperties.Name="{Binding PickName}" />
+                  <StackPanel Spacing="4">
+                    <TextBlock Classes="label" Text="{l:Text LooseName}" />
+                    <TextBox Text="{Binding Name}" Classes.wrong="{Binding HasError}" AutomationProperties.Name="{Binding NameLabel}"
+                             AutomationProperties.HelpText="{Binding Error}" />
+                    <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                    <Border Classes="path">
+                      <DockPanel HorizontalSpacing="8">
+                        <Button DockPanel.Dock="Right" Classes="sm" c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text LooseSeeFolder}"
+                                Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding OpenName}" />
+                        <SelectableTextBlock Classes="mono" Text="{Binding Path}" TextWrapping="Wrap" VerticalAlignment="Center" Focusable="False" />
+                      </DockPanel>
+                    </Border>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

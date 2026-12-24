@@ -64,7 +64,7 @@ public sealed class MainWindowTests
         Assert.All(shown.Visible<TextBox>(), box =>
         {
             Assert.Equal(default, box.PasswordChar);
-            Assert.Contains(ShownWindow.NameOf(box), new[] { "Nome deste PC", "Endereço do GameSphere" });
+            Assert.Contains(ShownWindow.NameOf(box), new[] { "Nome deste PC", "Endereço do GameSphere", "Procurar jogo" });
         });
         Assert.All(shown.Visible<TextBlock>().Select(text => text.Text ?? "").Where(text => text.Contains("palavra-passe")),
             text => Assert.Contains("nunca vê a tua palavra-passe", text));
@@ -108,7 +108,7 @@ public sealed class MainWindowTests
 
         Assert.Contains("Extra folders", TextsOf(shown));
         Assert.DoesNotContain("Pastas extra", TextsOf(shown));
-        Assert.Equal("Games", Assert.IsType<string>(shown.Visible<RadioButton>().First().Content));
+        Assert.Equal("Library", Assert.IsType<string>(shown.Visible<RadioButton>().First().Content));
     }
 
     [AvaloniaFact]
@@ -171,7 +171,8 @@ public sealed class MainWindowTests
     [InlineData("no connection", new[] { "Mudar", "Tentar de novo", "Voltar" })]
     [InlineData("nothing found", new[] { "Escolher pasta", "Procurar outra vez", "Continuar sem jogos" })]
     [InlineData("result", new[] { "Escolher o primeiro em todos", "4 programas ficaram de fora", "Procurar noutra pasta", "Abrir a app" })]
-    [InlineData("library", new[] { "Jogos", "Confirmar", "Ver no site" })]
+    [InlineData("library", new[] { "Biblioteca", "Pausar", "Procurar jogo" })]
+    [InlineData("library, to confirm", new[] { "Voltar à biblioteca", "Confirmar" })]
     [InlineData("preferences", new[] { "Definições", "Português", "Procurar outra vez", "Juntar pasta", "Voltar a escolher Skipped", "Desligar este PC" })]
     public async Task Tab_follows_the_order_of_the_screen(string screen, string[] expected)
     {

@@ -137,4 +137,40 @@ public sealed class CoverCacheTests : IDisposable
         Assert.Equal(1, downloads);
         Assert.Equal(Image, await File.ReadAllBytesAsync(Assert.Single(_data.Files), Token));
     }
+
+    [Fact]
+    public async Task Icons_only_come_from_the_host_of_steam_and_go_with_the_covers()
+    {
+        const string icon = "https://shared.akamai.steamstatic.com/community_assets/images/apps/1/a.jpg";
+        var handler = new FakeHandler(_ => Picture(Image));
+        var icons = new CoverCache(_data.Folder, handler, _clock, _log, "icons", "shared.akamai.steamstatic.com");
+
+        Assert.Null(await icons.GetAsync(Cover, Token));
+        Assert.Null(await icons.GetAsync(icon.Replace("https", "http"), Token));
+        var path = await icons.GetAsync(icon, Token);
+
+        Assert.Single(handler.Requests);
+        Assert.True(File.Exists(path));
+        Assert.True(icons.Clear());
+        Assert.False(File.Exists(path));
+        Assert.True(icons.Clear());
+    }
+
+    [Fact]
+    public async Task A_download_that_ends_after_clearing_keeps_nothing()
+    {
+        var gate = new TaskCompletionSource();
+        var cache = Cache(new FakeHandler(async _ =>
+        {
+            await gate.Task;
+            return Picture(Image);
+        }));
+        var bringing = cache.GetAsync(Cover, Token);
+
+        cache.Clear();
+        gate.SetResult();
+
+        Assert.Null(await bringing);
+        Assert.Empty(_data.Files);
+    }
 }

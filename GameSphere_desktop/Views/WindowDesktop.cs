@@ -17,6 +17,15 @@ internal sealed class WindowDesktop(Window window) : IDesktop
         }
     }
 
+    public async Task OpenFolderAsync(string path)
+    {
+        // Only a folder: the system would run a program.
+        if (!Directory.Exists(path) || !await window.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path)))
+        {
+            throw new IOException("The folder did not open.");
+        }
+    }
+
     public async Task CopyAsync(string text)
     {
         if (window.Clipboard is { } clipboard)

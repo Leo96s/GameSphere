@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia.Threading;
@@ -27,6 +28,7 @@ internal sealed class TestDesk : IDisposable
         Texts = texts ?? new Texts(Language.Portuguese);
         Outbox = new Outbox(Data.Folder, Log);
         Server = new FakeServer(Library.Importer(State, Log)) { HasKey = isLinked };
+        Server.Site.Added = Library.Owned;
         Session = new AppSession(new AppParts
         {
             State = State,
@@ -42,13 +44,31 @@ internal sealed class TestDesk : IDisposable
                 return Server;
             },
             OpenBrowser = Desktop.OpenAsync,
-            GetCover = (_, _) => Task.FromResult<string?>(null),
+            GetCover = (address, _) =>
+            {
+                CoversAsked.Add(address);
+                return Task.FromResult<string?>(null);
+            },
+            GetIcon = (address, _) =>
+            {
+                Icons.Add(address);
+                return Task.FromResult<string?>(null);
+            },
+            ClearImages = () =>
+            {
+                ClearedImages++;
+                return true;
+            },
+            Cache = new LibraryCache(Data.Folder, Log),
             Clock = Clock,
             Log = Log,
             OnUi = OnUi,
         });
         Main = new MainViewModel(Session, Texts, Desktop, Clock, Log, OnUi, "Sala");
     }
+
+    /// <summary>The covers asked for, from any thread.</summary>
+    public ConcurrentBag<string> CoversAsked { get; } = [];
 
     public TemporaryData Data { get; }
 
@@ -75,6 +95,11 @@ internal sealed class TestDesk : IDisposable
     public FakeFinder Finder { get; } = new();
 
     public List<ServerAddress> Connected { get; } = [];
+
+    /// <summary>The icons that were asked for.</summary>
+    public List<string> Icons { get; } = [];
+
+    public int ClearedImages { get; private set; }
 
     public Texts Texts { get; }
 
@@ -215,6 +240,10 @@ internal sealed class FakeServer(LibraryImporter importer) : IServerLink
 
     public bool HasKey { get; set; }
 
+    public FakeSite Site { get; } = new();
+
+    public ILibrarySite Library => Site;
+
     public Exception? OnLoadKey { get; set; }
 
     public Exception? OnCheck { get; set; }
@@ -334,6 +363,21 @@ internal sealed class FakeDesktop : IDesktop
     }
 
     public Task<string?> PickFolderAsync(string title) => Task.FromResult(Folder);
+
+    public List<string> OpenedFolders { get; } = [];
+
+    public bool HasNoFileManager { get; set; }
+
+    public Task OpenFolderAsync(string path)
+    {
+        if (HasNoFileManager)
+        {
+            return Task.FromException(new IOException("No file manager."));
+        }
+
+        OpenedFolders.Add(path);
+        return Task.CompletedTask;
+    }
 
     public string? File { get; set; }
 

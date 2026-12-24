@@ -51,7 +51,31 @@ public sealed partial class ServerContractTests
         Assert.Equal(Record("InstalledImportDto"), Fields(typeof(ImportedGame)));
         Assert.Equal(["token"], Record("DeviceTokenDto"));
         // The app does not need the rest.
-        Assert.Subset(Record("DeviceDto").ToHashSet(), Fields(typeof(LinkedPc)).ToHashSet());
+        Assert.Subset(Record("CurrentDeviceDto").ToHashSet(), Fields(typeof(LinkedPc)).ToHashSet());
+        Assert.Equal(Record("DeviceAccountDto"), Fields(typeof(SiteAccount)));
+    }
+
+    [Fact]
+    public void What_is_read_of_the_account_has_the_same_fields()
+    {
+        var server = string.Concat(
+            new[] { "Library/LibraryEntryDto.cs", "Achievements/AchievementDtos.cs", "Achievements/GeneralAchievements.cs", "Medals/Medal.cs",
+                "Catalog/GameLength.cs" }.Select(file => File.ReadAllText(Source(file))));
+        foreach (var (name, type) in new (string, Type)[]
+        {
+            ("PlayTimeSourceDto", typeof(SitePlayTimeRecord)), ("PlayTimeDto", typeof(SiteGameHours)), ("ReviewDto", typeof(SiteReview)),
+            ("GameProgressDto", typeof(SiteCardProgress)), ("GameLengthDto", typeof(SiteGameLength)), ("CatalogAddOn", typeof(SiteAddOn)),
+            ("AchievementDto", typeof(SiteAchievement)), ("SteamTextDto", typeof(SiteText)), ("SteamAchievementDto", typeof(SiteSteamAchievement)),
+            ("GameAchievementsDto", typeof(SiteGameAchievements)), ("PlayerProgressDto", typeof(SiteProgress)), ("MedalDto", typeof(SiteMedal)),
+            ("GeneralGoalDto", typeof(SiteGoal)), ("GeneralAchievementDto", typeof(SiteGeneralAchievement)),
+        })
+        {
+            var found = Regex.Match(server, $@"record {name}\(([^)]*)\)");
+            Assert.True(found.Success, $"The server has no record {name}.");
+            var fields = LastWord().Matches(Regex.Replace(found.Groups[1].Value, @" = \w+", ""))
+                .Select(word => JsonNamingPolicy.CamelCase.ConvertName(word.Groups[1].Value));
+            Assert.Equal(fields.Order(), Fields(type));
+        }
     }
 
     [Fact]

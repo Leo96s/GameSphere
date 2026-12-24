@@ -1,0 +1,173 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.LibraryCardsView" x:DataType="vm:LibraryViewModel">
+  <Border Classes="line">
+    <ScrollViewer>
+      <StackPanel Classes="page app" MaxWidth="1200">
+        <v:LibraryNotesView />
+        <Border Classes="note" IsVisible="{Binding HasSiteNote}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text TryAgain}" Command="{Binding RefreshSiteCommand}" />
+            <TextBlock Text="{Binding SiteNote}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+        <Border Classes="note" IsVisible="{Binding HasLoose}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="link" Data="{StaticResource IconInfo}" />
+            <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text Validate}" Command="{Binding ValidateCommand}" />
+            <TextBlock Text="{Binding LooseText}" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+
+        <WrapPanel ItemSpacing="16" LineSpacing="4">
+          <TextBlock Classes="h1" Text="{l:Text Library}" />
+          <TextBlock Classes="muted" Text="{Binding Summary}" IsVisible="{Binding HasSummary}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+        </WrapPanel>
+
+        <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding IsLoading}">
+          <c:ReadingCells VerticalAlignment="Center" />
+          <TextBlock Text="{l:Text Loading}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        </WrapPanel>
+
+        <Border Classes="note" IsVisible="{Binding HasFailed}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="{l:Text LibraryFailedTitle}" AutomationProperties.LiveSetting="Assertive" />
+              <TextBlock Classes="body" Text="{l:Text LibraryFailedBody}" />
+              <Button Classes="primary" Content="{l:Text TryAgain}" Command="{Binding RefreshSiteCommand}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding ShowsTools}">
+          <StackPanel Spacing="4" Width="260">
+            <TextBlock Classes="label" Text="{l:Text SearchGame}" />
+            <TextBox Text="{Binding Search}" MaxLength="200" AutomationProperties.Name="{l:Text SearchGame}" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Classes="label" Text="{l:Text Status}" />
+            <ComboBox Width="180" ItemsSource="{Binding Statuses}" SelectedItem="{Binding StatusChoice}" DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}"
+                      AutomationProperties.Name="{l:Text Status}" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Classes="label" Text="{l:Text Genre}" />
+            <ComboBox Width="180" ItemsSource="{Binding Genres}" SelectedItem="{Binding GenreChoice}" DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}"
+                      AutomationProperties.Name="{l:Text Genre}" />
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Classes="label" Text="{l:Text SortBy}" />
+            <ComboBox Width="220" ItemsSource="{Binding Sorts}" SelectedItem="{Binding SortChoice}" DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}"
+                      AutomationProperties.Name="{l:Text SortBy}" />
+          </StackPanel>
+        </WrapPanel>
+
+        <Border Classes="rack" IsVisible="{Binding IsEmpty}">
+          <Border Classes="slot" Padding="20">
+            <StackPanel Spacing="12" MaxWidth="620" HorizontalAlignment="Left">
+              <TextBlock Classes="h2" Text="{Binding EmptyTitle}" />
+              <TextBlock Classes="body" Text="{Binding EmptyBody}" />
+              <TextBlock Classes="hint" Text="{l:Text WhatIsSent}" />
+              <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding IsIdle}">
+                <Button Classes="primary" c:Look.Icon="{StaticResource IconSearch}" Content="{l:Text FindGames}" Command="{Binding SearchCommand}" />
+                <Button c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text ChooseFolder}" Command="{Binding ChooseFolderCommand}" />
+              </WrapPanel>
+              <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding !IsIdle}">
+                <c:ReadingCells VerticalAlignment="Center" />
+                <TextBlock Text="{Binding SearchingText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                <Button Classes="sm" Content="{l:Text Stop}" Command="{Binding StopCommand}" IsVisible="{Binding IsSearching}" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </Border>
+
+        <StackPanel Spacing="12" IsVisible="{Binding HasNoMatch}">
+          <TextBlock Classes="h2" Text="{l:Text NoMatchTitle}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="body" Text="{l:Text NoMatchBody}" />
+          <Button Classes="primary" Content="{l:Text ClearFilters}" Command="{Binding ClearFiltersCommand}" />
+        </StackPanel>
+
+        <Border Classes="rack" Padding="12" IsVisible="{Binding ShowsRack}">
+          <c:CardRack Cards="{Binding Cards}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel CacheLength="0.5" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="c:CardRow">
+                <ItemsControl ItemsSource="{Binding Cards}" Margin="0,0,0,16">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <!-- Rounded widths would cut the last column. -->
+                      <UniformGrid Rows="1" Columns="{Binding $parent[ItemsControl].((c:CardRow)DataContext).Columns}" ColumnSpacing="16"
+                                   UseLayoutRounding="False" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LibraryCardViewModel">
+                      <Button Classes="gameCard" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name}"
+                              AutomationProperties.HelpText="{Binding Facts}" ToolTip.Tip="{Binding Title}">
+                        <StackPanel Spacing="6">
+                          <Border Classes="slot">
+                            <Panel>
+                              <c:MemoryCard Inset="0.07" ColourNumber="{Binding ColourNumber}" Progress="{Binding Blocks}">
+                                <Border Background="{StaticResource Paper}" CornerRadius="{StaticResource RadiusSm}" ClipToBounds="True">
+                                  <Panel>
+                                    <TextBlock Classes="cardTitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <c:CoverImage Path="{Binding Cover.Path}" />
+                                  </Panel>
+                                </Border>
+                              </c:MemoryCard>
+                              <Border Classes="sign" Classes.act="{Binding IsSignAction}" IsVisible="{Binding HasSign}" HorizontalAlignment="Center"
+                                      VerticalAlignment="Top" Margin="0,4,0,0">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                  <Panel VerticalAlignment="Center">
+                                    <c:Icon Classes="tiny" Data="{StaticResource IconPlay}" IsVisible="{Binding IsPlaying}" />
+                                    <c:Icon Classes="tiny" Data="{StaticResource IconClock}" IsVisible="{Binding IsQueued}" />
+                                    <c:Icon Classes="tiny" Data="{StaticResource IconFolder}" IsVisible="{Binding IsChoose}" />
+                                    <c:Icon Classes="tiny" Data="{StaticResource IconWarn}" IsVisible="{Binding IsRefused}" />
+                                    <c:Icon Classes="tiny" Data="{StaticResource IconInfo}" IsVisible="{Binding IsDoubt}" />
+                                  </Panel>
+                                  <TextBlock Classes="xs strong" Text="{Binding SignText}" />
+                                </StackPanel>
+                              </Border>
+                            </Panel>
+                          </Border>
+                          <StackPanel Margin="4,0" Spacing="2">
+                            <TextBlock Classes="cardName" Text="{Binding Title}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="hint" Text="{l:Text DoubtCard}" IsVisible="{Binding IsDoubt}" />
+                            <StackPanel IsVisible="{Binding ShowsFacts}" Spacing="2">
+                              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                <TextBlock Classes="xs" Text="{l:Text Status}" />
+                                <TextBlock Grid.Column="1" Classes="xs strong" Text="{Binding Status}" TextAlignment="Right" />
+                              </Grid>
+                              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                <TextBlock Classes="xs" Text="{l:Text Hours}" />
+                                <TextBlock Grid.Column="1" Classes="xs strong" Text="{Binding Hours}" TextAlignment="Right" />
+                              </Grid>
+                              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                <TextBlock Classes="xs" Text="{l:Text AchievementsTitle}" />
+                                <TextBlock Grid.Column="1" Classes="xs strong" Text="{Binding Achievements}" TextAlignment="Right" />
+                              </Grid>
+                              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                <TextBlock Classes="xs" Text="{l:Text LastSave}" />
+                                <TextBlock Grid.Column="1" Classes="xs strong" Text="{Binding LastSave}" TextAlignment="Right" />
+                              </Grid>
+                            </StackPanel>
+                          </StackPanel>
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </c:CardRack>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

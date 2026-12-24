@@ -34,6 +34,11 @@ public enum SessionProblem
     Unexpected,
 }
 
+/// <summary>The person says that a game found outside the stores is one.</summary>
+/// <param name="Game">The <see cref="LocalGame.Id"/>.</param>
+/// <param name="Name">Its name, as found or put right by the person.</param>
+public sealed record Validation(Guid Game, string Name);
+
 public enum LinkState
 {
     Linked,
@@ -74,7 +79,15 @@ public sealed class AppSession : IDisposable
         Background = new BackgroundWork(
             parts.Programs, parts.SaveFolders, parts.Outbox, parts.State, parts.Clock, parts.Log, parts.OnUi,
             token => _server.SendQueueAsync(token), LoseLink);
+        Library = new LibraryReader(
+            () => _server.Library, parts.Cache, parts.GetCover, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
+            () => [.. parts.State.Games.Where(game => game.Status == LocalGameStatus.InLibrary).Select(game => game.GameId).OfType<int>()],
+            parts.OnUi);
+        Background.Delivered += Library.Invalidate;
     }
+
+    /// <summary>The library, the achievements and the level of the account, also without a connection.</summary>
+    public LibraryReader Library { get; }
 
     public event Action? Changed;
 
@@ -93,6 +106,9 @@ public sealed class AppSession : IDisposable
     public bool IsLinked { get; private set; }
 
     public SessionWork Work { get; private set; }
+
+    /// <summary>The games outside the stores that wait for the person. Nothing of them was sent.</summary>
+    public IReadOnlyList<LocalGame> ToValidate => [.. Games.Where(game => game.Status == LocalGameStatus.ToValidate)];
 
     /// <summary>Something is being sent, during a search or not.</summary>
     public bool IsSending => _sending > 0;
@@ -139,6 +155,7 @@ public sealed class AppSession : IDisposable
         Notify();
         if (!IsLinked)
         {
+            ForgetAccount();
             return LinkState.NotLinked;
         }
 
@@ -283,10 +300,49 @@ public sealed class AppSession : IDisposable
         }
     }
 
+    /// <summary>Keeps that these are games, with their names, and sends them. It works without a connection.</summary>
+    /// <exception cref="ArgumentException">A name has nothing to show. None is kept.</exception>
+    public async Task ValidateAsync(IReadOnlyList<Validation> validations)
+    {
+        var names = validations.Select(validation => (validation.Game, Name: GameTitle.Clean(validation.Name))).ToList();
+        if (names.Exists(found => found.Name is null))
+        {
+            throw new ArgumentException("A game has no name.", nameof(validations));
+        }
+
+        foreach (var (id, name) in names)
+        {
+            _parts.State.Update(id, game => game.Status != LocalGameStatus.ToValidate ? game : game with
+            {
+                Title = name!, Status = LocalGameStatus.Waiting, IsValidated = true, NeedsConfirmation = false,
+            });
+        }
+
+        await SaveAsync();
+        await SendAsync();
+    }
+
+    /// <summary>They are not games. <see cref="AskAgainAsync"/> brings one back.</summary>
+    public async Task RejectAsync(IReadOnlyList<Guid> games)
+    {
+        foreach (var id in games)
+        {
+            _parts.State.Update(id, game =>
+                game.Status == LocalGameStatus.ToValidate ? game with { Status = LocalGameStatus.Skipped } : game);
+        }
+
+        await SaveAsync();
+    }
+
     /// <summary>Lets the person choose again about a game that was not wanted.</summary>
     public async Task AskAgainAsync(Guid id)
     {
-        _parts.State.Update(id, game => game.Status == LocalGameStatus.Skipped ? game with { Status = LocalGameStatus.ToConfirm } : game);
+        _parts.State.Update(id, game => game.Status != LocalGameStatus.Skipped ? game : game with
+        {
+            Status = game is { Store: GameStore.Folder, IsValidated: false, IsDecided: false }
+                ? LocalGameStatus.ToValidate
+                : LocalGameStatus.ToConfirm,
+        });
         await SaveAsync();
     }
 
@@ -316,14 +372,27 @@ public sealed class AppSession : IDisposable
 
     public Task SetTrayNoticeShownAsync() => ChangeSettingsAsync(settings => settings with { TrayNoticeShown = true });
 
-    public Task<string?> GetCoverAsync(string url) => Task.Run(() => _parts.GetCover(url, _closing.Token));
+    public Task<string?> GetCoverAsync(string url) => GetImageAsync(_parts.GetCover, url);
+
+    public Task<string?> GetIconAsync(string url) => GetImageAsync(_parts.GetIcon, url);
 
     /// <summary>Opens a game of the library, or the library.</summary>
-    public async Task<bool> OpenSiteAsync(int? gameId = null)
+    public Task<bool> OpenSiteAsync(int? gameId = null) => OpenPageAsync(gameId is null ? "/library" : $"/library/{gameId}");
+
+    public Task<bool> OpenProfileAsync() => OpenPageAsync("/profile");
+
+    // Only for the account of now: the images are deleted when it leaves, and none may come after that.
+    private Task<string?> GetImageAsync(Func<string, CancellationToken, Task<string?>> get, string url)
+    {
+        var link = _link.Token;
+        return IsLinked ? Task.Run(() => get(url, link), link) : Task.FromResult<string?>(null);
+    }
+
+    private async Task<bool> OpenPageAsync(string path)
     {
         try
         {
-            await _parts.OpenBrowser(new Uri(gameId is null ? $"{Settings.Address}/library" : $"{Settings.Address}/library/{gameId}"));
+            await _parts.OpenBrowser(new Uri($"{Settings.Address}{path}"));
             return true;
         }
         catch (IOException exception)
@@ -399,6 +468,8 @@ public sealed class AppSession : IDisposable
 
         if (outcome == PairingOutcome.Linked)
         {
+            // It can be another account.
+            ForgetAccount();
             BeginLink();
             _hasNewLink = true;
             Notify();
@@ -431,12 +502,19 @@ public sealed class AppSession : IDisposable
         _retry?.Cancel();
         _retry = null;
         var link = _link.Token;
+        var wasFailing = Failure is not null;
         _sending++;
         Notify();
         try
         {
             var summary = await Task.Run(() => send(link), link);
             Failure = summary.Failure;
+            // Games added, or the connection is back.
+            if (summary.New + summary.Existing > 0 || (wasFailing && summary.Failure is null))
+            {
+                Library.Invalidate();
+            }
+
             switch (summary.Failure)
             {
                 case ApiFailure.Unauthorized:
@@ -555,6 +633,18 @@ public sealed class AppSession : IDisposable
         Failure = null;
         Background.Activate(_link.Token);
         RunApart(Background.RunAsync);
+        Library.Activate(_link.Token);
+        RunApart(Library.RefreshAsync);
+    }
+
+    // The site no longer takes the key with which something was read. A link made meanwhile has another.
+    private async Task RefuseKeyAsync(CancellationToken link)
+    {
+        if (IsLinked && link == _link.Token)
+        {
+            LoseLink();
+            await ForgetKeyAsync();
+        }
     }
 
     private void LoseLink()
@@ -573,7 +663,17 @@ public sealed class AppSession : IDisposable
         Failure = null;
         _delay.Reset();
         _link.Cancel();
+        ForgetAccount();
         Notify();
+    }
+
+    // What was read of the account does not stay for who comes next.
+    private void ForgetAccount()
+    {
+        if (!(Library.Clear() & _parts.ClearImages()))
+        {
+            Report(SessionProblem.Storage);
+        }
     }
 
     private async Task ForgetKeyAsync()

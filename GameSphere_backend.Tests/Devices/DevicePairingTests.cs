@@ -62,6 +62,23 @@ public sealed class DevicePairingTests(PostgreSqlFixture database) : DeviceTestB
         Assert.Contains(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token))), stored);
     }
 
+    /// <summary>The app shows who the PC belongs to. Nobody else needs it, so the list of PCs stays as it was.</summary>
+    [Fact]
+    public async Task The_pc_reads_only_the_name_of_its_account_and_the_list_of_pcs_does_not_change()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var key = await PairAsync(owner);
+
+        var current = await ReadAsync(await AsDeviceAsync(key, HttpMethod.Get, "/api/devices/current"));
+        var account = current.GetProperty("account");
+        Assert.Equal(["firstName", "lastName"], account.EnumerateObject().Select(property => property.Name).Order());
+        Assert.Equal(owner.FirstName, account.GetProperty("firstName").GetString());
+        Assert.Equal(owner.LastName, account.GetProperty("lastName").GetString());
+        var listed = Assert.Single((await ReadAsync(await SendAsync(owner, HttpMethod.Get, "/api/devices"))).EnumerateArray());
+        Assert.Equal(
+            ["createdAt", "id", "lastUsedAt", "name", "platform"], listed.EnumerateObject().Select(property => property.Name).Order());
+    }
+
     private async Task<string> StoredTextAsync()
     {
         await using var context = CreateContext();

@@ -23,6 +23,7 @@ public sealed class GameFinder(IReadOnlyList<IGameSource> sources, IErrorLog log
             new RockstarSource(log, registry),
             new RiotSource(log),
             new FolderSource(log),
+            new LooseGameSource(log, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
         ], log);
     }
 

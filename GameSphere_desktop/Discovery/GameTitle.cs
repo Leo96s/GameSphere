@@ -52,6 +52,6 @@ internal static class GameTitle
         => rune.Value != 0xFFFD && rune.Value is not (>= 0xFDD0 and <= 0xFDEF) && (rune.Value & 0xFFFE) != 0xFFFE;
 
     // These reorder the text around them, so a title could disguise what is written next to it.
-    private static bool IsDirectionControl(int value)
+    internal static bool IsDirectionControl(int value)
         => value is 0x061C or 0x200E or 0x200F or (>= 0x202A and <= 0x202E) or (>= 0x2066 and <= 0x2069);
 }

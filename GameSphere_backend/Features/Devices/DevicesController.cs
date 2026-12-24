@@ -54,7 +54,7 @@ public sealed class DevicesController(DevicePairingService pairings, DeviceServi
     [AllowDevice]
     [Authorize(AuthenticationSchemes = DeviceAuthentication.Scheme, Policy = ActiveUserRequirement.PolicyName)]
     public async Task<IActionResult> Current(CancellationToken cancellationToken) =>
-        ToActionResult(await devices.GetAsync(CurrentUserId, CurrentDeviceId, cancellationToken));
+        ToActionResult(await devices.GetCurrentAsync(CurrentUserId, CurrentDeviceId, cancellationToken));
 
     [HttpDelete("current")]
     [AllowDevice]

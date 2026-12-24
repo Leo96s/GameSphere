@@ -1,3 +1,4 @@
+using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Sync;
 
@@ -21,6 +22,13 @@ public sealed class SkippedViewModel(LocalGame game, Texts texts, Func<Task> ask
 
     public string AskAgainName { get; } = texts.With(TextKey.AskAgainName, game.Title);
 
+    /// <summary>For a folder that the person said is not a game.</summary>
+    public string? Reason { get; } = game is { Store: GameStore.Folder, IsValidated: false, IsDecided: false }
+        ? texts[TextKey.NotAGame]
+        : null;
+
+    public bool HasReason => Reason is not null;
+
     public AsyncCommand AskAgainCommand { get; } = new(askAgain);
 }
 
@@ -32,15 +40,19 @@ public sealed class PreferencesViewModel : ObservableObject
     private readonly Announcer _announcer;
     private readonly Action<DialogViewModel> _ask;
     private readonly Action _unlinked;
+    private readonly Action _validate;
     private string? _unlinkError;
     private IReadOnlyList<LocalGame> _skipped = [];
     private Language? _shownIn;
 
     /// <param name="ask">Shows a question over the window.</param>
     /// <param name="unlinked">The PC is no longer linked.</param>
+    /// <param name="validate">Shows the folders that wait to be validated.</param>
     public PreferencesViewModel(
-        AppSession session, Texts texts, IDesktop desktop, Announcer announcer, Action<DialogViewModel> ask, Action unlinked)
+        AppSession session, Texts texts, IDesktop desktop, Announcer announcer, Action<DialogViewModel> ask, Action unlinked,
+        Action validate)
     {
+        _validate = validate;
         (_session, _texts, _desktop, _announcer, _ask, _unlinked) = (session, texts, desktop, announcer, ask, unlinked);
         Language = new LanguageViewModel(session, texts);
         AddFolderCommand = new AsyncCommand(AddFolderAsync, () => IsIdle);
@@ -178,6 +190,13 @@ public sealed class PreferencesViewModel : ObservableObject
     private async Task AskAgainAsync(Guid game)
     {
         await _session.AskAgainAsync(game);
+        if (_session.ToValidate.Any(found => found.Id == game))
+        {
+            _validate();
+            _announcer.Say(_texts[TextKey.AskAgainValidate]);
+            return;
+        }
+
         _announcer.Say(_texts[TextKey.AskAgainDone]);
     }
 }

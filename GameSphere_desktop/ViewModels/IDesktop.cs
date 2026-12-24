@@ -8,6 +8,10 @@ public interface IDesktop
 
     Task CopyAsync(string text);
 
+    /// <summary>Shows a folder in the file manager.</summary>
+    /// <exception cref="IOException">The folder is gone, or nothing showed it.</exception>
+    Task OpenFolderAsync(string path);
+
     /// <summary>The folder that the person chose, or null.</summary>
     Task<string?> PickFolderAsync(string title);
 

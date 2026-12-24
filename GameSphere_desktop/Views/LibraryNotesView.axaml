@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.LibraryNotesView" x:DataType="vm:LibraryViewModel">
+  <Border Classes="note" IsVisible="{Binding HasNote}">
+    <DockPanel HorizontalSpacing="12">
+      <Panel DockPanel.Dock="Left">
+        <c:Icon Classes="warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsNoteWarning}" />
+        <c:Icon Classes="link" Data="{StaticResource IconInfo}" IsVisible="{Binding IsNoteInfo}" />
+        <c:Icon Classes="link" Data="{StaticResource IconSearch}" IsVisible="{Binding IsNoteSearch}" />
+      </Panel>
+      <Button DockPanel.Dock="Right" Classes="sm" Content="{Binding NoteAction}" Command="{Binding NoteCommand}" />
+      <TextBlock Text="{Binding NoteText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
+  </Border>
+</UserControl>

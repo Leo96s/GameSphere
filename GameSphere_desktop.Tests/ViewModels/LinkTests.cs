@@ -339,7 +339,7 @@ public sealed class LinkTests
         desk.Link.NotNowCommand.Execute(null);
 
         Assert.Same(desk.Main.Library, desk.Main.Screen);
-        Assert.Equal("Ainda não procurámos jogos", desk.Main.Library.EmptyTitle);
+        Assert.Equal("O primeiro cartão entra aqui", desk.Main.Library.EmptyTitle);
         Assert.Empty(desk.Finder.Calls);
     }
 }

@@ -31,6 +31,15 @@ public sealed class AppParts
     /// <summary>The file of a cover, or null when there is none.</summary>
     public required Func<string, CancellationToken, Task<string?>> GetCover { get; init; }
 
+    /// <summary>The file of the icon of a Steam achievement, or null when there is none.</summary>
+    public required Func<string, CancellationToken, Task<string?>> GetIcon { get; init; }
+
+    /// <summary>Deletes the covers and the icons kept in this PC. False when something stayed.</summary>
+    public required Func<bool> ClearImages { get; init; }
+
+    /// <summary>What was last read of the account.</summary>
+    public required LibraryCache Cache { get; init; }
+
     public required TimeProvider Clock { get; init; }
 
     public required IErrorLog Log { get; init; }

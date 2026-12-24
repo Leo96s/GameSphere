@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.AccountView" x:DataType="vm:AccountViewModel">
+  <Button Name="open" Classes="sm account" AutomationProperties.Name="{Binding Label}">
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Border Classes="avatar">
+        <Panel>
+          <TextBlock Classes="label" Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <c:Icon Data="{StaticResource IconUser}" IsVisible="{Binding !HasData}" />
+        </Panel>
+      </Border>
+      <StackPanel Classes="level" Spacing="3" VerticalAlignment="Center" IsVisible="{Binding HasData}">
+        <TextBlock Classes="xs" Text="{Binding Level}" TextWrapping="NoWrap" />
+        <c:BlockBar Blocks="5" Ratio="{Binding Ratio}" Height="9" HorizontalAlignment="Stretch" />
+      </StackPanel>
+    </StackPanel>
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedRight">
+        <StackPanel Width="282" Spacing="8">
+          <Border Classes="who">
+            <StackPanel Spacing="12">
+              <DockPanel HorizontalSpacing="12">
+                <Border DockPanel.Dock="Left" Classes="avatar" VerticalAlignment="Center">
+                  <TextBlock Classes="label" Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Classes="h3" Text="{Binding Name}" />
+                  <TextBlock Classes="hint" Text="{Binding Level}" IsVisible="{Binding HasData}" />
+                </StackPanel>
+              </DockPanel>
+              <StackPanel Spacing="8" IsVisible="{Binding HasData}">
+                <c:BlockBar Ratio="{Binding Ratio}" Height="18" HorizontalAlignment="Stretch" />
+                <TextBlock Classes="hint" Text="{Binding Xp}" />
+              </StackPanel>
+              <TextBlock Classes="hint" Text="{Binding OldText}" IsVisible="{Binding IsOld}" />
+            </StackPanel>
+          </Border>
+          <Button Classes="menu" c:Look.Icon="{StaticResource IconUser}" Content="{l:Text SeeProfile}" Command="{Binding ProfileCommand}"
+                  Click="OnChosen" />
+          <Button Classes="menu" c:Look.Icon="{StaticResource IconLogout}" Content="{l:Text Unlink}" Command="{Binding UnlinkCommand}"
+                  Click="OnChosen" />
+        </StackPanel>
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

@@ -38,13 +38,24 @@ public sealed class MainViewModel : ObservableObject
         Announcer = new Announcer(clock, onUi);
         var doubts = new DoubtsViewModel(session, texts, Announcer);
         Link = new LinkViewModel(session, texts, desktop, Announcer, log, pcName, StartFirstImport, OpenWithoutSearching);
-        FirstImport = new FirstImportViewModel(session, texts, desktop, doubts, AfterStop, OpenLibrary);
-        Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog);
-        Preferences = new PreferencesViewModel(session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false));
+        FirstImport = new FirstImportViewModel(session, texts, desktop, doubts, AfterStop, OpenLibrary, ShowValidate);
+        Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog, ShowValidate);
+        Preferences = new PreferencesViewModel(
+            session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false), ShowValidate);
+        Preferences.PropertyChanged += ShowUnlinkError;
+        Account = new AccountViewModel(session, texts, Announcer, AskToUnlink);
+        Achievements = new AchievementsViewModel(session, texts, OpenLibrary);
+        Validate = new ValidateViewModel(session, texts, desktop, Announcer, doubts, OpenLibrary);
         TogglePauseCommand = new Command(TogglePause);
         ChooseSavesCommand = new Command(ChooseSaves);
         ConfirmDialogCommand = new AsyncCommand(ConfirmDialogAsync);
         CancelDialogCommand = new Command(() => Dialog = null);
+        // Choosing the section that is already marked changes nothing by itself.
+        ShowLibraryCommand = new Command(() =>
+        {
+            Library.Close();
+            OpenLibrary();
+        });
         DismissProblemCommand = new Command(session.DismissProblem);
         SearchCommand = new AsyncCommand(SearchFromTrayAsync, () => session.IsLinked && session.Work == SessionWork.None);
         OpenSiteCommand = new AsyncCommand(OpenSiteAsync);
@@ -74,9 +85,18 @@ public sealed class MainViewModel : ObservableObject
 
     public PreferencesViewModel Preferences { get; }
 
+    public AccountViewModel Account { get; }
+
+    public AchievementsViewModel Achievements { get; }
+
+    public ValidateViewModel Validate { get; }
+
     public AsyncCommand ConfirmDialogCommand { get; }
 
     public Command CancelDialogCommand { get; }
+
+    /// <summary>The section of the library at the top: always back to the cards.</summary>
+    public Command ShowLibraryCommand { get; }
 
     public Command DismissProblemCommand { get; }
 
@@ -136,21 +156,35 @@ public sealed class MainViewModel : ObservableObject
             {
                 Raise(nameof(ShowsTabs));
                 Raise(nameof(IsLibrary));
+                Raise(nameof(IsAchievements));
                 Raise(nameof(IsPreferences));
             }
         }
     }
 
-    public bool ShowsTabs => Screen == Library || Screen == Preferences;
+    public bool ShowsTabs => Screen == Library || Screen == Achievements || Screen == Preferences || Screen == Validate;
 
     public bool IsLibrary
     {
-        get => Screen == Library;
+        // Validating is part of the library.
+        get => Screen == Library || Screen == Validate;
+        set
+        {
+            if (value && Screen != Validate)
+            {
+                Screen = Library;
+            }
+        }
+    }
+
+    public bool IsAchievements
+    {
+        get => Screen == Achievements;
         set
         {
             if (value)
             {
-                Screen = Library;
+                ShowAchievements();
             }
         }
     }
@@ -204,6 +238,24 @@ public sealed class MainViewModel : ObservableObject
             default:
                 ShowLink(wasLost: false);
                 break;
+        }
+    }
+
+    public void ShowAchievements() => Screen = Achievements;
+
+    /// <summary>The window is in front again. The person may have changed something on the site.</summary>
+    public void ComeBack() => _session.Library.RefreshIfOld();
+
+    public void ShowValidate() => Screen = Validate;
+
+    // From any screen. When it cannot be done, the reason shows in the preferences.
+    private void AskToUnlink() => Preferences.UnlinkCommand.Execute(null);
+
+    private void ShowUnlinkError(object? sender, PropertyChangedEventArgs change)
+    {
+        if (change.PropertyName == nameof(PreferencesViewModel.UnlinkError) && Preferences.UnlinkError is not null)
+        {
+            Screen = Preferences;
         }
     }
 

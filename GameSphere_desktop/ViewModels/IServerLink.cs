@@ -10,6 +10,9 @@ public interface IServerLink : IDisposable
     /// <exception cref="KeyStoreException">The system did not give the key.</exception>
     Task<bool> LoadKeyAsync();
 
+    /// <summary>What is read of the account, with the key of this PC.</summary>
+    ILibrarySite Library { get; }
+
     /// <exception cref="ApiException">The code could not be asked for.</exception>
     Task<PairingOutcome> PairAsync(string pcName, Action<PairingCode> show, CancellationToken cancellationToken);
 
@@ -51,6 +54,8 @@ public sealed class ServerLink : IServerLink
         _importer = new LibraryImporter(_api, state, _key, log);
         _sender = new OutboxSender(_api, state, outbox, _key, log);
     }
+
+    public ILibrarySite Library => _api;
 
     public async Task<bool> LoadKeyAsync() => await _key.LoadAsync() is not null;
 
