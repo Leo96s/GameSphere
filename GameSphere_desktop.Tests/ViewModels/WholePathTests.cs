@@ -1,7 +1,9 @@
 using Avalonia.Headless.XUnit;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tests.Saves;
 using GameSphere_desktop.Tests.Sync;
+using GameSphere_desktop.Tests.Tracking;
 using GameSphere_desktop.ViewModels;
 
 namespace GameSphere_desktop.Tests.ViewModels;
@@ -28,12 +30,16 @@ public sealed class WholePathTests
             _ => null,
         };
         var state = new LocalState(data.Folder, log);
+        var outbox = new Outbox(data.Folder, log);
         using var session = new AppSession(new AppParts
         {
             State = state,
+            Outbox = outbox,
+            Programs = new FakePrograms(),
+            SaveFolders = new FakeSaveFolders(),
             Places = new FakePlaces(TestDesk.Home),
             Find = finder.FindAsync,
-            Connect = (address, open) => new ServerLink(address, site.Handler, keys, state, open, site.Clock, log),
+            Connect = (address, open) => new ServerLink(address, site.Handler, keys, state, outbox, open, site.Clock, log),
             OpenBrowser = desktop.OpenAsync,
             GetCover = (_, _) => Task.FromResult<string?>(null),
             Clock = new ManualClock { SkipsWaits = false },

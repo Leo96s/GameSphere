@@ -7,9 +7,10 @@ namespace GameSphere_desktop.Sync;
 /// <param name="Folders">The folders that the person added to the search.</param>
 /// <param name="TrayNoticeShown">The person already knows that closing the window leaves the app in the tray.</param>
 /// <param name="HasSearched">A first search was already made, so the app can search by itself.</param>
+/// <param name="NoticesOff">The person does not want notices after playing. Off by default, so an old file keeps them.</param>
 public sealed record AppSettings(
     string? Language, [property: JsonConverter(typeof(ServerAddressConverter))] ServerAddress Address, IReadOnlyList<string> Folders,
-    bool TrayNoticeShown = false, bool HasSearched = false)
+    bool TrayNoticeShown = false, bool HasSearched = false, bool NoticesOff = false)
 {
     public static AppSettings Default { get; } = new(null, ServerAddress.Default, []);
 }

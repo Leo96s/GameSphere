@@ -8,11 +8,15 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
+using GameSphere_desktop.Notices;
+using GameSphere_desktop.Saves;
 using GameSphere_desktop.Storage;
 using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tracking;
 using GameSphere_desktop.ViewModels;
 using GameSphere_desktop.Views;
 using GameSphere_desktop.Views.Controls;
+using Tmds.DBus.Protocol;
 
 namespace GameSphere_desktop;
 
@@ -22,6 +26,7 @@ public partial class App : Application
     private IErrorLog? _log;
     private AppSession? _session;
     private MainViewModel? _main;
+    private NoticeBoard? _notices;
 
     /// <summary>How the app was started. Null in a preview, which only needs the styles.</summary>
     internal StartOptions? Options { get; init; }
@@ -35,7 +40,11 @@ public partial class App : Application
         if (Options is { } options && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            desktop.Exit += (_, _) => _session?.Dispose();
+            desktop.Exit += (_, _) =>
+            {
+                _notices?.Dispose();
+                _session?.Dispose();
+            };
             Dispatcher.UIThread.UnhandledException += (_, error) =>
             {
                 Note("Window", error.Exception);
@@ -67,11 +76,13 @@ public partial class App : Application
     {
         DataFolder folder;
         LocalState state;
+        Outbox outbox;
         try
         {
             folder = options.OpenFolder();
             _log = new FileErrorLog(folder, TimeProvider.System);
             state = new LocalState(folder, _log);
+            outbox = new Outbox(folder, _log);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -92,24 +103,29 @@ public partial class App : Application
             Texts.Shared.Language = Texts.Choose(language);
         }
 
-        ShowMain(desktop, options, folder, state, _log);
+        ShowMain(desktop, options, folder, state, outbox, _log);
     }
 
     private async void ShowMain(
-        IClassicDesktopStyleApplicationLifetime desktop, StartOptions options, DataFolder folder, LocalState state, IErrorLog log)
+        IClassicDesktopStyleApplicationLifetime desktop, StartOptions options, DataFolder folder, LocalState state, Outbox outbox,
+        IErrorLog log)
     {
         var clock = TimeProvider.System;
         var window = new MainWindow();
         var system = new WindowDesktop(window);
         var keys = options.HasOwnFolder ? options.KeysOfFolder(folder, log) : KeyStores.Create(folder, log);
         var covers = new CoverCache(folder, HttpHandlers.ForCovers(), clock, log);
+        var places = new SystemPlaces(log);
         _session = new AppSession(new AppParts
         {
             State = state,
-            Places = new SystemPlaces(log),
+            Outbox = outbox,
+            Programs = new SystemPrograms(),
+            SaveFolders = new SystemSaveFolders(places, () => state.Settings.Folders, UserFolders.Current(), log),
+            Places = places,
             Find = GameFinder.CreateDefault(log).FindAsync,
             Connect = (address, openBrowser) =>
-                new ServerLink(address, HttpHandlers.ForServer(address), keys, state, openBrowser, clock, log),
+                new ServerLink(address, HttpHandlers.ForServer(address), keys, state, outbox, openBrowser, clock, log),
             OpenBrowser = system.OpenAsync,
             GetCover = covers.GetAsync,
             Clock = clock,
@@ -118,6 +134,14 @@ public partial class App : Application
         });
         _main = new MainViewModel(_session, Texts.Shared, system, clock, log, OnUi, Environment.MachineName);
         window.DataContext = _main;
+        INotifier notifier = OperatingSystem.IsWindows()
+            ? new WindowNotifier(Texts.Shared, clock, notice =>
+            {
+                window.BringToFront();
+                _main.OpenNotice(notice);
+            })
+            : new LinuxNotifier(DBusAddress.Session, log);
+        _notices = NoticeBoard.Follow(_session, Texts.Shared, clock, notifier, log, OnUi);
         window.CloseRequested += async () => _main.CloseWindow(await DesktopFeatures.HasTrayAsync(log));
         AddTray(desktop, window, _main);
         Instance?.Listen(() => OnUi(window.BringToFront), log);
@@ -128,37 +152,68 @@ public partial class App : Application
 
     private void AddTray(IClassicDesktopStyleApplicationLifetime desktop, MainWindow window, MainViewModel main)
     {
-        var texts = Texts.Shared;
-        var open = new NativeMenuItem { Command = new Command(window.BringToFront) };
-        var search = new NativeMenuItem { Command = main.SearchCommand };
-        var site = new NativeMenuItem { Command = main.OpenSiteCommand };
-        var quit = new NativeMenuItem
+        var open = new Command(window.BringToFront);
+        var saves = new Command(() =>
         {
-            Command = new Command(() =>
+            window.BringToFront();
+            main.ChooseSavesCommand.Execute(null);
+        });
+        var quit = new Command(() =>
+        {
+            _session?.Dispose();
+            desktop.Shutdown();
+        });
+        var menu = new NativeMenu();
+        IReadOnlyList<TrayEntry> shown = [];
+        Fill();
+        main.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(MainViewModel.TrayEntries))
             {
-                _session?.Dispose();
-                desktop.Shutdown();
-            }),
+                Fill();
+            }
         };
-        Translate();
-        texts.PropertyChanged += (_, _) => Translate();
         TrayIcon.SetIcons(this,
         [
             new TrayIcon
             {
                 Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://GameSphere/Assets/icon.png"))),
                 ToolTipText = "GameSphere",
-                Command = open.Command,
-                Menu = [open, search, site, new NativeMenuItemSeparator(), quit],
+                Command = open,
+                Menu = menu,
             },
         ]);
 
-        void Translate()
+        void Fill()
         {
-            open.Header = texts[TextKey.TrayOpen];
-            search.Header = texts[TextKey.FindGames];
-            site.Header = texts[TextKey.OpenSite];
-            quit.Header = texts[TextKey.Quit];
+            var entries = main.TrayEntries;
+            if (entries.SequenceEqual(shown))
+            {
+                return;
+            }
+
+            shown = entries;
+            menu.Items.Clear();
+            foreach (var entry in entries)
+            {
+                menu.Items.Add(entry.Action switch
+                {
+                    TrayAction.Separator => new NativeMenuItemSeparator(),
+                    TrayAction.Status => new NativeMenuItem(entry.Text) { IsEnabled = false },
+                    _ => new NativeMenuItem(entry.Text)
+                    {
+                        Command = entry.Action switch
+                        {
+                            TrayAction.ChooseSaves => saves,
+                            TrayAction.Open => open,
+                            TrayAction.Search => main.SearchCommand,
+                            TrayAction.Site => main.OpenSiteCommand,
+                            TrayAction.Pause => main.TogglePauseCommand,
+                            _ => quit,
+                        },
+                    },
+                });
+            }
         }
     }
 

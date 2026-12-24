@@ -2,6 +2,7 @@ using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Shared;
+using GameSphere_backend.Features.Steam;
 using GameSphere_backend.ServicesResponses;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,9 @@ namespace GameSphere_backend.Features.PlaySessions;
 /// Adds the time played in a PC to the hours of a game. The same time never counts twice, not even when
 /// Steam or typed hours may already have it: in case of doubt, less is counted.
 /// </summary>
-public sealed class PlaySessionService(AppDbContext context, LibraryService library, HourAchievements hourAchievements, TimeProvider clock)
+public sealed class PlaySessionService(
+    AppDbContext context, LibraryService library, HourAchievements hourAchievements, SteamAchievementsSignal achievements,
+    TimeProvider clock)
 {
     private static readonly TimeSpan OldestStart = TimeSpan.FromDays(90);
     // The clock of a PC is not exact.
@@ -42,8 +45,9 @@ public sealed class PlaySessionService(AppDbContext context, LibraryService libr
 
         var before = await EarnedHours(gameId).Select(earned => earned.GameAchievementId).ToListAsync(cancellationToken);
         var app = entry.PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Pc) ?? StartAppTime(entry, now);
+        var isNewTime = minutes > (session?.Minutes ?? 0);
         // The hours that the person typed stay chosen until the app sees new time.
-        if (minutes > (session?.Minutes ?? 0) && entry.SelectedPlayTimeSource is PlayTimeSource.Manual or PlayTimeSource.File)
+        if (isNewTime && entry.SelectedPlayTimeSource is PlayTimeSource.Manual or PlayTimeSource.File)
         {
             entry.SelectedPlayTimeSource = PlayTimeSource.Pc;
         }
@@ -63,6 +67,14 @@ public sealed class PlaySessionService(AppDbContext context, LibraryService libr
             entry.SetPlayTime(PlayTimeSource.Pc, total, now);
         }
 
+        // The game was played, so Steam may have new achievements of it.
+        var readsAchievements = isNewTime && entry.SteamAppId is not null
+            && await context.SteamAccounts.AnyAsync(account => account.UserId == userId, cancellationToken);
+        if (readsAchievements)
+        {
+            entry.SteamAchievementsDueAt = SteamAchievementReader.AfterPlaying(entry.SteamAchievementsDueAt, now);
+        }
+
         entry.UpdatedAt = now;
         await context.SaveChangesAsync(cancellationToken);
         await hourAchievements.SyncAsync(entry.Id, cancellationToken);
@@ -72,6 +84,11 @@ public sealed class PlaySessionService(AppDbContext context, LibraryService libr
             .Select(earned => new { earned.GameAchievement, earned.EarnedAt })
             .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        if (readsAchievements)
+        {
+            achievements.Raise();
+        }
+
         return FeatureResponse.Ok(new PlaySessionDto(
             LibraryEntryDto.From(entry).PlayTime,
             unlocked.Select(earned => AchievementDto.From(earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt)).ToList()));

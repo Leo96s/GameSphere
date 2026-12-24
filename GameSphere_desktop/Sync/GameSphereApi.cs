@@ -20,6 +20,7 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
     private const int MaxUrlLength = 500;
     private const int MaxCandidates = 5;
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan UploadTimeLimit = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(60);
     private readonly HttpClient _client = new(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
 
@@ -56,6 +57,26 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         await SendAsync<List<ImportedGame>>(HttpMethod.Post, "/api/library/installed/import", new { games }, CurrentKey(), Repeat.Always,
             answer => answer.Count == games.Count && answer.All(game => game is { GameId: > 0 }), cancellationToken);
 
+    /// <summary>The whole time of a session until now. Sending it again changes nothing.</summary>
+    public Task<SessionAnswer> ReportSessionAsync(
+        int gameId, Guid session, DateTimeOffset startedAt, int minutes, CancellationToken cancellationToken) =>
+        SendAsync<SessionAnswer>(HttpMethod.Put, $"/api/library/{gameId}/sessions/{session}", new { startedAt, minutes }, CurrentKey(),
+            Repeat.Always, answer => IsValid(answer.Unlocked) && answer.PlayTime?.Minutes is null or >= 0, cancellationToken);
+
+    /// <param name="fileName">Only the name, without folders.</param>
+    public Task<UploadedSave> UploadSaveAsync(int gameId, string fileName, byte[] content, CancellationToken cancellationToken) =>
+        SendAsync<UploadedSave>(HttpMethod.Post, $"/api/library/{gameId}/saves", () =>
+            {
+                var file = new ByteArrayContent(content);
+                file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                return new MultipartFormDataContent { { file, "file", fileName } };
+            },
+            UploadTimeLimit, CurrentKey(), Repeat.IfNeverSent, answer => IsValid(answer.Unlocked), cancellationToken);
+
+    public async Task<IReadOnlyList<ServerSave>> SavesAsync(int gameId, CancellationToken cancellationToken) =>
+        await SendAsync<List<ServerSave>>(HttpMethod.Get, $"/api/library/{gameId}/saves", null, CurrentKey(), Repeat.Always,
+            answer => answer.All(save => save is { FileName: not null }), cancellationToken);
+
     /// <summary>Asks if this PC is still linked.</summary>
     public Task<LinkedPc> CheckAsync(CancellationToken cancellationToken) =>
         SendAsync<LinkedPc>(HttpMethod.Get, "/api/devices/current", null, CurrentKey(), Repeat.Always,
@@ -80,11 +101,17 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
 
     private static string Usable(string? found) => DeviceKey.IsValid(found) ? found : throw new ApiException(ApiFailure.Unauthorized);
 
-    private async Task<T> SendAsync<T>(
+    private Task<T> SendAsync<T>(
         HttpMethod method, string path, object? body, string? usedKey, Repeat repeat, Func<T, bool> isValid, CancellationToken cancellationToken)
+        where T : class =>
+        SendAsync(method, path, Json(body), TimeLimit, usedKey, repeat, isValid, cancellationToken);
+
+    private async Task<T> SendAsync<T>(
+        HttpMethod method, string path, Func<HttpContent?> body, TimeSpan timeLimit, string? usedKey, Repeat repeat, Func<T, bool> isValid,
+        CancellationToken cancellationToken)
         where T : class
     {
-        var content = await SendAsync(method, path, body, usedKey, repeat, cancellationToken);
+        var content = await SendAsync(method, path, body, timeLimit, usedKey, repeat, cancellationToken);
         try
         {
             return JsonSerializer.Deserialize<T>(content, JsonSerializerOptions.Web) is { } answer && isValid(answer)
@@ -97,15 +124,23 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         }
     }
 
+    private Task<byte[]> SendAsync(
+        HttpMethod method, string path, object? body, string? usedKey, Repeat repeat, CancellationToken cancellationToken) =>
+        SendAsync(method, path, Json(body), TimeLimit, usedKey, repeat, cancellationToken);
+
+    private static Func<HttpContent?> Json(object? body) =>
+        () => body is null ? null : JsonContent.Create(body, options: JsonSerializerOptions.Web);
+
     private async Task<byte[]> SendAsync(
-        HttpMethod method, string path, object? body, string? usedKey, Repeat repeat, CancellationToken cancellationToken)
+        HttpMethod method, string path, Func<HttpContent?> body, TimeSpan timeLimit, string? usedKey, Repeat repeat,
+        CancellationToken cancellationToken)
     {
         for (var repeats = 0; ; repeats++)
         {
             TimeSpan wait;
             try
             {
-                return await SendOnceAsync(method, path, body, usedKey, cancellationToken);
+                return await SendOnceAsync(method, path, body(), timeLimit, usedKey, cancellationToken);
             }
             catch (ApiException exception) when (repeats < MaxRepeats && CanRepeat(exception, repeat))
             {
@@ -123,12 +158,13 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         _ => false,
     };
 
-    private async Task<byte[]> SendOnceAsync(HttpMethod method, string path, object? body, string? usedKey, CancellationToken cancellationToken)
+    private async Task<byte[]> SendOnceAsync(
+        HttpMethod method, string path, HttpContent? body, TimeSpan timeLimit, string? usedKey, CancellationToken cancellationToken)
     {
-        using var limit = new CancellationTokenSource(TimeLimit, clock);
+        using var limit = new CancellationTokenSource(timeLimit, clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
         using var request = new HttpRequestMessage(method, new Uri(address.Uri, path));
-        request.Content = body is null ? null : JsonContent.Create(body, options: JsonSerializerOptions.Web);
+        request.Content = body;
         if (usedKey is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Device", usedKey);
@@ -207,6 +243,9 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
     private static bool IsValid(CatalogMatch? match) =>
         match is { CatalogId: > 0, Title.Length: > 0 and <= MaxTextLength, ReleaseYear: null or (> 0 and < 10000) }
         && (match.CoverUrl is null || match.CoverUrl.Length <= MaxUrlLength);
+
+    private static bool IsValid(IReadOnlyList<UnlockedAchievement>? unlocked) =>
+        unlocked is not null && unlocked.All(found => found is { Id: > 0, Xp: >= 0 });
 
     private static bool IsText(string? text) => text is { Length: > 0 and <= MaxTextLength } && !text.Any(char.IsControl);
 

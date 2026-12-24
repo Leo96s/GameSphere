@@ -41,7 +41,9 @@ public sealed class SearchTests
         desk.Finder.Finish();
         await TestDesk.Until(() => import.Step == ImportStep.Result);
         Assert.Equal("2 jogos novos na biblioteca", import.Title);
-        Assert.Equal("Nenhum save foi enviado. O primeiro de cada jogo és tu que o escolhes.", import.Body);
+        Assert.Equal(
+            "Nenhum save foi enviado nesta procura. Depois de jogares com a app aberta, enviamos o save quando é claro qual é, ou perguntamos.",
+            import.Body);
         Assert.True(import.IsDone);
     }
 

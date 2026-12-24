@@ -37,6 +37,11 @@ internal sealed class ManualClock : TimeProvider
         }
     }
 
+    // The monotonic time moves with the other one.
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    public override long GetTimestamp() => GetUtcNow().UtcTicks;
+
     public void Advance(TimeSpan time)
     {
         List<ManualTimer> due;

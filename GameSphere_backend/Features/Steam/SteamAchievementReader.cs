@@ -37,6 +37,22 @@ public sealed class SteamAchievementReader(
         dueAt > now + SteamAchievementSets.MaxAge - AskAgainAfter
         || (dueAt > now + RetryAfter - AskAgainAfter && dueAt <= now + RetryAfter);
 
+    /// <summary>
+    /// When to read a game that was just played: now, or 10 minutes after it was last read or tried. A reading that is
+    /// already waiting is not put off, because the PC app reports a long session every few minutes.
+    /// </summary>
+    internal static DateTime AfterPlaying(DateTime? dueAt, DateTime now)
+    {
+        if (dueAt is not { } due || (due > now + AskAgainAfter && !IsRecent(due, now)))
+        {
+            return now;
+        }
+
+        var next = due <= now + AskAgainAfter ? due
+            : due - (due > now + RetryAfter ? SteamAchievementSets.MaxAge : RetryAfter) + AskAgainAfter;
+        return next > now ? next : now;
+    }
+
     /// <summary>One round over the games of every user. One user failing does not stop the others.</summary>
     /// <returns>True when the round was full and no user failed, so the next one can start at once.</returns>
     public async Task<bool> ReadDueAsync(CancellationToken cancellationToken)

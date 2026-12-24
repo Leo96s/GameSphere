@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Saves;
 using GameSphere_desktop.Storage;
 
 namespace GameSphere_desktop.Sync;
@@ -110,10 +111,14 @@ public sealed class LocalState
         }
     }
 
-    /// <summary>After linking again, everything is sent again, because the account can be another one.</summary>
+    /// <summary>
+    /// After linking again, everything is sent again, because the account can be another one. The chosen saves stay.
+    /// </summary>
     public void ForgetLibrary() => Change(
-        game => game.Status == LocalGameStatus.InLibrary,
-        game => game with { Status = LocalGameStatus.Waiting, GameId = null, IsNew = null });
+        _ => true,
+        game => (game.Status == LocalGameStatus.InLibrary
+            ? game with { Status = LocalGameStatus.Waiting, GameId = null, IsNew = null }
+            : game) with { SaveHash = null, SaveSentAt = null, SessionRefusal = null, SaveRefusal = null });
 
     /// <summary>Changes one game from what it is now, which can be newer than what the caller read.</summary>
     internal void Update(Guid id, Func<LocalGame, LocalGame> change) => Change(game => game.Id == id, change);
@@ -129,7 +134,9 @@ public sealed class LocalState
     // A file edited by hand can have nulls where the types say there are none.
     private static bool IsWhole(LocalGame? game) =>
         game is { Title: not null, Path: not null, Candidates: not null } && game.Id != Guid.Empty
-        && game.Candidates.All(candidate => candidate is { Title: not null });
+        && game.Candidates.All(candidate => candidate is { Title: not null })
+        && game.SaveChoice is null or { Kind: SaveChoiceKind.None } or { Path: not null }
+        && (game.SaveQuestion?.All(candidate => candidate is { Path: not null }) ?? true);
 
     private sealed record StateFile(int Version, AppSettings? Settings, IReadOnlyList<LocalGame>? Games);
 }

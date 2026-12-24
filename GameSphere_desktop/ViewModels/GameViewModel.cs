@@ -4,6 +4,19 @@ using GameSphere_desktop.Sync;
 
 namespace GameSphere_desktop.ViewModels;
 
+/// <summary>What the background work knows of a game. <see cref="None"/> leaves what the import knows.</summary>
+public enum GameActivity
+{
+    None,
+    Playing,
+    /// <summary>Closed, and its save is still being looked for.</summary>
+    Checking,
+    ToChoose,
+    Queued,
+    Refused,
+    UpToDate,
+}
+
 /// <summary>A game as a memory card and as a line of the list.</summary>
 public sealed class GameViewModel : ObservableObject
 {
@@ -61,13 +74,37 @@ public sealed class GameViewModel : ObservableObject
 
     public string HoursFound => _minutes is { } minutes ? _texts.Hours(minutes) : _texts[TextKey.HoursNotHere];
 
-    public string State => _texts[Game?.Status switch
+    /// <summary>Only the list of the library sets it.</summary>
+    public GameActivity Activity { get; private set; }
+
+    public string State => _texts[Activity switch
     {
-        LocalGameStatus.InLibrary => TextKey.InLibrary,
-        LocalGameStatus.ToConfirm => TextKey.ToConfirm,
-        LocalGameStatus.Skipped => TextKey.NotAdded,
-        _ => TextKey.Waiting,
+        GameActivity.Playing => TextKey.StatePlaying,
+        GameActivity.Checking => TextKey.StateChecking,
+        GameActivity.ToChoose => TextKey.StateToChoose,
+        GameActivity.Queued => TextKey.StateQueued,
+        GameActivity.Refused => Game is { SaveRefusal: null, SessionRefusal: GameDetailViewModel.SessionInvalid }
+            ? TextKey.StateHoursRefused
+            : TextKey.StateRefused,
+        GameActivity.UpToDate => TextKey.StateUpToDate,
+        _ => Game?.Status switch
+        {
+            LocalGameStatus.InLibrary => TextKey.InLibrary,
+            LocalGameStatus.ToConfirm => TextKey.ToConfirm,
+            LocalGameStatus.Skipped => TextKey.NotAdded,
+            _ => TextKey.Waiting,
+        },
     }];
+
+    public bool ShowsCheck => Activity == GameActivity.UpToDate || (Activity == GameActivity.None && IsInLibrary);
+
+    public bool ShowsInfo => Activity == GameActivity.ToChoose || (Activity == GameActivity.None && IsToConfirm);
+
+    public bool ShowsClock => Activity is GameActivity.Checking or GameActivity.Queued || (Activity == GameActivity.None && IsWaiting);
+
+    public bool ShowsPlay => Activity == GameActivity.Playing;
+
+    public bool ShowsWarn => Activity == GameActivity.Refused;
 
     /// <summary>What a screen reader says of the card.</summary>
     public string Description => $"{Title}, {Store}, {Hours}";
@@ -76,6 +113,15 @@ public sealed class GameViewModel : ObservableObject
     public string DescriptionWithState => $"{Title}, {State}";
 
     public void RefreshTexts() => RaiseAll();
+
+    public void Show(GameActivity activity)
+    {
+        if (Activity != activity)
+        {
+            Activity = activity;
+            RaiseAll();
+        }
+    }
 
     internal static int NumberOf(string title)
     {

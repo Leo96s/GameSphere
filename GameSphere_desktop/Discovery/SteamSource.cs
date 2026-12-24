@@ -225,8 +225,30 @@ public sealed class SteamSource(IErrorLog log) : GameSource(log)
     private static string? ProgramPath(string? text)
         => text is ['"', .. var rest] ? rest.Split('"')[0] : text;
 
+    /// <summary>
+    /// Every library, and the folder of the account in use of every install, for what games keep outside their folders.
+    /// </summary>
+    internal (IReadOnlyList<DiskFolder> Libraries, IReadOnlyList<DiskFolder> Accounts) SaveRoots(
+        IReadOnlyList<SearchPlace> places, CancellationToken cancellationToken)
+    {
+        var scopes = places
+            .Select(place => DiskFolder.Open(place.Root, Log) is { } root ? new SearchScope(place, root, places, Log, cancellationToken) : null)
+            .OfType<SearchScope>()
+            .ToList();
+        var installs = scopes.SelectMany(scope => FindInstalls(scope.Place, scope))
+            .DistinctBy(install => install.RealPath, RealPath.Comparer)
+            .ToList();
+        return installs.Count == 0
+            ? ([], [])
+            : ([.. FindLibraries(installs, scopes[0]).Select(library => library.Folder)],
+                [.. installs.Select(install => AccountFolder(install, scopes[0])).OfType<DiskFolder>()]);
+    }
+
     /// <summary>A file of the account in use. Null when there is more than one and Steam does not say which.</summary>
     private string? AccountFile(Install install, string name, SearchScope scope)
+        => AccountFolder(install, scope)?.File("config/" + name);
+
+    private DiskFolder? AccountFolder(Install install, SearchScope scope)
     {
         var folders = install.Folder.Folder("userdata")?.Folders() ?? [];
         var saved = install.Folder.File("config/loginusers.vdf") is { } file
@@ -238,9 +260,7 @@ public sealed class SteamSource(IErrorLog log) : GameSource(log)
             .Concat(folders.Select(folder => folder.Name).Where(id => uint.TryParse(id, out var number) && number != 0));
         var candidates = (recent.Count > 0 ? recent : known).Distinct().ToList();
 
-        return candidates.Count == 1
-            ? folders.FirstOrDefault(folder => folder.Name == candidates[0])?.File("config/" + name)
-            : null;
+        return candidates.Count == 1 ? folders.FirstOrDefault(folder => folder.Name == candidates[0]) : null;
     }
 
     private static List<(string Id, bool MostRecent)> ReadAccounts(string file)

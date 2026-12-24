@@ -1,6 +1,7 @@
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Storage;
 using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tracking;
 
 namespace GameSphere_desktop.ViewModels;
 
@@ -70,6 +71,9 @@ public sealed class AppSession : IDisposable
         _parts = parts;
         _link = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         _server = Connect();
+        Background = new BackgroundWork(
+            parts.Programs, parts.SaveFolders, parts.Outbox, parts.State, parts.Clock, parts.Log, parts.OnUi,
+            token => _server.SendQueueAsync(token), LoseLink);
     }
 
     public event Action? Changed;
@@ -77,7 +81,12 @@ public sealed class AppSession : IDisposable
     /// <summary>The site no longer accepts this PC. Not raised when the person unlinks it here.</summary>
     public event Action? LinkLost;
 
+    /// <summary>The games being followed, what waits to be sent and the questions about saves.</summary>
+    public BackgroundWork Background { get; }
+
     public AppSettings Settings => _parts.State.Settings;
+
+    public TimeProvider Clock => _parts.Clock;
 
     public IReadOnlyList<LocalGame> Games => _parts.State.Games;
 
@@ -295,11 +304,15 @@ public sealed class AppSession : IDisposable
         }
 
         EndLink();
+        // The person was told how much was still to be sent.
+        await Task.Run(Background.Clear);
         await ForgetKeyAsync();
         return null;
     }
 
     public void SetLanguage(string language) => RunApart(() => ChangeSettingsAsync(settings => settings with { Language = language }));
+
+    public void SetNotices(bool isOn) => RunApart(() => ChangeSettingsAsync(settings => settings with { NoticesOff = !isOn }));
 
     public Task SetTrayNoticeShownAsync() => ChangeSettingsAsync(settings => settings with { TrayNoticeShown = true });
 
@@ -338,6 +351,7 @@ public sealed class AppSession : IDisposable
         if (!_closing.IsCancellationRequested)
         {
             _closing.Cancel();
+            Background.Dispose();
             _server.Dispose();
         }
     }
@@ -367,6 +381,8 @@ public sealed class AppSession : IDisposable
     private async Task<PairingOutcome> LinkAsync(string pcName, Action<PairingCode> show, CancellationToken cancellationToken)
     {
         BrowserFailed = false;
+        // Before the new key exists, so that nothing from an earlier link can go with it.
+        Background.Hold();
         PairingOutcome outcome;
         try
         {
@@ -433,6 +449,8 @@ public sealed class AppSession : IDisposable
                     break;
                 default:
                     _delay.Reset();
+                    // Games just added can have sessions waiting for them.
+                    RunApart(Background.SendAsync);
                     break;
             }
         }
@@ -494,6 +512,7 @@ public sealed class AppSession : IDisposable
         }
 
         await SendAsync();
+        await Background.SendAsync();
     }
 
     private async Task WatchDisksAsync()
@@ -534,6 +553,8 @@ public sealed class AppSession : IDisposable
         _link = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         IsLinked = true;
         Failure = null;
+        Background.Activate(_link.Token);
+        RunApart(Background.RunAsync);
     }
 
     private void LoseLink()
@@ -541,6 +562,7 @@ public sealed class AppSession : IDisposable
         if (IsLinked)
         {
             EndLink();
+            Background.Hold();
             LinkLost?.Invoke();
         }
     }

@@ -80,6 +80,10 @@ devem ser resolvidos manualmente antes de voltar a aplicá-la.
 A app (Windows e Linux) procura os jogos instalados e junta-os à biblioteca. Precisa do .NET SDK 10
 e de um site a correr, por omissão em `http://localhost:8080`:
 
+Na bandeja, a app vê que jogos estão abertos e, ao fechar um, envia o tempo jogado e o save: sozinha
+quando não há dúvida sobre qual é, senão pergunta uma vez. No fim avisa das conquistas ganhas (os avisos
+desligam-se em Definições).
+
 ```powershell
 dotnet run --project GameSphere_desktop
 dotnet test GameSphere_desktop.Tests

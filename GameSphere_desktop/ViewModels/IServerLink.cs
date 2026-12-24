@@ -20,6 +20,9 @@ public interface IServerLink : IDisposable
 
     Task<ImportSummary> ConfirmAsync(IReadOnlyList<Choice> choices, CancellationToken cancellationToken);
 
+    /// <summary>Sends the sessions and saves that wait.</summary>
+    Task<SendSummary> SendQueueAsync(CancellationToken cancellationToken);
+
     /// <exception cref="ApiException">The PC is still linked.</exception>
     Task UnlinkAsync(CancellationToken cancellationToken);
 
@@ -35,16 +38,18 @@ public sealed class ServerLink : IServerLink
     private readonly GameSphereApi _api;
     private readonly Pairing _pairing;
     private readonly LibraryImporter _importer;
+    private readonly OutboxSender _sender;
 
     public ServerLink(
-        ServerAddress address, HttpMessageHandler handler, IKeyStore store, LocalState state, Func<Uri, Task> openBrowser,
-        TimeProvider clock, IErrorLog log)
+        ServerAddress address, HttpMessageHandler handler, IKeyStore store, LocalState state, Outbox outbox,
+        Func<Uri, Task> openBrowser, TimeProvider clock, IErrorLog log)
     {
         _handler = handler;
         _key = new DeviceKey(store, address);
         _api = new GameSphereApi(handler, address, () => _key.Current, clock);
         _pairing = new Pairing(_api, _key, state, openBrowser, clock, log);
         _importer = new LibraryImporter(_api, state, _key, log);
+        _sender = new OutboxSender(_api, state, outbox, _key, log);
     }
 
     public async Task<bool> LoadKeyAsync() => await _key.LoadAsync() is not null;
@@ -58,6 +63,8 @@ public sealed class ServerLink : IServerLink
 
     public Task<ImportSummary> ConfirmAsync(IReadOnlyList<Choice> choices, CancellationToken cancellationToken) =>
         _importer.ConfirmAsync(choices, cancellationToken);
+
+    public Task<SendSummary> SendQueueAsync(CancellationToken cancellationToken) => _sender.RunAsync(cancellationToken);
 
     public Task UnlinkAsync(CancellationToken cancellationToken) => _api.UnlinkAsync(cancellationToken);
 

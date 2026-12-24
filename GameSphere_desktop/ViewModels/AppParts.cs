@@ -1,5 +1,7 @@
 using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Saves;
 using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tracking;
 
 namespace GameSphere_desktop.ViewModels;
 
@@ -14,6 +16,12 @@ public sealed class AppParts
     public required IPlaces Places { get; init; }
 
     public required FindGames Find { get; init; }
+
+    public required Outbox Outbox { get; init; }
+
+    public required IRunningPrograms Programs { get; init; }
+
+    public required ISaveFolders SaveFolders { get; init; }
 
     /// <summary>Makes the connection to an address. The function opens the browser.</summary>
     public required Func<ServerAddress, Func<Uri, Task>, IServerLink> Connect { get; init; }

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using GameSphere_desktop.Saves;
 using GameSphere_desktop.Sync;
 
 namespace GameSphere_desktop.Tests.Sync;
@@ -78,6 +79,47 @@ public sealed partial class ServerContractTests
         Assert.Equal(Request("InstalledGame"), Names(sent[2].GetProperty("games")[0]));
         Assert.Equal(Request("ImportInstalledRequest"), Names(sent[3]));
         Assert.Equal(Request("ImportedGame"), Names(sent[3].GetProperty("games")[0]));
+    }
+
+    [Fact]
+    public async Task Sessions_and_saves_have_the_same_fields()
+    {
+        var server = File.ReadAllText(Source("PlaySessions/PlaySessionDtos.cs"));
+        var handler = new FakeHandler(request => FakeHandler.Json(request.Method == HttpMethod.Get ? "[]" : """{"unlocked":[]}"""));
+        var api = new GameSphereApi(handler, ServerAddress.Default, () => "gsd_a", new ManualClock());
+
+        await api.ReportSessionAsync(3, Guid.Empty, DateTimeOffset.UnixEpoch, 5, Token);
+        await api.UploadSaveAsync(3, "slot.sav", "data"u8.ToArray(), Token);
+        await api.SavesAsync(3, Token);
+
+        var sent = handler.Requests;
+        var fields = Regex.Matches(server, @"public [\w<>?]+ (\w+) \{ get; set; \}").Select(field => JsonNamingPolicy.CamelCase.ConvertName(field.Groups[1].Value));
+        Assert.Equal(fields.Order(), Names(JsonDocument.Parse(sent[0].Body).RootElement));
+        Assert.Equal((HttpMethod.Put, $"/api/library/3/sessions/{Guid.Empty}"), (sent[0].Method, sent[0].Path));
+        Assert.Equal((HttpMethod.Post, "/api/library/3/saves"), (sent[1].Method, sent[1].Path));
+        Assert.Contains("name=file;", sent[1].Body);
+        Assert.Contains("IFormFile file", File.ReadAllText(Source("Saves/SaveFilesController.cs")));
+        Assert.Equal((HttpMethod.Get, "/api/library/3/saves"), (sent[2].Method, sent[2].Path));
+        Assert.Subset(
+            new HashSet<string>(["id", "version", "fileName", "sizeBytes", "uploadedAt", "reader", "metrics"]),
+            Fields(typeof(ServerSave)).ToHashSet());
+    }
+
+    /// <summary>A file that the server refuses is never chosen by the app.</summary>
+    [Fact]
+    public void The_refused_signatures_are_the_ones_of_the_server()
+    {
+        var inspector = File.ReadAllText(Source("Saves/SaveFileInspector.cs"));
+        var list = Regex.Match(inspector, @"RefusedSignatures =\s*\[(.*?)\n    \];", RegexOptions.Singleline).Groups[1].Value;
+        var signatures = Regex.Matches(list, @"\[(0x[^\]]*)\]|""([^""]*)""u8")
+            .Select(found => found.Groups[2].Success
+                ? System.Text.Encoding.ASCII.GetBytes(found.Groups[2].Value)
+                : found.Groups[1].Value.Split(',').Select(value => Convert.ToByte(value.Trim(), 16)).ToArray())
+            .ToList();
+
+        Assert.Equal(9, signatures.Count);
+        Assert.All(signatures, signature => Assert.True(SaveRules.IsRefused([.. signature, 0])));
+        Assert.False(SaveRules.IsRefused("data"u8));
     }
 
     [Fact]

@@ -33,6 +33,24 @@ public sealed class LocalStateTests : IDisposable
     }
 
     [Fact]
+    public void A_state_written_before_the_work_in_the_background_opens_whole()
+    {
+        File.WriteAllText(StatePath, """
+            {"version":1,"settings":{"address":"http://localhost:8080","folders":[],"hasSearched":true},"games":[
+              {"id":"6f0c1b7e-7f53-4c55-9a37-0b0f6c2a4f11","title":"Celeste","store":"steam","path":"/games/celeste","steamAppId":1,
+               "minutes":5,"needsConfirmation":false,"status":"inLibrary","isProgram":false,"gameId":7,"isNew":true,"candidates":[]}]}
+            """);
+
+        var game = Assert.Single(Open().Games);
+
+        Assert.Equal((7, "Celeste"), (game.GameId, game.Title));
+        Assert.Null(game.SaveChoice);
+        Assert.Null(game.SaveHash);
+        Assert.Null(game.SaveQuestion);
+        Assert.Empty(_log.Entries);
+    }
+
+    [Fact]
     public async Task Everything_is_remembered()
     {
         var library = new FakeLibrary();

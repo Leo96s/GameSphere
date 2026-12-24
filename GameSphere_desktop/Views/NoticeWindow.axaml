@@ -1,0 +1,20 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+        x:Class="GameSphere_desktop.Views.NoticeWindow" x:DataType="vm:NoticeViewModel"
+        Title="GameSphere" Icon="avares://GameSphere/Assets/icon.png" Width="440" SizeToContent="Height" CanResize="False"
+        WindowDecorations="None" ShowActivated="False" ShowInTaskbar="False" Topmost="True"
+        Background="Transparent" TransparencyLevelHint="Transparent">
+  <Border Classes="notice" BorderBrush="{Binding ColourNumber, Converter={x:Static c:CardColours.ToBrush}}">
+    <Grid ColumnDefinitions="70,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+      <c:MemoryCard Width="66" ColourNumber="{Binding ColourNumber}" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+        <TextBlock Classes="h3" Text="{Binding Title}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Classes="sm" Text="{Binding Body}" IsVisible="{Binding HasBody}" />
+        <TextBlock Classes="xp" Text="{Binding XpText}" IsVisible="{Binding HasXp}" />
+      </StackPanel>
+      <Button Grid.Column="2" Classes="ghost sm only" c:Look.Icon="{StaticResource IconClose}" AutomationProperties.Name="{l:Text Close}"
+              VerticalAlignment="Top" Command="{Binding CloseCommand}" />
+      <Button Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="sm" Content="{Binding ActionText}" Command="{Binding OpenCommand}" />
+    </Grid>
+  </Border>
+</Window>

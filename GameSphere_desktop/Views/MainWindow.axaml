@@ -27,12 +27,17 @@
           <TextBlock Text="{Binding Problem}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
         </DockPanel>
       </Border>
-      <Border DockPanel.Dock="Top" Classes="seg" Margin="16,12" IsVisible="{Binding ShowsTabs}">
-        <StackPanel Orientation="Horizontal" Spacing="2" AutomationProperties.Name="{l:Text TabsName}">
-          <RadioButton Classes="seg" Content="{l:Text Games}" IsChecked="{Binding IsLibrary}" />
-          <RadioButton Classes="seg" Content="{l:Text Preferences}" IsChecked="{Binding IsPreferences}" />
-        </StackPanel>
-      </Border>
+      <DockPanel DockPanel.Dock="Top" Margin="16,12" HorizontalSpacing="12" IsVisible="{Binding ShowsTabs}">
+        <!-- Here too, because some desktops have no tray. -->
+        <Button DockPanel.Dock="Right" Classes="sm pause" Classes.paused="{Binding IsPaused}" Content="{Binding PauseText}"
+                Command="{Binding TogglePauseCommand}" />
+        <Border Classes="seg">
+          <StackPanel Orientation="Horizontal" Spacing="2" AutomationProperties.Name="{l:Text TabsName}">
+            <RadioButton Classes="seg" Content="{l:Text Games}" IsChecked="{Binding IsLibrary}" />
+            <RadioButton Classes="seg" Content="{l:Text Preferences}" IsChecked="{Binding IsPreferences}" />
+          </StackPanel>
+        </Border>
+      </DockPanel>
       <ContentControl Content="{Binding Screen}" />
     </DockPanel>
 
@@ -53,11 +58,14 @@
             <Border Classes="dialog" AutomationProperties.Name="{Binding Title}">
               <StackPanel Spacing="16">
                 <TextBlock Classes="h2" Text="{Binding Title}" AutomationProperties.LiveSetting="Assertive" />
+                <TextBlock Classes="body strong" Text="{Binding Lead}" IsVisible="{Binding Lead, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           AutomationProperties.LiveSetting="Assertive" />
                 <TextBlock Classes="body" Text="{Binding Body}" AutomationProperties.LiveSetting="Assertive" />
                 <WrapPanel ItemSpacing="12" LineSpacing="8" HorizontalAlignment="Right">
                   <Button c:Look.FocusWhenShown="{Binding CanCancel}" Content="{Binding CancelText}" IsVisible="{Binding CanCancel}"
                           Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CancelDialogCommand}" />
-                  <Button c:Look.FocusWhenShown="{Binding !CanCancel}" Classes="primary" Classes.danger="{Binding IsDangerous}" Content="{Binding ConfirmText}"
+                  <Button c:Look.FocusWhenShown="{Binding !CanCancel}" Classes="primary" Classes.danger="{Binding IsDangerous}" Classes.delete="{Binding IsDelete}"
+                          Content="{Binding ConfirmText}"
                           Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConfirmDialogCommand}" />
                 </WrapPanel>
               </StackPanel>

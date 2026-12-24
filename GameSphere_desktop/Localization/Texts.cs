@@ -65,6 +65,30 @@ public sealed class Texts(Language language) : INotifyPropertyChanged
     /// <summary>Less than an hour is in minutes, so that a short time does not become 0 h.</summary>
     public string Hours(int minutes) => minutes < 60 ? $"{minutes} min" : (minutes / 60.0).ToString("#,0.#", Culture) + " h";
 
+    /// <summary>The time of one session or of what waits, such as 1 h 31 min.</summary>
+    public string Duration(int minutes) => minutes < 60 ? $"{minutes} min"
+        : minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60} min";
+
+    public string Size(long bytes)
+    {
+        var mb = bytes / 1048576.0;
+        return mb < 1 ? (mb * 1024).ToString("N0", Culture) + " KB"
+            : mb < 10 ? mb.ToString("#,0.#", Culture) + " MB"
+            : mb.ToString("N0", Culture) + " MB";
+    }
+
+    public string Date(DateTimeOffset time) => time.ToString(Language == Language.Portuguese ? "dd/MM/yyyy" : "d MMM yyyy", Culture);
+
+    /// <summary>Today, yesterday or the date, with the time. Both values are in the time of this PC.</summary>
+    public string Moment(DateTimeOffset time, DateTimeOffset now) => (time.Date == now.Date ? this[TextKey.Today]
+        : time.Date == now.Date.AddDays(-1) ? this[TextKey.Yesterday]
+        : Date(time)) + ", " + time.ToString("HH:mm", Culture);
+
+    /// <summary>As <see cref="Moment"/>, inside a sentence and without the year.</summary>
+    public string MomentInline(DateTimeOffset time, DateTimeOffset now) => (time.Date == now.Date ? this[TextKey.TodayInline]
+        : time.Date == now.Date.AddDays(-1) ? this[TextKey.YesterdayInline]
+        : time.ToString(Language == Language.Portuguese ? "dd/MM" : "d MMM", Culture)) + ", " + time.ToString("HH:mm", Culture);
+
     public string Store(GameStore store) => store switch
     {
         GameStore.Gog => "GOG",
