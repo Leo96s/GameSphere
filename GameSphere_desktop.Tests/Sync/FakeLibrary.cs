@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using GameSphere_desktop.Storage;
 using GameSphere_desktop.Sync;
@@ -24,7 +25,7 @@ internal sealed class FakeLibrary
     public Func<SentRequest, HttpResponseMessage?>? Before { get; set; }
 
     /// <summary>The title in the library to its number.</summary>
-    public Dictionary<string, int> Owned { get; } = [];
+    public ConcurrentDictionary<string, int> Owned { get; } = [];
 
     public DeviceKey? DeviceKey { get; private set; }
 

@@ -69,6 +69,7 @@
                               AutomationProperties.Name="{Binding AskAgainName}" />
                       <StackPanel VerticalAlignment="Center">
                         <TextBlock Classes="strong" Text="{Binding Title}" />
+                        <TextBlock Classes="hint" Text="{Binding Reason}" IsVisible="{Binding HasReason}" />
                         <TextBlock Classes="mono muted" Text="{Binding Path}" />
                       </StackPanel>
                     </DockPanel>

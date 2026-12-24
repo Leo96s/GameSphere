@@ -1,10 +1,20 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Sync;
 
 namespace GameSphere_desktop.ViewModels;
 
-/// <summary>The games of this PC, and what the app knows of each one.</summary>
+public enum LibraryPage
+{
+    Cards,
+    /// <summary>The page of a game, as on the site.</summary>
+    Game,
+    /// <summary>What this PC knows of a game, behind the gear.</summary>
+    ThisPc,
+}
+
+/// <summary>The library of the account, the page of a game and what this PC knows of each one.</summary>
 public sealed class LibraryViewModel : ObservableObject
 {
     private readonly AppSession _session;
@@ -16,12 +26,45 @@ public sealed class LibraryViewModel : ObservableObject
     private GameViewModel? _selected;
     private bool _isConfirming;
     private bool _isRefreshing;
+    private readonly Dictionary<object, LibraryCardViewModel> _cardsByKey = [];
+    private readonly Action _validate;
+    private IReadOnlyList<LibraryCardViewModel> _all = [];
+    private LibraryPage _page;
+    private string _search = string.Empty;
+    private FilterOption _status;
+    private FilterOption _genre;
+    private FilterOption _sort;
 
     /// <param name="ask">Shows a question over the window.</param>
+    /// <param name="validate">Shows the folders that wait to be validated.</param>
     public LibraryViewModel(
-        AppSession session, Texts texts, IDesktop desktop, Announcer announcer, DoubtsViewModel doubts, Action<DialogViewModel> ask)
+        AppSession session, Texts texts, IDesktop desktop, Announcer announcer, DoubtsViewModel doubts, Action<DialogViewModel> ask,
+        Action validate)
     {
-        (_session, _texts, _desktop, _announcer, Doubts, _ask) = (session, texts, desktop, announcer, doubts, ask);
+        (_session, _texts, _desktop, _announcer, Doubts, _ask, _validate) = (session, texts, desktop, announcer, doubts, ask, validate);
+        Statuses =
+        [
+            new("all", () => texts[TextKey.All]),
+            .. Enum.GetValues<SiteGameStatus>().Select(status => new FilterOption(status.ToString(), () => SiteTexts.Of(texts, status))),
+        ];
+        Genres =
+        [
+            new("all", () => texts[TextKey.All]),
+            .. SiteTexts.Genres.Select(genre => new FilterOption(genre, () => SiteTexts.Genre(texts, genre))),
+        ];
+        Sorts =
+        [
+            new("recent", () => texts[TextKey.SortRecent]), new("hours", () => texts[TextKey.SortHours]),
+            new("title", () => texts[TextKey.SortName]),
+        ];
+        (_status, _genre, _sort) = (Statuses[0], Genres[0], Sorts[0]);
+        Sheet = new GameSheetViewModel(session, texts, announcer, ChangeSaveOfPage, ShowPcOfPage);
+        ValidateCommand = new Command(validate);
+        RefreshSiteCommand = new AsyncCommand(session.Library.RefreshAsync);
+        ClearFiltersCommand = new Command(ClearFilters);
+        BackToLibraryCommand = new Command(ShowCards);
+        BackToGameCommand = new Command(BackToGame);
+        GearCommand = new Command(ShowPcOfPage);
         Detail = new GameDetailViewModel(session, texts, ChangeSave, OpenSiteAsync);
         _cards = new GameCards(session, texts);
         SearchCommand = new AsyncCommand(session.SearchAsync);
@@ -34,7 +77,16 @@ public sealed class LibraryViewModel : ObservableObject
         BackCommand = new Command(() => IsConfirming = false);
         session.Changed += Refresh;
         session.Background.Changed += Refresh;
-        texts.PropertyChanged += (_, _) => Refresh();
+        session.Library.Changed += Refresh;
+        texts.PropertyChanged += (_, _) =>
+        {
+            foreach (var option in Statuses.Concat(Genres).Concat(Sorts))
+            {
+                option.Refresh();
+            }
+
+            Refresh();
+        };
         doubts.PropertyChanged += (_, _) => RaiseAll();
         Refresh();
     }
@@ -56,7 +108,80 @@ public sealed class LibraryViewModel : ObservableObject
 
     public Command BackCommand { get; }
 
+    /// <summary>The games of this PC.</summary>
     public ObservableCollection<GameViewModel> Games { get; } = [];
+
+    /// <summary>The cards on the screen, after the search, the filters and the order.</summary>
+    public IReadOnlyList<LibraryCardViewModel> Cards { get; private set; } = [];
+
+    public GameSheetViewModel Sheet { get; }
+
+    private const int MostOthers = 48;
+
+    /// <summary>To go from the page of a game to another, the last changed first, as on the site.</summary>
+    public IReadOnlyList<LibraryCardViewModel> Others { get; private set; } = [];
+
+    public Command ValidateCommand { get; }
+
+    public AsyncCommand RefreshSiteCommand { get; }
+
+    public Command ClearFiltersCommand { get; }
+
+    public Command BackToLibraryCommand { get; }
+
+    public Command BackToGameCommand { get; }
+
+    /// <summary>The gear on the cover of the page of a game.</summary>
+    public Command GearCommand { get; }
+
+    public IReadOnlyList<FilterOption> Statuses { get; }
+
+    public IReadOnlyList<FilterOption> Genres { get; }
+
+    public IReadOnlyList<FilterOption> Sorts { get; }
+
+    public string Search
+    {
+        get => _search;
+        set
+        {
+            if (Set(ref _search, value ?? string.Empty))
+            {
+                ShowCardsFound();
+            }
+        }
+    }
+
+    public FilterOption StatusChoice
+    {
+        get => _status;
+        set => Choose(ref _status, value);
+    }
+
+    public FilterOption GenreChoice
+    {
+        get => _genre;
+        set => Choose(ref _genre, value);
+    }
+
+    public FilterOption SortChoice
+    {
+        get => _sort;
+        set => Choose(ref _sort, value);
+    }
+
+    public LibraryPage Page
+    {
+        get => _page;
+        private set
+        {
+            if (_page != value)
+            {
+                _page = value;
+                RaiseAll();
+            }
+        }
+    }
 
     public GameViewModel? Selected
     {
@@ -105,9 +230,45 @@ public sealed class LibraryViewModel : ObservableObject
 
     public bool ShowsHeld => Held is not null;
 
-    public bool ShowsGames => IsList && Games.Count > 0;
+    public bool ShowsCards => IsList && Page == LibraryPage.Cards;
 
-    public bool IsEmpty => IsList && Games.Count == 0;
+    public bool ShowsGame => IsList && Page == LibraryPage.Game;
+
+    public bool ShowsPc => IsList && Page == LibraryPage.ThisPc;
+
+    /// <summary>The first reading, with nothing kept to show meanwhile.</summary>
+    public bool IsLoading => _session.Library is { Library: null, IsReading: true, Failure: null };
+
+    public bool HasFailed => _session.Library is { Library: null, Failure: not null };
+
+    public bool IsEmpty => _all.Count == 0 && !IsLoading && !HasFailed;
+
+    public bool ShowsTools => _all.Count > 0;
+
+    public bool ShowsRack => Cards.Count > 0;
+
+    public bool HasNoMatch => _all.Count > 0 && Cards.Count == 0;
+
+    public bool HasSummary => _session.Library.Library is not null && !IsEmpty;
+
+    public string Summary => _session.Library.Library is { } library
+        ? $"{_texts.Games(_all.Count(card => !card.IsDoubt))}, "
+            + _texts.Count(library.Progress.Completed, TextKey.AchievementsOne, TextKey.AchievementsMany)
+        : string.Empty;
+
+    public bool HasSiteNote => _session.Library is { Library: not null, Failure: not null };
+
+    public string SiteNote => !HasSiteNote ? string.Empty
+        : _session.Library.Failure == ApiFailure.Offline
+            ? _texts.With(TextKey.LibraryFrom, Moment(_session.Library.Library!.ReadAt))
+            : _texts[TextKey.LibraryStale];
+
+    public bool HasLoose => _session.ToValidate.Count > 0;
+
+    public string LooseText => _texts.Count(_session.ToValidate.Count, TextKey.LooseOne, TextKey.LooseMany);
+
+    /// <summary>The selected game has a page to go back to.</summary>
+    public bool CanSeeGame => Listed(Selected?.Game?.GameId) is not null;
 
     private bool IsList => !IsConfirming && !IsAsking && !ShowsHeld;
 
@@ -187,17 +348,51 @@ public sealed class LibraryViewModel : ObservableObject
     {
         Close();
         Select(game);
+        if (Games.FirstOrDefault(found => found.Game!.Id == game) is { } shown)
+        {
+            if (Listed(shown.Game!.GameId) is { } listed)
+            {
+                ShowGame(listed.Id);
+            }
+            else
+            {
+                ShowPc(shown);
+            }
+        }
         if (asks && game is { } id && Askable().Contains(id))
         {
             Ask([id], isQueue: false);
         }
     }
 
-    /// <summary>Goes back to the list.</summary>
+    /// <summary>Goes back to the cards.</summary>
     public void Close()
     {
-        Replace(null, null);
-        IsConfirming = false;
+        CloseOver();
+        ShowCards();
+    }
+
+    public void OpenCard(LibraryCardViewModel card)
+    {
+        if (card.Site is { } site)
+        {
+            if (card.Pc is { } pc)
+            {
+                Selected = pc;
+            }
+
+            ShowGame(site.Id);
+        }
+        else if (card.Pc is { } pc)
+        {
+            ShowPc(pc);
+        }
+    }
+
+    public void ShowPc(GameViewModel game)
+    {
+        Selected = game;
+        Page = LibraryPage.ThisPc;
         RaiseAll();
     }
 
@@ -246,11 +441,165 @@ public sealed class LibraryViewModel : ObservableObject
         (Question, Held) = (question, held);
     }
 
+    // Back to the page that asked.
     private void Leave(Guid? game)
     {
-        Close();
+        CloseOver();
         Select(game);
     }
+
+    // What is over the pages: the questions, what waits from before and the games to confirm.
+    private void CloseOver()
+    {
+        Replace(null, null);
+        IsConfirming = false;
+        RaiseAll();
+    }
+
+    private void ShowCards()
+    {
+        Page = LibraryPage.Cards;
+        Sheet.Close();
+        _session.Library.Close();
+        RaiseAll();
+    }
+
+    private void ShowGame(int gameId)
+    {
+        Page = LibraryPage.Game;
+        Sheet.Open(gameId, PcOf(gameId), Listed(gameId));
+        _ = _session.Library.OpenAsync(gameId);
+        ShowOthers();
+        RaiseAll();
+    }
+
+    // The selection can be of another game, such as the one of the last question.
+    private void ShowPcOfPage()
+    {
+        if (PcOf(Sheet.GameId) is { } game)
+        {
+            ShowPc(game);
+        }
+    }
+
+    private void ChangeSaveOfPage()
+    {
+        if (PcOf(Sheet.GameId) is { } game)
+        {
+            Selected = game;
+            ChangeSave();
+        }
+    }
+
+    private void BackToGame()
+    {
+        if (Listed(Selected?.Game?.GameId) is { } game)
+        {
+            ShowGame(game.Id);
+        }
+    }
+
+    private SiteGame? Listed(int? gameId) =>
+        gameId is null ? null : _session.Library.Library?.Games.FirstOrDefault(game => game.Id == gameId);
+
+    private GameViewModel? PcOf(int gameId) => Games.FirstOrDefault(game => game.Game!.GameId == gameId);
+
+    private void ShowOthers()
+    {
+        var others = _all.Where(card => card.Site is { } site && site.Id != Sheet.GameId)
+            .OrderByDescending(card => card.Site!.UpdatedAt).Take(MostOthers).ToList();
+        if (!others.SequenceEqual(Others))
+        {
+            Others = others;
+        }
+    }
+
+    private void Choose(ref FilterOption field, FilterOption? value)
+    {
+        // A list forgets what was selected while it is drawn again.
+        if (value is not null && Set(ref field, value))
+        {
+            ShowCardsFound();
+        }
+    }
+
+    private void ClearFilters()
+    {
+        (_search, _status, _genre) = (string.Empty, Statuses[0], Genres[0]);
+        ShowCardsFound();
+    }
+
+    // The games of the account, and those of this PC that it does not have.
+    private void MakeCards()
+    {
+        var listed = _session.Library.Library?.Games ?? [];
+        var byGame = Games.Where(game => game.Game!.GameId is not null)
+            .GroupBy(game => game.Game!.GameId!.Value)
+            .ToDictionary(group => group.Key, group => group.First());
+        var ids = listed.Select(game => game.Id).ToHashSet();
+        var used = new HashSet<object>();
+        var cards = new List<LibraryCardViewModel>();
+        var gone = _session.Library.Gone;
+        foreach (var game in listed)
+        {
+            cards.Add(Card(game.Id, game, byGame.GetValueOrDefault(game.Id)));
+        }
+
+        foreach (var game in Games.Where(game => game.Game!.GameId is not { } id
+            || (ids.Contains(id) ? byGame[id] != game : !gone.Contains(id))))
+        {
+            cards.Add(Card(game.Game!.Id, null, game));
+        }
+
+        foreach (var key in _cardsByKey.Keys.Where(key => !used.Contains(key)).ToList())
+        {
+            _cardsByKey.Remove(key);
+        }
+
+        _all = cards;
+        ShowCardsFound();
+
+        LibraryCardViewModel Card(object key, SiteGame? site, GameViewModel? pc)
+        {
+            used.Add(key);
+            if (!_cardsByKey.TryGetValue(key, out var card))
+            {
+                _cardsByKey[key] = card = new LibraryCardViewModel(_session, _texts, OpenCard);
+            }
+
+            card.Update(site, pc);
+            return card;
+        }
+    }
+
+    private void ShowCardsFound()
+    {
+        var culture = _texts.Culture.CompareInfo;
+        var text = _search.Trim();
+        var found = _all.Where(card =>
+            (text.Length == 0 || culture.IndexOf(card.Title, text, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)
+            && (_status.Value == "all" || card.Site?.Status.ToString() == _status.Value)
+            && (_genre.Value == "all" || card.Site?.Genres.Contains(_genre.Value) == true));
+        var byName = StringComparer.Create(_texts.Culture, ignoreCase: true);
+        // What waits for an answer comes first.
+        var ordered = found.OrderByDescending(card => card.IsDoubt);
+        var cards = (_sort.Value switch
+        {
+            "hours" => ordered.ThenByDescending(card => card.Site?.PlayTime.Minutes ?? card.Pc?.Game?.Minutes ?? 0),
+            "title" => ordered,
+            _ => ordered.ThenByDescending(card => card.Site?.UpdatedAt ?? DateTimeOffset.MinValue),
+        }).ThenBy(card => card.Title, byName).ToList();
+        // The same list stays, so that the card with the focus is not made again.
+        if (!cards.SequenceEqual(Cards))
+        {
+            Cards = cards;
+        }
+
+        RaiseAll();
+    }
+
+    private string Moment(DateTimeOffset time) => _texts.MomentInline(
+        TimeZoneInfo.ConvertTime(time, _session.Clock.LocalTimeZone), _session.Clock.GetLocalNow());
 
     private void Select(Guid? game)
     {
@@ -309,7 +658,8 @@ public sealed class LibraryViewModel : ObservableObject
     private void Refresh()
     {
         var games = _cards.Of(_session.Games
-            .Where(game => game.Status != LocalGameStatus.Skipped)
+            // A folder that was not validated is only a message at the top.
+            .Where(game => game.Status is not (LocalGameStatus.Skipped or LocalGameStatus.ToValidate))
             .OrderBy(game => game.Title, StringComparer.Create(_texts.Culture, ignoreCase: true)));
         var selected = _selected?.Game?.Id;
         _isRefreshing = true;
@@ -318,6 +668,25 @@ public sealed class LibraryViewModel : ObservableObject
         _selected = Games.FirstOrDefault(game => game.Game!.Id == selected) ?? Games.FirstOrDefault();
         ShowActivities();
         RefreshDetail();
+        MakeCards();
+        if (Page == LibraryPage.ThisPc && _selected?.Game?.Id != selected)
+        {
+            Page = LibraryPage.Cards;
+        }
+
+        // The list only changes with an answer of the site, so a game that it lost was taken out there.
+        if (Page == LibraryPage.Game && _session.Library.Library is not null && Listed(Sheet.GameId) is null)
+        {
+            ShowCards();
+            _announcer.Say(_texts[TextKey.GameGone]);
+        }
+
+        if (Page == LibraryPage.Game)
+        {
+            Sheet.Update(PcOf(Sheet.GameId), Listed(Sheet.GameId));
+            ShowOthers();
+        }
+
         RaiseAll();
     }
 

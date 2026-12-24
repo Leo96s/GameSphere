@@ -22,7 +22,7 @@ public sealed class DoubtTests
             .WithDoubt("Nada disto")
             .WithDoubt("Tomb Raidr", FakeLibrary.Entry(1, "Tomb Raider", 2013));
         desk.Library.Known("Pasta", 5, 2020);
-        desk.Finder.Games.Add(TestDesk.Game("Pasta", store: GameStore.Folder, asks: true));
+        desk.Finder.Games.Add(TestDesk.Game("Pasta", store: GameStore.Heroic, asks: true));
         await desk.ImportAsync();
 
         Assert.Equal("Faltam 4 por confirmar", desk.Doubts.Title);
@@ -162,11 +162,11 @@ public sealed class DoubtTests
     }
 
     [AvaloniaFact]
-    public async Task A_folder_that_looks_like_a_known_game_still_waits_for_the_person()
+    public async Task A_shortcut_that_looks_like_a_known_game_still_waits_for_the_person()
     {
         using var desk = new TestDesk();
         desk.Library.Known("Pasta", 5, 2020);
-        desk.Finder.Games.Add(TestDesk.Game("Pasta", store: GameStore.Folder, asks: true));
+        desk.Finder.Games.Add(TestDesk.Game("Pasta", store: GameStore.Heroic, asks: true));
         await desk.ImportAsync();
 
         Assert.Empty(desk.Library.SentTitles(FakeLibrary.Import));

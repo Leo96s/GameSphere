@@ -12,7 +12,17 @@ internal static class Executables
             || (levels > 0 && folder.Folders().Any(child => Exist(child, levels - 1, scope)));
     }
 
-    private static bool IsExecutable(string path, IErrorLog log)
+    /// <summary>Installers and reports of failures, which are not the game.</summary>
+    public static bool IsHelper(string file)
+    {
+        var name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        return name.StartsWith("unins", StringComparison.Ordinal) || name.StartsWith("setup", StringComparison.Ordinal)
+            || name.StartsWith("vcredist", StringComparison.Ordinal) || name == "dxsetup"
+            || name.Contains("crashhandler", StringComparison.Ordinal) || name.Contains("crashreport", StringComparison.Ordinal)
+            || name.StartsWith("crashpad", StringComparison.Ordinal);
+    }
+
+    internal static bool IsExecutable(string path, IErrorLog log)
     {
         var extension = Path.GetExtension(path);
         if (extension.Equals(".exe", StringComparison.OrdinalIgnoreCase))

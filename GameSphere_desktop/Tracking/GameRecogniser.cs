@@ -11,7 +11,7 @@ public sealed class GameRecogniser
     /// <returns>The <see cref="LocalGame.Id"/> of each open game.</returns>
     public IReadOnlySet<Guid> OpenGames(IReadOnlyList<RunningProgram> programs, IReadOnlyList<LocalGame> games)
     {
-        var followed = games.Where(game => game.Status != LocalGameStatus.Skipped).ToList();
+        var followed = games.Where(game => game.Status is not (LocalGameStatus.Skipped or LocalGameStatus.ToValidate)).ToList();
         var folders = followed.Where(game => !game.IsProgram)
             .Select(game => new Place(game.Id, Segments(Real(game.Path))))
             .ToList();
@@ -75,7 +75,7 @@ public sealed class GameRecogniser
 
     private static Guid? Recognise(string[] program, List<Place> folders, List<Place> shortcuts, StringComparison comparison)
     {
-        if (program.Length == 0 || IsNotTheGame(program[^1]))
+        if (program.Length == 0 || Executables.IsHelper(program[^1]))
         {
             return null;
         }
@@ -97,7 +97,7 @@ public sealed class GameRecogniser
     /// <summary>With another letter nobody knows the disk, so only a folder that ends like the path, and only one.</summary>
     private static Guid? ByEnding(string[] program, List<Place> folders)
     {
-        if (program.Length < 2 || IsNotTheGame(program[^1]) || IsLauncher(program[^1]))
+        if (program.Length < 2 || Executables.IsHelper(program[^1]) || IsLauncher(program[^1]))
         {
             return null;
         }
@@ -133,16 +133,6 @@ public sealed class GameRecogniser
     }
 
     private static string Name(string file) => Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
-
-    /// <summary>Installers and reports of failures.</summary>
-    private static bool IsNotTheGame(string file)
-    {
-        var name = Name(file);
-        return name.StartsWith("unins", StringComparison.Ordinal) || name.StartsWith("setup", StringComparison.Ordinal)
-            || name.StartsWith("vcredist", StringComparison.Ordinal) || name == "dxsetup"
-            || name.Contains("crashhandler", StringComparison.Ordinal) || name.Contains("crashreport", StringComparison.Ordinal)
-            || name.StartsWith("crashpad", StringComparison.Ordinal);
-    }
 
     private static bool IsLauncher(string file)
     {

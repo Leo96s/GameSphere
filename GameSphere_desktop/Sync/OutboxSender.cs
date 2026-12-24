@@ -4,20 +4,24 @@ namespace GameSphere_desktop.Sync;
 
 /// <param name="Failure">What stopped the round, or null when it went to the end.</param>
 /// <param name="RetryAfter">What the server asked to wait.</param>
-public sealed record SendSummary(ApiFailure? Failure = null, TimeSpan? RetryAfter = null);
+/// <param name="Delivered">The server accepted something, so what it says of the account can have changed.</param>
+public sealed record SendSummary(ApiFailure? Failure = null, TimeSpan? RetryAfter = null, bool Delivered = false);
 
 /// <summary>Sends what waits in the <see cref="Outbox"/>. What the server refuses never stops the rest.</summary>
 public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox outbox, DeviceKey key, IErrorLog log)
 {
     private const string GameNotFound = "game_not_found";
     private readonly SemaphoreSlim _turn = new(1);
+    // Of the round that has the turn.
+    private bool _delivered;
 
     public async Task<SendSummary> RunAsync(CancellationToken cancellationToken)
     {
         await _turn.WaitAsync(cancellationToken);
         try
         {
-            foreach (var game in state.Games.Where(game => game.Status == LocalGameStatus.Skipped))
+            _delivered = false;
+            foreach (var game in state.Games.Where(game => game.Status is LocalGameStatus.Skipped or LocalGameStatus.ToValidate))
             {
                 outbox.DropGame(game.Id);
             }
@@ -32,7 +36,7 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
                 await SendAsync(save, cancellationToken);
             }
 
-            return new SendSummary();
+            return new SendSummary(Delivered: _delivered);
         }
         catch (ApiException exception)
         {
@@ -42,7 +46,7 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
                 await ForgetKeyAsync();
             }
 
-            return new SendSummary(exception.Kind, exception.RetryAfter);
+            return new SendSummary(exception.Kind, exception.RetryAfter, _delivered);
         }
         finally
         {
@@ -66,6 +70,7 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
         try
         {
             var answer = await api.ReportSessionAsync(gameId, session.Key, session.StartedAt, session.Minutes, cancellationToken);
+            _delivered = true;
             outbox.Accept(session.Key, session.Minutes, answer.Unlocked, answer.PlayTime?.Minutes);
             Note(session.Game, game => game.SessionRefusal is null ? game : game with { SessionRefusal = null });
         }
@@ -168,6 +173,7 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
 
     private void Accepted(PendingSave save, IReadOnlyList<UnlockedAchievement> unlocked)
     {
+        _delivered = true;
         outbox.Delivered(save.Id, unlocked);
         Note(save.Game, game => game with { SaveHash = save.Hash, SaveSentAt = save.TakenAt, SaveRefusal = null });
     }

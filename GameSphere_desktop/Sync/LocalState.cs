@@ -43,7 +43,7 @@ public sealed class LocalState
             }
 
             _settings = settings;
-            _games = games;
+            _games = [.. games.Select(game => game.Migrated())];
         }
         catch (JsonException exception)
         {

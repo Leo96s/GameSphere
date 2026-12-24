@@ -45,6 +45,11 @@ internal static class BackgroundScene
         games = change?.Invoke(games) ?? games;
         Write(data, games);
         var desk = new TestDesk(data, texts);
+        foreach (var game in games.Where(game => game is { Status: LocalGameStatus.InLibrary, GameId: not null }))
+        {
+            desk.Library.Owned[game.Title] = game.GameId!.Value;
+        }
+
         await desk.StartAsync();
         return desk;
     }
@@ -52,7 +57,7 @@ internal static class BackgroundScene
     public static LocalGame Find(this TestDesk desk, string title) => desk.Kept(title);
 
     public static void Select(this TestDesk desk, string title) =>
-        desk.Main.Library.Selected = desk.Main.Library.Games.Single(game => game.Title == title);
+        desk.Main.Library.ShowPc(desk.Main.Library.Games.Single(game => game.Title == title));
 
     public static async Task PlayAsync(this TestDesk desk, params string[] titles)
     {

@@ -354,6 +354,58 @@ public sealed class BackgroundScreensTests
         Assert.NotEqual(HeldStep.Sent, held.Step);
     }
 
+    [AvaloniaTheory]
+    [InlineData(ApiFailure.Offline, "Fica para quando houver ligação", "O site não respondeu.")]
+    [InlineData(ApiFailure.Limited, "Segue mais tarde", "O site pediu para esperar um pouco.")]
+    [InlineData(ApiFailure.Server, "Segue mais tarde", "O site teve um erro.")]
+    [InlineData(null, "Segue mais tarde", "Não foi possível enviar tudo agora.")]
+    public async Task What_stays_for_later_says_the_true_reason(ApiFailure? failure, string title, string reason)
+    {
+        using var desk = await OpenAsync();
+        var held = Held(desk, "Hades");
+        desk.Server.Send = () => Task.FromResult(new SendSummary(failure));
+
+        await held.SendCommand.RunAsync();
+
+        Assert.Equal((HeldStep.Offline, title), (held.Step, held.Title));
+        Assert.StartsWith(reason, held.Body);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(3, "Seguiu quase tudo")]
+    [InlineData(1, "Nem tudo seguiu")]
+    [InlineData(0, "Nada foi enviado")]
+    public async Task It_only_says_almost_everything_when_most_of_it_arrived(int arrived, string title)
+    {
+        using var desk = await OpenAsync();
+        foreach (var game in new[] { "Hades", "Portal 2", "Dave the Diver" })
+        {
+            desk.Queue(game, 80);
+        }
+
+        var held = Held(desk, "Stardew Valley");
+        desk.Server.Send = () =>
+        {
+            foreach (var (session, index) in desk.Outbox.Sessions.Select((session, index) => (session, index)).ToList())
+            {
+                if (index < arrived)
+                {
+                    desk.Outbox.Accept(session.Key, 80, []);
+                }
+                else
+                {
+                    desk.Outbox.DropSession(session.Key);
+                }
+            }
+
+            return Task.FromResult(new SendSummary());
+        };
+
+        await held.SendCommand.RunAsync();
+
+        Assert.Equal((HeldStep.Partial, title), (held.Step, held.Title));
+    }
+
     [AvaloniaFact]
     public async Task What_waits_for_the_game_to_be_in_the_library_says_so_and_offers_to_add_it()
     {

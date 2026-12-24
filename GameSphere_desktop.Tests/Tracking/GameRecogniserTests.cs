@@ -29,10 +29,12 @@ public sealed class GameRecogniserTests : DiscoveryTest
         Assert.Empty(Open([game], Running("/usr/bin/echo", "echo", "AppId=504230")));
     }
 
-    [Fact]
-    public void A_skipped_game_is_not_followed()
+    [Theory]
+    [InlineData(LocalGameStatus.Skipped)]
+    [InlineData(LocalGameStatus.ToValidate)]
+    public void A_skipped_game_or_one_to_validate_is_not_followed(LocalGameStatus status)
     {
-        var game = Game(Folder("disk/Celeste"), 504230, status: LocalGameStatus.Skipped);
+        var game = Game(Folder("disk/Celeste"), 504230, status: status);
 
         Assert.Empty(Open([game], Steam(504230), Running(Program("disk/Celeste/Celeste.exe"))));
     }

@@ -6,7 +6,24 @@ internal sealed class GameMerger(IErrorLog log)
     private readonly List<Group> _groups = [];
     private readonly Dictionary<string, Group> _byKey = new(RealPath.Comparer);
 
-    public IReadOnlyList<FoundGame> Games => [.. _groups.Select(group => group.Merge())];
+    public IReadOnlyList<FoundGame> Games
+    {
+        get
+        {
+            var games = _groups.Select(group => (Game: group.Merge(), group.Path)).ToList();
+            var stores = games.Where(found => found.Game.Store != GameStore.Folder && found.Path is not null)
+                .Select(found => found.Path!)
+                .ToList();
+            // A game of a store is never repeated as a loose one, even when the folder found is above it or inside it.
+            return
+            [
+                .. games
+                    .Where(found => found.Game.Store != GameStore.Folder || found.Path is not { } path
+                        || !stores.Exists(store => RealPath.IsInside(store, path) || RealPath.IsInside(path, store)))
+                    .Select(found => found.Game),
+            ];
+        }
+    }
 
     public void Add(FoundGame game)
     {
@@ -28,12 +45,18 @@ internal sealed class GameMerger(IErrorLog log)
         foreach (var other in matches.Where(match => match != target).OrderBy(_groups.IndexOf).ToList())
         {
             target.Games.AddRange(other.Games);
+            target.Path ??= other.Path;
             target.Keys.AddRange(other.Keys);
             _groups.Remove(other);
         }
 
         target.Games.Add(game);
         target.Keys.AddRange(keys);
+        // That of the store, when the group has one.
+        if (!game.IsProgram && (game.Store != GameStore.Folder || target.Path is null))
+        {
+            target.Path = RealPathOrOwn(game.Path);
+        }
         foreach (var key in target.Keys)
         {
             _byKey[key] = target;
@@ -77,7 +100,10 @@ internal sealed class GameMerger(IErrorLog log)
 
         public List<string> Keys { get; } = [];
 
-        public FoundGame Merge() => (Games.Find(game => game.SteamAppId is not null) ?? Games[0]) with
+        public string? Path { get; set; }
+
+        public FoundGame Merge() => (Games.Find(game => game.SteamAppId is not null)
+            ?? Games.Find(game => game.Store != GameStore.Folder) ?? Games[0]) with
         {
             Minutes = Games.Max(game => game.Minutes),
             NeedsConfirmation = Games.TrueForAll(game => game.NeedsConfirmation),

@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.AchievementsView" x:DataType="vm:AchievementsViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Medal" x:DataType="vm:MedalRow">
+      <DockPanel HorizontalSpacing="16">
+        <c:MedalView DockPanel.Dock="Left" Motif="{Binding Motif}" Tier="{Binding Tier}" GoalText="{Binding GoalText}" VerticalAlignment="Top" />
+        <StackPanel Spacing="4">
+          <TextBlock Classes="h3" Text="{Binding Name}" />
+          <TextBlock Text="{Binding Line}" />
+          <c:MedalProgress Ratio="{Binding Ratio}" IsEarned="{Binding IsComplete}" HorizontalAlignment="Stretch" Margin="0,4" />
+          <TextBlock Classes="hint" Text="{Binding NextText}" />
+          <TextBlock Classes="strong" Text="{Binding Xp}" IsVisible="{Binding HasXp}" />
+          <ItemsControl ItemsSource="{Binding Steps}" AutomationProperties.Name="{l:Text MedalGoals}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="16" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MedalStep">
+                <TextBlock Classes="step" Classes.got="{Binding IsReached}" Text="{Binding Text}" AutomationProperties.Name="{Binding Description}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ToggleButton Classes="more" Content="{Binding DetailsText}" IsChecked="{Binding IsOpen}" IsVisible="{Binding HasDetails}"
+                        AutomationProperties.HelpText="{Binding Name}" />
+          <ItemsControl ItemsSource="{Binding Details}" IsVisible="{Binding IsOpen}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MedalGoalRow">
+                <WrapPanel ItemSpacing="8" Margin="0,2">
+                  <Panel VerticalAlignment="Center">
+                    <c:Icon Classes="tiny good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsEarned}"
+                            AutomationProperties.Name="{Binding State}" AutomationProperties.AccessibilityView="Content" />
+                    <c:Icon Classes="tiny" Data="{StaticResource IconLock}" IsVisible="{Binding IsNotEarned}"
+                            AutomationProperties.Name="{Binding State}" AutomationProperties.AccessibilityView="Content" />
+                  </Panel>
+                  <TextBlock Classes="strong" Text="{Binding Target}" VerticalAlignment="Center" />
+                  <c:DifficultyChip Difficulty="{Binding Difficulty}" />
+                  <TextBlock Classes="label" Text="{Binding Xp}" VerticalAlignment="Center" />
+                </WrapPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="c|MedalView">
+      <Setter Property="Width" Value="104" />
+      <Setter Property="Height" Value="129" />
+    </Style>
+    <Style Selector="c|MedalColumns.closest">
+      <Setter Property="Columns" Value="3" />
+    </Style>
+    <Style Selector="TextBlock.step">
+      <Setter Property="FontSize" Value="{StaticResource TextSm}" />
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.step.got">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="FontFamily" Value="{StaticResource FontSemiBold}" />
+    </Style>
+    <ContainerQuery Name="medals" Query="max-width:956">
+      <Style Selector="c|MedalColumns.closest">
+        <Setter Property="Columns" Value="2" />
+      </Style>
+    </ContainerQuery>
+    <ContainerQuery Name="medals" Query="max-width:720">
+      <Style Selector="c|MedalColumns, c|MedalColumns.closest">
+        <Setter Property="Columns" Value="1" />
+      </Style>
+      <Style Selector="c|MedalView">
+        <Setter Property="Width" Value="88" />
+        <Setter Property="Height" Value="109" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+
+  <Panel Container.Name="medals" Container.Sizing="Width">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Classes="page app" MaxWidth="1200">
+        <TextBlock Classes="h1" Text="{l:Text AchievementsPage}" />
+        <TextBlock Classes="body" Text="{Binding Summary}" IsVisible="{Binding HasSummary}" />
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsLoading}">
+          <c:ReadingCells HorizontalAlignment="Left" />
+          <TextBlock Classes="hint" Text="{l:Text MedalLoading}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <StackPanel Spacing="12" IsVisible="{Binding IsFailed}">
+          <TextBlock Classes="h2" Text="{l:Text MedalFailedTitle}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="body" Text="{l:Text MedalFailedBody}" />
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+        </StackPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding HasData}">
+          <Border Classes="note" IsVisible="{Binding HasNote}">
+            <DockPanel HorizontalSpacing="12">
+              <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+              <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+              <TextBlock Text="{Binding NoteText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+          </Border>
+          <Border Classes="note" IsVisible="{Binding IsNothingEarned}">
+            <StackPanel Spacing="12">
+              <TextBlock Text="{l:Text MedalNoneYet}" />
+              <Button Classes="primary" Content="{l:Text MedalSeeLibrary}" Command="{Binding BackCommand}" />
+            </StackPanel>
+          </Border>
+
+          <StackPanel Spacing="16" IsVisible="{Binding HasClosest}">
+            <TextBlock Classes="h2" Text="{l:Text MedalClosest}" />
+            <ItemsControl ItemsSource="{Binding Closest}" ItemTemplate="{StaticResource Medal}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <c:MedalColumns Classes="closest" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding ClosestHints}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="hint" Text="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Spacing="12">
+            <TextBlock Classes="h2" Text="{l:Text MedalGeneralTitle}" />
+            <TextBlock Classes="hint" Text="{l:Text MedalGeneralHint}" />
+            <Border Classes="note" IsVisible="{Binding IsGeneralMissing}">
+              <DockPanel HorizontalSpacing="12">
+                <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+                <TextBlock Text="{l:Text MedalGeneralMissing}" VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding General}" ItemTemplate="{StaticResource Medal}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <c:MedalColumns />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Spacing="12">
+            <TextBlock Classes="h2" Text="{l:Text MedalsTitle}" />
+            <TextBlock Classes="hint" Text="{l:Text MedalIntro}" />
+            <WrapPanel ItemSpacing="16" LineSpacing="12">
+              <StackPanel Spacing="4" MinWidth="200">
+                <TextBlock Classes="label" Text="{l:Text MedalGroup}" />
+                <ComboBox ItemsSource="{Binding GroupOptions}" SelectedItem="{Binding SelectedGroup}" MinHeight="44"
+                          HorizontalAlignment="Stretch" AutomationProperties.Name="{l:Text MedalGroup}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MedalGroupOption">
+                      <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <Border Classes="seg" VerticalAlignment="Bottom" AutomationProperties.Name="{l:Text MedalFilter}">
+                <ItemsControl ItemsSource="{Binding States}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MedalShowOption">
+                      <RadioButton Classes="seg" GroupName="medalShow" Content="{Binding Text}" IsChecked="{Binding IsChosen}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+            </WrapPanel>
+            <TextBlock Text="{l:Text MedalNoneInFilter}" IsVisible="{Binding IsNoneInFilter}" AutomationProperties.LiveSetting="Polite" />
+            <ItemsControl ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MedalGroupRows">
+                  <StackPanel Spacing="12" Margin="0,16,0,0">
+                    <TextBlock Classes="h3" Text="{Binding Name}" />
+                    <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <ItemsControl ItemsSource="{Binding Medals}" ItemTemplate="{StaticResource Medal}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <c:MedalColumns />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

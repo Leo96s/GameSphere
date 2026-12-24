@@ -256,7 +256,7 @@ public sealed class PairingTests : IDisposable
     public async Task Linking_again_sends_the_library_again_but_not_what_was_refused()
     {
         var state = new LocalState(_data.Folder, _log);
-        state.Merge([new FoundGame("Celeste", GameStore.Steam, "/a", 504230, null, false), new FoundGame("Demo", GameStore.Folder, "/b", null, null, true)]);
+        state.Merge([new FoundGame("Celeste", GameStore.Steam, "/a", 504230, null, false), new FoundGame("Demo", GameStore.Heroic, "/b", null, null, true)]);
         var library = new FakeLibrary();
         library.Known("Celeste", 5);
         var importer = library.Importer(state, _log);

@@ -17,7 +17,11 @@ public sealed class MemoryCard : Decorator
 
     public static readonly StyledProperty<bool> IsMissingProperty = AvaloniaProperty.Register<MemoryCard, bool>(nameof(IsMissing));
 
+    public static readonly StyledProperty<double> ProgressProperty = AvaloniaProperty.Register<MemoryCard, double>(nameof(Progress), -1);
+
     private static readonly Rect Label = new(20, 44, 200, 192);
+    // On the body of the card, under the label.
+    private static readonly Rect Strip = new(20, 254, 200, 23);
     private static readonly Geometry Body = Geometry.Parse(
         "M20 6H204L234 36V286a14 14 0 0 1 -14 14H156c-8 -9 -64 -9 -72 0H20a14 14 0 0 1 -14 -14V20a14 14 0 0 1 14 -14Z");
     private static readonly Geometry Light = Geometry.Parse("M8 284V20A12 12 0 0 1 20 8H203");
@@ -27,7 +31,7 @@ public sealed class MemoryCard : Decorator
 
     static MemoryCard()
     {
-        AffectsRender<MemoryCard>(ColourNumberProperty);
+        AffectsRender<MemoryCard>(ColourNumberProperty, ProgressProperty);
         AffectsMeasure<MemoryCard>(InsetProperty, IsMissingProperty);
     }
 
@@ -35,6 +39,13 @@ public sealed class MemoryCard : Decorator
     {
         get => GetValue(ColourNumberProperty);
         set => SetValue(ColourNumberProperty, value);
+    }
+
+    /// <summary>How much of the game is done, shown in blocks under the label. Below zero there are none.</summary>
+    public double Progress
+    {
+        get => GetValue(ProgressProperty);
+        set => SetValue(ProgressProperty, value);
     }
 
     /// <summary>The space around the card, as a part of the whole width.</summary>
@@ -84,6 +95,15 @@ public sealed class MemoryCard : Decorator
             context.DrawRectangle(dark, null, new Rect(16, 40, 208, 200), 9, 9);
             context.DrawGeometry(null, new Pen(light, 1.8, lineCap: PenLineCap.Round), ThinLight);
             context.DrawRectangle(CardColours.Find<IBrush>("Paper"), null, Label, 6, 6);
+        }
+
+        // Outside the scale, so that the lines and the gaps keep their width in any card.
+        if (Progress >= 0)
+        {
+            var strip = new Rect(place.X + (Strip.X * scale), place.Y + (Strip.Y * scale), Strip.Width * scale, Strip.Height * scale);
+            BlockBar.Draw(
+                context, strip, Progress, 10, 2, new Pen(new SolidColorBrush(Colors.White, 0.6), 1.5), CardColours.Find<IBrush>("Earned"),
+                new Pen(CardColours.Find<IBrush>("OnEarned"), 1.5));
         }
     }
 

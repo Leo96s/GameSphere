@@ -99,6 +99,9 @@ public sealed class BackgroundWork : IDisposable
     /// <summary>Only for a game that had no question waiting.</summary>
     public event Action<Guid>? QuestionAsked;
 
+    /// <summary>The server accepted a session or a save.</summary>
+    public event Action? Delivered;
+
     public bool IsPaused => _isPaused;
 
     /// <summary>Ends when the files of the games that opened are noted.</summary>
@@ -366,6 +369,11 @@ public sealed class BackgroundWork : IDisposable
 
             var summary = await Task.Run(() => _send(link), link);
             Failure = summary.Failure;
+            if (summary.Delivered)
+            {
+                _onUi(() => Delivered?.Invoke());
+            }
+
             switch (summary.Failure)
             {
                 case ApiFailure.Unauthorized:
@@ -859,7 +867,8 @@ public sealed class BackgroundWork : IDisposable
 
         lock (_gate)
         {
-            if (Game(id) is not { } game)
+            // Nothing of a game that was not validated is kept to be sent.
+            if (Game(id) is not { Status: not LocalGameStatus.ToValidate } game)
             {
                 _outbox.Discard(copy);
                 return (SaveAnswer.Unreadable, SaveFlaw.Unreadable);
@@ -921,7 +930,7 @@ public sealed class BackgroundWork : IDisposable
     private bool HasSomethingToSend()
     {
         // A game still to be added waits; a skipped one only needs to leave the queue.
-        var ready = _state.Games.Where(game => game.GameId is not null || game.Status == LocalGameStatus.Skipped)
+        var ready = _state.Games.Where(game => game.GameId is not null || game.Status is LocalGameStatus.Skipped or LocalGameStatus.ToValidate)
             .Select(game => game.Id)
             .ToHashSet();
         return _outbox.Sessions.Any(session => !session.IsHeld && session.Minutes > session.SentMinutes && ready.Contains(session.Game))

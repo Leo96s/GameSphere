@@ -25,7 +25,7 @@ public sealed class LibraryImporterTests : IDisposable
     public void Dispose() => _data.Dispose();
 
     private static FoundGame Found(string title, int? steam = null, int? minutes = null, bool confirm = false) =>
-        new(title, confirm ? GameStore.Folder : GameStore.Steam, $"/games/{title}", steam, minutes, confirm);
+        new(title, confirm ? GameStore.Heroic : GameStore.Steam, $"/games/{title}", steam, minutes, confirm);
 
     private LocalGame Game(string title) => _state.Games.Single(game => game.Title == title);
 
