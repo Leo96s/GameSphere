@@ -372,6 +372,10 @@
   <Style Selector=":is(Panel).page">
     <Setter Property="Margin" Value="{StaticResource PagePadding}" />
   </Style>
+  <!-- Under the sections at the top, closer than the screens with no sections. -->
+  <Style Selector=":is(Panel).page.app">
+    <Setter Property="Margin" Value="{StaticResource AppPagePadding}" />
+  </Style>
   <Style Selector="StackPanel.page">
     <Setter Property="Spacing" Value="{StaticResource S4}" />
   </Style>
@@ -526,6 +530,285 @@
     <Setter Property="Background" Value="{DynamicResource Muted}" />
   </Style>
 
+  <!-- A card of the library: the whole slot is the button. -->
+  <Style Selector="Button.gameCard">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusLg}">
+          <ContentPresenter Content="{TemplateBinding Content}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.gameCard:pointerover">
+    <Setter Property="Background" Value="{DynamicResource InkHover}" />
+  </Style>
+  <Style Selector="Border.sign">
+    <Setter Property="Background" Value="{StaticResource Notice}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Paper}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+    <Setter Property="Padding" Value="6,2" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource OnNotice}" />
+  </Style>
+  <Style Selector="Border.sign.act">
+    <Setter Property="Background" Value="{DynamicResource Action}" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource OnAction}" />
+  </Style>
+
+  <!-- The page of a game: the colour of its card, in both themes. -->
+  <Style Selector="Border.hero Button.ghost">
+    <Setter Property="Foreground" Value="{StaticResource OnAction}" />
+  </Style>
+  <Style Selector="Border.hero Button.ghost:pointerover">
+    <Setter Property="Background" Value="#33000000" />
+  </Style>
+  <Style Selector="Border.hero Button">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False" Margin="-5" BorderThickness="3" BorderBrush="{StaticResource OnAction}" CornerRadius="{StaticResource RadiusMd}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Border.hero Button.onColour, Button.gear">
+    <Setter Property="Background" Value="{StaticResource Paper}" />
+    <Setter Property="Foreground" Value="{StaticResource OnPaper}" />
+  </Style>
+  <Style Selector="Border.hero Button.onColour:pointerover, Button.gear:pointerover">
+    <Setter Property="Background" Value="{StaticResource PinLit}" />
+  </Style>
+  <Style Selector="Button.gear">
+    <Setter Property="Width" Value="{StaticResource Hit}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderBrush" Value="{StaticResource OnPaper}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+
+  <!-- The sections and the account at the top -->
+  <Style Selector="Button.account">
+    <Setter Property="Padding" Value="6,2" />
+  </Style>
+  <Style Selector="Border.avatar">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Background" Value="{DynamicResource Action}" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource OnAction}" />
+  </Style>
+
+  <Style Selector="c|BlockBar">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- The button inside it says what the whole list is. -->
+  <Style Selector="ComboBox /template/ ToggleButton">
+    <Setter Property="AutomationProperties.Name" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=(AutomationProperties.Name)}" />
+  </Style>
+  <Style Selector="ComboBox /template/ ToggleButton">
+    <Setter Property="AutomationProperties.Name" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=(AutomationProperties.Name)}" />
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="MinHeight" Value="{StaticResource Hit}" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Edge}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="MaxDropDownHeight" Value="360" />
+  </Style>
+  <!-- The arrow is part of the field, with no ground of its own. -->
+  <Style Selector="ComboBox:dropdownopen /template/ ToggleButton#toggle /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <!-- With a condition, so that it wins over what the theme sets in its template. -->
+  <Style Selector="ComboBox:not(:disabled) /template/ Border#border">
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+  </Style>
+  <Style Selector="ComboBox:pointerover, ComboBox:focus-visible, ComboBox:dropdownopen">
+    <Setter Property="BorderBrush" Value="{DynamicResource Focus}" />
+  </Style>
+  <!-- The list that opens, as the other boxes that open over the screen. -->
+  <Style Selector="ComboBox:dropdownopen /template/ Popup#PART_Popup > Border">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource Lift}" />
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="Margin" Value="0,4,0,16" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="MinHeight" Value="{StaticResource Hit}" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="face" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusSm}">
+          <ContentControl Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Focusable="False"
+                          VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ComboBoxItem:pointerover, ComboBoxItem:focus">
+    <Setter Property="Background" Value="{DynamicResource Sunken}" />
+  </Style>
+  <Style Selector="ComboBoxItem:selected">
+    <Setter Property="Background" Value="{DynamicResource Ink}" />
+    <Setter Property="Foreground" Value="{DynamicResource Page}" />
+  </Style>
+
+  <Style Selector="CheckBox">
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Border Name="box" Width="22" Height="22" VerticalAlignment="Center" CornerRadius="{StaticResource RadiusSm}" BorderThickness="1.5"
+                    BorderBrush="{DynamicResource Edge}" Background="{DynamicResource Surface}">
+              <c:Icon Name="mark" Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="{StaticResource OnAction}" IsVisible="False" />
+            </Border>
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="CheckBox:pointerover /template/ Border#box">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="CheckBox:checked /template/ Border#box">
+    <Setter Property="Background" Value="{DynamicResource Action}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Action}" />
+  </Style>
+  <Style Selector="CheckBox:checked /template/ c|Icon#mark">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <!-- What opens over the screen: the menu of the account and the tips -->
+  <Style Selector="FlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="MaxWidth" Value="360" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <!-- The margin is the room of the shadow. -->
+        <Border Margin="12,4,0,20" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" BoxShadow="{DynamicResource Lift}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="FontSize" Value="{StaticResource TextSm}" />
+    <Setter Property="MaxWidth" Value="320" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Margin="8,4,8,20" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" BoxShadow="{DynamicResource Lift}">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Border.who">
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="12,8,12,12" />
+  </Style>
+  <Style Selector="Button.menu">
+    <Setter Property="MinHeight" Value="{StaticResource Hit}" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+  </Style>
+  <Style Selector="Button.menu:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Sunken}" />
+  </Style>
+  <Style Selector="Button.menu /template/ Border#face">
+    <Setter Property="BoxShadow" Value="{StaticResource NoShadow}" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Button.menu /template/ StackPanel">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- As thin as the vertical one. -->
+  <Style Selector="ScrollBar:horizontal">
+    <Setter Property="Height" Value="8" />
+    <Setter Property="MinHeight" Value="8" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}">
+          <Track Orientation="Horizontal" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                 Value="{TemplateBinding Value, Mode=TwoWay}" ViewportSize="{TemplateBinding ViewportSize}">
+            <Track.DecreaseButton>
+              <RepeatButton Name="PART_PageUpButton" Classes="page" Focusable="False" />
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton Name="PART_PageDownButton" Classes="page" Focusable="False" />
+            </Track.IncreaseButton>
+            <Thumb Name="thumb" MinWidth="40" />
+          </Track>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:horizontal /template/ RepeatButton.page">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent" />
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="MinWidth" Value="0" />
+  </Style>
+  <Style Selector="ScrollBar:horizontal /template/ Thumb#thumb">
+    <Setter Property="Background" Value="{DynamicResource Edge}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border CornerRadius="4" Background="{TemplateBinding Background}" />
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:horizontal /template/ Thumb#thumb:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Muted}" />
+  </Style>
+
+  <Style Selector="StackPanel.level">
+    <Setter Property="Width" Value="72" />
+  </Style>
+  <Style Selector="c|MemoryCard.heroCard">
+    <Setter Property="Width" Value="200" />
+  </Style>
+  <Style Selector="DockPanel.heroGrid > StackPanel.heroCover">
+    <Setter Property="DockPanel.Dock" Value="Left" />
+  </Style>
+
   <!-- The layout follows the width of the window. -->
   <Style Selector="c|Rack">
     <Setter Property="Columns" Value="8" />
@@ -547,16 +830,32 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusLg}" />
   </Style>
-  <Style Selector="ListBox.games">
-    <Setter Property="DockPanel.Dock" Value="Left" />
-    <Setter Property="Width" Value="270" />
-  </Style>
   <ContainerQuery Name="window" Query="max-width:956">
     <Style Selector="c|Rack">
       <Setter Property="Columns" Value="4" />
     </Style>
   </ContainerQuery>
   <ContainerQuery Name="window" Query="max-width:720">
+    <Style Selector="StackPanel.sections RadioButton.seg">
+      <Setter Property="Padding" Value="8,4" />
+    </Style>
+    <Style Selector="Button.pause">
+      <Setter Property="Width" Value="47" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Button.pause /template/ ContentPresenter">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="StackPanel.level">
+      <Setter Property="Width" Value="48" />
+    </Style>
+    <Style Selector="DockPanel.heroGrid > StackPanel.heroCover">
+      <Setter Property="DockPanel.Dock" Value="Top" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="c|MemoryCard.heroCard">
+      <Setter Property="Width" Value="150" />
+    </Style>
     <Style Selector="c|Rack">
       <Setter Property="Columns" Value="2" />
     </Style>
@@ -565,6 +864,15 @@
     </Style>
     <Style Selector=":is(Panel).page">
       <Setter Property="Margin" Value="{StaticResource PagePaddingNarrow}" />
+    </Style>
+    <Style Selector=":is(Panel).page.app">
+      <Setter Property="Margin" Value="{StaticResource AppPagePaddingNarrow}" />
+    </Style>
+    <!-- The first step has a form, which would not fit under the card. -->
+    <Style Selector="Border.linkCard.start">
+      <Setter Property="MaxHeight" Value="0" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="Margin" Value="0,0,0,-24" />
     </Style>
     <Style Selector="TextBlock.h1">
       <Setter Property="FontSize" Value="28" />
@@ -577,11 +885,6 @@
     </Style>
     <Style Selector="SelectableTextBlock.code">
       <Setter Property="FontSize" Value="{StaticResource TextXl}" />
-    </Style>
-    <Style Selector="ListBox.games">
-      <Setter Property="DockPanel.Dock" Value="Top" />
-      <Setter Property="Width" Value="NaN" />
-      <Setter Property="MaxHeight" Value="164" />
     </Style>
     <Style Selector="StackPanel.fileMeta">
       <Setter Property="DockPanel.Dock" Value="Bottom" />

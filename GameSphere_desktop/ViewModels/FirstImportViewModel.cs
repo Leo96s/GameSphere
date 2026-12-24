@@ -27,7 +27,8 @@ public sealed class FirstImportViewModel : ObservableObject
     private bool _isRetrying;
     private int _cardCount;
 
-    public FirstImportViewModel(AppSession session, Texts texts, IDesktop desktop, DoubtsViewModel doubts, Action stopped, Action openApp)
+    public FirstImportViewModel(
+        AppSession session, Texts texts, IDesktop desktop, DoubtsViewModel doubts, Action stopped, Action openApp, Action validate)
     {
         (_session, _texts, _desktop, Doubts) = (session, texts, desktop, doubts);
         _cards = new GameCards(session, texts);
@@ -45,6 +46,7 @@ public sealed class FirstImportViewModel : ObservableObject
             Refresh();
         });
         OpenAppCommand = new Command(openApp);
+        ValidateCommand = new Command(validate);
         session.Changed += Refresh;
         doubts.PropertyChanged += (_, _) =>
         {
@@ -56,6 +58,12 @@ public sealed class FirstImportViewModel : ObservableObject
     }
 
     public DoubtsViewModel Doubts { get; }
+
+    public Command ValidateCommand { get; }
+
+    public bool HasLoose => IsResult && _session.ToValidate.Count > 0;
+
+    public string LooseText => _texts.Count(_session.ToValidate.Count, TextKey.LooseImportOne, TextKey.LooseImportMany);
 
     public Command StopCommand { get; }
 

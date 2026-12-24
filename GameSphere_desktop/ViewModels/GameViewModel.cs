@@ -90,7 +90,7 @@ public sealed class GameViewModel : ObservableObject
         _ => Game?.Status switch
         {
             LocalGameStatus.InLibrary => TextKey.InLibrary,
-            LocalGameStatus.ToConfirm => TextKey.ToConfirm,
+            LocalGameStatus.ToConfirm or LocalGameStatus.ToValidate => TextKey.ToConfirm,
             LocalGameStatus.Skipped => TextKey.NotAdded,
             _ => TextKey.Waiting,
         },

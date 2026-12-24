@@ -1,0 +1,299 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.GameSheetView" x:DataType="vm:LibraryViewModel">
+  <Border Classes="line">
+    <ScrollViewer>
+      <StackPanel>
+        <StackPanel Classes="page app" MaxWidth="1200" IsVisible="{Binding Sheet.IsBlocked}">
+          <TextBlock Classes="h2" Text="{Binding Sheet.BlockTitle}" AutomationProperties.LiveSetting="Assertive" />
+          <TextBlock Classes="body" Text="{Binding Sheet.BlockBody}" />
+          <WrapPanel ItemSpacing="12" LineSpacing="8">
+            <Button Classes="primary" Content="{l:Text TryAgain}" Command="{Binding Sheet.RetryCommand}" />
+            <Button Name="backBlocked" Content="{l:Text BackToLibrary}" Command="{Binding BackToLibraryCommand}" />
+          </WrapPanel>
+        </StackPanel>
+
+        <Border Classes="hero" IsVisible="{Binding Sheet.HasHero}" TextElement.Foreground="{StaticResource OnAction}"
+                Background="{Binding Sheet.ColourNumber, Converter={x:Static c:CardColours.ToBrush}}">
+          <StackPanel Classes="page app" MaxWidth="1200">
+            <DockPanel HorizontalSpacing="12">
+              <Button Name="back" DockPanel.Dock="Left" Classes="ghost sm" c:Look.Icon="{StaticResource IconLeft}" Content="{l:Text BackToLibrary}"
+                      Command="{Binding BackToLibraryCommand}" />
+              <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <!-- The room below is that of the bar, which would cover the cards. -->
+                <ItemsControl ItemsSource="{Binding Others}" HorizontalAlignment="Right" Margin="0,0,0,8" AutomationProperties.Name="{l:Text SwitchGame}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <VirtualizingStackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LibraryCardViewModel">
+                      <Button Classes="ghost sm only" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Title}">
+                        <c:MiniCard ColourNumber="{Binding ColourNumber}" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+
+            <DockPanel Classes="heroGrid" HorizontalSpacing="32">
+              <StackPanel Classes="heroCover">
+                <Panel>
+                  <c:MemoryCard Classes="heroCard" ColourNumber="{Binding Sheet.ColourNumber}">
+                    <Border Background="{StaticResource Paper}" CornerRadius="{StaticResource RadiusSm}" ClipToBounds="True">
+                      <Panel>
+                        <TextBlock Classes="cardTitle" Text="{Binding Sheet.Title}" TextTrimming="CharacterEllipsis" />
+                        <c:CoverImage Path="{Binding Sheet.Cover.Path}" />
+                      </Panel>
+                    </Border>
+                  </c:MemoryCard>
+                  <Button Classes="gear" c:Look.Icon="{StaticResource IconGear}" IsVisible="{Binding Sheet.HasGear}" Command="{Binding GearCommand}"
+                          HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4"
+                          AutomationProperties.Name="{Binding Sheet.GearName}" ToolTip.Tip="{Binding Sheet.GearName}" />
+                </Panel>
+              </StackPanel>
+              <StackPanel Spacing="12" VerticalAlignment="Center" Margin="0,12,0,0">
+                <TextBlock Classes="h1" Text="{Binding Sheet.Title}" />
+                <TextBlock Text="{Binding Sheet.Meta}" />
+                <WrapPanel ItemSpacing="24" LineSpacing="8">
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="{l:Text Hours}" />
+                    <TextBlock Classes="h3" Text="{Binding Sheet.Hours}" />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="{l:Text AchievementsTitle}" />
+                    <TextBlock Classes="h3" Text="{Binding Sheet.Achievements}" />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="{l:Text XpEarned}" />
+                    <TextBlock Classes="h3" Text="{Binding Sheet.Xp}" />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="{l:Text LastSave}" />
+                    <TextBlock Classes="h3" Text="{Binding Sheet.LastSave}" />
+                  </StackPanel>
+                </WrapPanel>
+                <c:BlockBar Ratio="{Binding Sheet.Ratio}" Height="22" HorizontalAlignment="Left" MaxWidth="520" IsVisible="{Binding Sheet.HasBlocks}" />
+                <DockPanel HorizontalSpacing="8" IsVisible="{Binding Sheet.IsNotHere}">
+                  <c:Icon DockPanel.Dock="Left" Data="{StaticResource IconInfo}" />
+                  <TextBlock Classes="strong" Text="{l:Text NotInstalled}" />
+                </DockPanel>
+                <Button Classes="onColour" c:Look.Icon="{StaticResource IconLink}" Content="{l:Text ChangeOnSite}" Command="{Binding Sheet.ChangeOnSiteCommand}" />
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Classes="page app" MaxWidth="1200" IsVisible="{Binding Sheet.HasHero}">
+          <Border Classes="note" IsVisible="{Binding Sheet.HasNote}">
+            <DockPanel HorizontalSpacing="12">
+              <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+              <Button DockPanel.Dock="Right" Classes="sm" Content="{Binding Sheet.NoteAction}" Command="{Binding Sheet.NoteCommand}" />
+              <TextBlock Text="{Binding Sheet.NoteText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+          </Border>
+
+          <Border Classes="seg">
+            <WrapPanel ItemSpacing="2" AutomationProperties.Name="{l:Text GameSections}">
+              <RadioButton Classes="seg" GroupName="game" Content="{l:Text AchievementsTitle}" IsChecked="{Binding Sheet.IsAchievementsTab}" />
+              <RadioButton Classes="seg" GroupName="game" Content="{l:Text TabSaves}" IsChecked="{Binding Sheet.IsSavesTab}" />
+              <RadioButton Classes="seg" GroupName="game" Content="{l:Text Hours}" IsChecked="{Binding Sheet.IsHoursTab}" />
+              <RadioButton Classes="seg" GroupName="game" Content="{l:Text TabDetails}" IsChecked="{Binding Sheet.IsDetailsTab}" />
+            </WrapPanel>
+          </Border>
+
+          <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding Sheet.ShowsWait}">
+            <c:ReadingCells VerticalAlignment="Center" />
+            <TextBlock Text="{l:Text Loading}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </WrapPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding Sheet.ShowsProgressFailed}">
+            <TextBlock Classes="body" Text="{l:Text ProgressFailed}" />
+            <Button Classes="sm" Content="{l:Text TryAgain}" Command="{Binding Sheet.RetryCommand}" />
+          </StackPanel>
+
+          <StackPanel Spacing="4" IsVisible="{Binding Sheet.HasNoAchievements}">
+            <TextBlock Classes="h2" Text="{l:Text NoAchievementsTitle}" />
+            <TextBlock Classes="body" Text="{l:Text NoAchievementsBody}" />
+          </StackPanel>
+          <StackPanel Spacing="12" IsVisible="{Binding Sheet.ShowsAchievements}">
+            <WrapPanel ItemSpacing="12" LineSpacing="8">
+              <ItemsControl ItemsSource="{Binding Sheet.Filters}" AutomationProperties.Name="{l:Text FilterAchievements}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="4" LineSpacing="4" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FilterOption">
+                    <RadioButton Classes="seg" GroupName="achievements" Content="{Binding Text}" IsChecked="{Binding IsChosen}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="hint" Text="{Binding Sheet.Source}" IsVisible="{Binding Sheet.HasSource}" VerticalAlignment="Center" />
+            </WrapPanel>
+            <ItemsControl ItemsSource="{Binding Sheet.Lines}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel CacheLength="1" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.DataTemplates>
+                <DataTemplate DataType="vm:AchievementHeading">
+                  <DockPanel HorizontalSpacing="12" Margin="0,16,0,8">
+                    <TextBlock DockPanel.Dock="Right" Classes="label" Text="{Binding Count}" VerticalAlignment="Center" />
+                    <TextBlock Classes="h3" Text="{Binding Text}" />
+                  </DockPanel>
+                </DataTemplate>
+                <DataTemplate DataType="vm:AchievementSentence">
+                  <TextBlock Classes="body" Text="{Binding Text}" />
+                </DataTemplate>
+                <DataTemplate DataType="vm:AchievementShowAll">
+                  <Button Classes="sm" Content="{l:Text ShowAll}" Command="{Binding Command}" Margin="0,8" />
+                </DataTemplate>
+                <DataTemplate DataType="vm:AchievementRow">
+                  <Border Classes="line" Padding="0,8">
+                    <DockPanel HorizontalSpacing="12">
+                      <Panel DockPanel.Dock="Left" Width="40" Height="40" VerticalAlignment="Top" IsVisible="{Binding IsSteam}">
+                        <c:Icon Data="{StaticResource IconTrophy}" IsVisible="{Binding ShowsTrophy}" />
+                        <c:Icon Data="{StaticResource IconLock}" IsVisible="{Binding ShowsLock}" />
+                        <c:CoverImage Path="{Binding Icon.Path}" />
+                      </Panel>
+                      <StackPanel Spacing="2">
+                        <DockPanel HorizontalSpacing="6">
+                          <c:Icon DockPanel.Dock="Left" Classes="tiny good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsDone}" />
+                          <TextBlock Classes="strong" Text="{Binding Name}" />
+                        </DockPanel>
+                        <TextBlock Classes="hint" Text="{Binding Task}" IsVisible="{Binding HasTask}" />
+                        <TextBlock Classes="hint" Text="{Binding Rarity}" IsVisible="{Binding HasRarity}" />
+                        <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasProgress}">
+                          <TextBlock DockPanel.Dock="Right" Classes="xs strong" Text="{Binding Progress}" />
+                          <c:BlockBar Ratio="{Binding Ratio}" IsEarned="{Binding IsDone}" HorizontalAlignment="Left" MaxWidth="240" />
+                        </DockPanel>
+                        <WrapPanel ItemSpacing="12">
+                          <c:DifficultyChip Difficulty="{Binding Difficulty}" />
+                          <TextBlock Classes="xs strong" Text="{Binding Xp}" />
+                          <TextBlock Classes="xs muted" Text="{Binding StateText}" />
+                        </WrapPanel>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.DataTemplates>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Spacing="4" IsVisible="{Binding Sheet.HasNoVersions}">
+            <TextBlock Classes="h2" Text="{l:Text NoVersionsTitle}" />
+            <TextBlock Classes="body" Text="{l:Text NoVersionsBody}" />
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding Sheet.ShowsSaves}">
+            <TextBlock Classes="hint" Text="{l:Text VersionsHint}" />
+            <ItemsControl ItemsSource="{Binding Sheet.Saves}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SaveRow">
+                  <Border Classes="line" Padding="0,8">
+                    <DockPanel HorizontalSpacing="12">
+                      <TextBlock DockPanel.Dock="Left" Classes="h3" Text="{Binding Version}" VerticalAlignment="Top" />
+                      <TextBlock DockPanel.Dock="Right" Classes="label" Text="{Binding Size}" VerticalAlignment="Top" />
+                      <StackPanel>
+                        <WrapPanel ItemSpacing="8">
+                          <TextBlock Classes="strong" Text="{Binding Date}" />
+                          <TextBlock Classes="muted" Text="{l:Text NewestVersion}" IsVisible="{Binding IsNewest}" />
+                        </WrapPanel>
+                        <TextBlock Classes="hint" Text="{Binding FileName}" />
+                        <TextBlock Classes="hint" Text="{Binding Reader}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Spacing="8" IsVisible="{Binding Sheet.IsHoursTab}">
+            <TextBlock Classes="hint" Text="{l:Text HoursNeverAdded}" />
+            <TextBlock Classes="body" Text="{l:Text NoHoursYet}" IsVisible="{Binding Sheet.HasNoHours}" />
+            <ItemsControl ItemsSource="{Binding Sheet.Sources}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HoursRow">
+                  <Border Classes="line" Padding="0,8">
+                    <DockPanel HorizontalSpacing="12">
+                      <TextBlock DockPanel.Dock="Right" Classes="h3" Text="{Binding Hours}" VerticalAlignment="Center" />
+                      <StackPanel>
+                        <TextBlock Classes="strong" Text="{Binding Name}" />
+                        <TextBlock Classes="hint" Text="{Binding Date}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Counts}">
+                          <c:Icon Classes="tiny good" Data="{StaticResource IconCheck}" />
+                          <TextBlock Classes="xs strong" Text="{l:Text ThisCounts}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <StackPanel Spacing="24" IsVisible="{Binding Sheet.IsDetailsTab}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="{l:Text LengthTitle}" />
+              <TextBlock Classes="body" Text="{l:Text LengthNone}" IsVisible="{Binding Sheet.HasNoLength}" />
+              <TextBlock Classes="body" Text="{l:Text LengthEndless}" IsVisible="{Binding Sheet.IsEndless}" />
+              <WrapPanel ItemSpacing="24" LineSpacing="8" IsVisible="{Binding Sheet.HasTimes}">
+                <StackPanel IsVisible="{Binding Sheet.HasStory}">
+                  <TextBlock Classes="hint" Text="{l:Text LengthStory}" />
+                  <TextBlock Classes="h3" Text="{Binding Sheet.Story}" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding Sheet.HasNormal}">
+                  <TextBlock Classes="hint" Text="{l:Text LengthNormal}" />
+                  <TextBlock Classes="h3" Text="{Binding Sheet.Normal}" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding Sheet.HasComplete}">
+                  <TextBlock Classes="hint" Text="{l:Text LengthComplete}" />
+                  <TextBlock Classes="h3" Text="{Binding Sheet.Complete}" />
+                </StackPanel>
+              </WrapPanel>
+              <TextBlock Classes="label" Text="{l:Text LengthAddOns}" IsVisible="{Binding Sheet.HasAddOns}" />
+              <ItemsControl ItemsSource="{Binding Sheet.AddOns}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AddOnRow">
+                    <DockPanel HorizontalSpacing="12" MaxWidth="620" HorizontalAlignment="Left">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Hours}" />
+                      <TextBlock Text="{Binding Name}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="hint" Text="{l:Text LengthSource}" IsVisible="{Binding Sheet.HasTimes}" />
+            </StackPanel>
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="{l:Text AboutGame}" />
+              <TextBlock Classes="body" Text="{Binding Sheet.About}" />
+              <StackPanel>
+                <TextBlock Classes="hint" Text="{l:Text GameName}" />
+                <TextBlock Classes="strong" Text="{Binding Sheet.Title}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="hint" Text="{l:Text Released}" />
+                <TextBlock Text="{Binding Sheet.Released}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="hint" Text="{l:Text Genres}" />
+                <TextBlock Text="{Binding Sheet.GenresText}" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel Spacing="8">
+              <TextBlock Classes="h2" Text="{l:Text YourReview}" />
+              <TextBlock Classes="h3" Text="{Binding Sheet.Score}" IsVisible="{Binding Sheet.HasReview}" />
+              <TextBlock Classes="body" Text="{Binding Sheet.ReviewText}" IsVisible="{Binding Sheet.HasReview}" />
+              <TextBlock Classes="body" Text="{l:Text NoReview}" IsVisible="{Binding Sheet.HasNoReview}" />
+              <TextBlock Classes="hint" Text="{l:Text ReviewPrivate}" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

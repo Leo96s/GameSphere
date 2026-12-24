@@ -24,7 +24,8 @@ public sealed class BackgroundWindowTests
         "Mudaram 2 ficheiros e nada foi enviado. Responde quando quiseres.", "+200 XP", null, 2);
 
     [AvaloniaTheory]
-    [InlineData("games, background", new[] { "Pausar", "Escolher", "Ver no site" })]
+    [InlineData("games, background", new[] { "Pausar", "Escolher", "Procurar jogo" })]
+    [InlineData("games, unchanged", new[] { "Voltar à ficha", "Ver no site" })]
     [InlineData("question", new[] { "Escolher outro ficheiro", "Responder mais tarde" })]
     [InlineData("held", new[] { "Responder mais tarde", "Apagar", "Enviar para esta conta" })]
     public async Task Tab_follows_the_order_of_the_new_screens(string screen, string[] expected)

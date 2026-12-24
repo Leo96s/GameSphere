@@ -3,8 +3,9 @@
              xmlns:v="using:GameSphere_desktop.Views"
              x:Class="GameSphere_desktop.Views.LinkView" x:DataType="vm:LinkViewModel">
   <ScrollViewer>
-    <DockPanel Classes="page" VerticalAlignment="Center" HorizontalSpacing="48" VerticalSpacing="24">
-      <Border Classes="slot linkCard">
+    <!-- The card, the space and the texts: any wider and it would all stay at the left. -->
+    <DockPanel Classes="page" VerticalAlignment="Center" HorizontalSpacing="48" VerticalSpacing="24" MaxWidth="858">
+      <Border Classes="slot linkCard" Classes.start="{Binding IsStart}" HorizontalAlignment="Center">
         <c:MemoryCard Inset="0.11">
           <StackPanel VerticalAlignment="Center" Spacing="13" Margin="8,0">
             <Panel>
@@ -22,75 +23,70 @@
         </c:MemoryCard>
       </Border>
 
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" MaxWidth="480" />
-        </Grid.ColumnDefinitions>
-        <StackPanel Spacing="16" VerticalAlignment="Center">
-          <Panel IsVisible="{Binding IsStart}">
-            <v:LanguageView DataContext="{Binding Language}" />
-          </Panel>
-          <Border Classes="note" IsVisible="{Binding IsLost}">
-            <DockPanel HorizontalSpacing="12">
-              <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
-              <TextBlock Text="{l:Text LinkLost}" />
-            </DockPanel>
-          </Border>
-          <TextBlock Classes="h1" Text="{Binding Title}" AutomationProperties.LiveSetting="Assertive" />
-          <TextBlock Classes="body" Text="{Binding Body}" AutomationProperties.LiveSetting="Polite" />
-  
-          <StackPanel Spacing="16" IsVisible="{Binding IsStart}">
-            <StackPanel Spacing="4">
-              <TextBlock Classes="label" Text="{l:Text PcName}" />
-              <TextBox Text="{Binding PcName}" MaxLength="{x:Static vm:LinkViewModel.MaxNameLength}" AutomationProperties.Name="{l:Text PcName}"
-                       Classes.wrong="{Binding PcNameError, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBox.KeyBindings>
-                  <KeyBinding Gesture="Enter" Command="{Binding LinkCommand}" />
-                </TextBox.KeyBindings>
-              </TextBox>
-              <TextBlock Classes="hint" Text="{l:Text PcNameHint}" />
-              <TextBlock Classes="error" Text="{Binding PcNameError}" IsVisible="{Binding PcNameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            </StackPanel>
-            <StackPanel Spacing="4">
-              <TextBlock Classes="label" Text="{l:Text Address}" />
-              <v:AddressView />
-            </StackPanel>
-            <Button Classes="primary lg" c:Look.Icon="{StaticResource IconLink}" Content="{l:Text OpenAndLink}" Command="{Binding LinkCommand}" />
+      <StackPanel Spacing="16" VerticalAlignment="Center" MaxWidth="480">
+        <Panel IsVisible="{Binding IsStart}">
+          <v:LanguageView DataContext="{Binding Language}" />
+        </Panel>
+        <Border Classes="note" IsVisible="{Binding IsLost}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <TextBlock Text="{l:Text LinkLost}" />
+          </DockPanel>
+        </Border>
+        <TextBlock Classes="h1" Text="{Binding Title}" AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock Classes="body" Text="{Binding Body}" AutomationProperties.LiveSetting="Polite" />
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsStart}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="label" Text="{l:Text PcName}" />
+            <TextBox Text="{Binding PcName}" MaxLength="{x:Static vm:LinkViewModel.MaxNameLength}" AutomationProperties.Name="{l:Text PcName}"
+                     Classes.wrong="{Binding PcNameError, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding LinkCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <TextBlock Classes="hint" Text="{l:Text PcNameHint}" />
+            <TextBlock Classes="error" Text="{Binding PcNameError}" IsVisible="{Binding PcNameError, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
-  
-          <StackPanel Spacing="16" IsVisible="{Binding IsWaiting}">
-            <WrapPanel ItemSpacing="12" LineSpacing="8">
-              <Button c:Look.Icon="{StaticResource IconLink}" Content="{l:Text OpenAgain}" Command="{Binding OpenPageCommand}" />
-              <Button c:Look.Icon="{StaticResource IconCopy}" Content="{l:Text CopyCode}" Command="{Binding CopyCodeCommand}" />
-              <Button Classes="ghost" Content="{l:Text Cancel}" Command="{Binding CancelCommand}" />
-            </WrapPanel>
-            <TextBlock Classes="hint" Text="{l:Text WaitHint}" AutomationProperties.LiveSetting="Polite" />
+          <StackPanel Spacing="4">
+            <TextBlock Classes="label" Text="{l:Text Address}" />
+            <v:AddressView />
           </StackPanel>
-  
-          <StackPanel Spacing="16" IsVisible="{Binding IsLinked}">
-            <TextBlock Classes="hint" Text="{l:Text WhatIsSent}" />
-            <WrapPanel ItemSpacing="12" LineSpacing="8">
-              <Button Classes="primary lg" c:Look.Icon="{StaticResource IconSearch}" Content="{l:Text FindGames}" Command="{Binding FindGamesCommand}" />
-              <Button Classes="ghost" Content="{l:Text NotNow}" Command="{Binding NotNowCommand}" />
-            </WrapPanel>
-          </StackPanel>
-  
-          <v:AddressView IsVisible="{Binding IsOffline}" />
-          <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding !IsStart}">
-            <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text AnotherCode}" Command="{Binding LinkCommand}"
-                    IsVisible="{Binding NeedsAnotherCode}" />
-            <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding LinkCommand}"
-                    IsVisible="{Binding CanTryAgain}" />
-            <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding ReadKeyCommand}"
-                    IsVisible="{Binding IsKeyUnreadable}" />
-            <Button c:Look.Icon="{StaticResource IconLink}" Content="{l:Text LinkAgain}" Command="{Binding BackCommand}"
-                    IsVisible="{Binding IsKeyUnreadable}" />
-            <Button c:Look.Icon="{StaticResource IconLink}" Content="{l:Text OpenSite}" Command="{Binding OpenSiteCommand}"
-                    IsVisible="{Binding IsAccountFull}" />
-            <Button Classes="ghost" Content="{l:Text Back}" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" />
+          <Button Classes="primary lg" c:Look.Icon="{StaticResource IconLink}" Content="{l:Text OpenAndLink}" Command="{Binding LinkCommand}" />
+        </StackPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsWaiting}">
+          <WrapPanel ItemSpacing="12" LineSpacing="8">
+            <Button c:Look.Icon="{StaticResource IconLink}" Content="{l:Text OpenAgain}" Command="{Binding OpenPageCommand}" />
+            <Button c:Look.Icon="{StaticResource IconCopy}" Content="{l:Text CopyCode}" Command="{Binding CopyCodeCommand}" />
+            <Button Classes="ghost" Content="{l:Text Cancel}" Command="{Binding CancelCommand}" />
+          </WrapPanel>
+          <TextBlock Classes="hint" Text="{l:Text WaitHint}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsLinked}">
+          <TextBlock Classes="hint" Text="{l:Text WhatIsSent}" />
+          <WrapPanel ItemSpacing="12" LineSpacing="8">
+            <Button Classes="primary lg" c:Look.Icon="{StaticResource IconSearch}" Content="{l:Text FindGames}" Command="{Binding FindGamesCommand}" />
+            <Button Classes="ghost" Content="{l:Text NotNow}" Command="{Binding NotNowCommand}" />
           </WrapPanel>
         </StackPanel>
-      </Grid>
+
+        <v:AddressView IsVisible="{Binding IsOffline}" />
+        <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding !IsStart}">
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text AnotherCode}" Command="{Binding LinkCommand}"
+                  IsVisible="{Binding NeedsAnotherCode}" />
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding LinkCommand}"
+                  IsVisible="{Binding CanTryAgain}" />
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding ReadKeyCommand}"
+                  IsVisible="{Binding IsKeyUnreadable}" />
+          <Button c:Look.Icon="{StaticResource IconLink}" Content="{l:Text LinkAgain}" Command="{Binding BackCommand}"
+                  IsVisible="{Binding IsKeyUnreadable}" />
+          <Button c:Look.Icon="{StaticResource IconLink}" Content="{l:Text OpenSite}" Command="{Binding OpenSiteCommand}"
+                  IsVisible="{Binding IsAccountFull}" />
+          <Button Classes="ghost" Content="{l:Text Back}" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" />
+        </WrapPanel>
+      </StackPanel>
     </DockPanel>
   </ScrollViewer>
 </UserControl>

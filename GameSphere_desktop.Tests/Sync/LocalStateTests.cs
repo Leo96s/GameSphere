@@ -59,7 +59,7 @@ public sealed class LocalStateTests : IDisposable
         var state = Open();
         Assert.True(ServerAddress.TryParse("https://games.example.com:8443", out var address));
         state.Settings = new AppSettings("en", address, ["/mnt/games", "D:\\Jogos é"], HasSearched: true);
-        state.Merge([Found("Celeste", steam: 504230, minutes: 90), Found("Doom", GameStore.Epic), Found("Pasta", GameStore.Folder, confirm: true)]);
+        state.Merge([Found("Celeste", steam: 504230, minutes: 90), Found("Doom", GameStore.Epic), Found("Pasta", GameStore.Heroic, confirm: true)]);
         await library.Importer(state, _log).RunAsync(Token);
 
         var again = Open();
@@ -206,12 +206,12 @@ public sealed class LocalStateTests : IDisposable
     public void The_same_game_by_path_number_or_title_is_there_once()
     {
         var state = Open();
-        state.Merge([Found("Pokémon™ Snap", GameStore.Folder, "/games/snap", confirm: true), Found("Hades", path: "/steam/Hades", steam: 1145360)]);
+        state.Merge([Found("Pokémon™ Snap", GameStore.Heroic, "/games/snap", confirm: true), Found("Hades", path: "/steam/Hades", steam: 1145360)]);
         var ids = state.Games.Select(game => game.Id).ToList();
 
         state.Merge(
         [
-            Found("Something else", GameStore.Folder, "/games/snap"),
+            Found("Something else", GameStore.Heroic, "/games/snap"),
             Found("POKEMON SNAP", GameStore.Epic, "/epic/snap"),
             Found("Hades (renamed)", GameStore.Heroic, "/heroic/hades", steam: 1145360),
             Found("Tunic"), Found("tunic!", GameStore.Gog, "/gog/tunic"),
@@ -292,7 +292,7 @@ public sealed class LocalStateTests : IDisposable
         var library = new FakeLibrary();
         library.Known("Celeste", 5);
         var state = Open();
-        FoundGame[] found = [Found("Celeste", steam: 504230), Found("Folder", GameStore.Folder, confirm: true), Found("Unwanted", GameStore.Folder, confirm: true)];
+        FoundGame[] found = [Found("Celeste", steam: 504230), Found("Folder", GameStore.Heroic, confirm: true), Found("Unwanted", GameStore.Heroic, confirm: true)];
         state.Merge(found);
         var importer = library.Importer(state, _log);
         await importer.RunAsync(Token);
@@ -313,7 +313,7 @@ public sealed class LocalStateTests : IDisposable
         var library = new FakeLibrary();
         library.Known("Celeste", 5);
         var state = Open();
-        state.Merge([Found("Celeste"), Found("Folder", GameStore.Folder, confirm: true), Found("Unwanted", GameStore.Folder, confirm: true)]);
+        state.Merge([Found("Celeste"), Found("Folder", GameStore.Heroic, confirm: true), Found("Unwanted", GameStore.Heroic, confirm: true)]);
         var importer = library.Importer(state, _log);
         await importer.RunAsync(Token);
         await importer.ConfirmAsync([new Choice(state.Games[2].Id, ChoiceKind.Skip)], Token);

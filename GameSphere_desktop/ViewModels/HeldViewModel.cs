@@ -35,7 +35,7 @@ public enum HeldStep
     Sending,
     /// <summary>The site refused a save.</summary>
     Partial,
-    /// <summary>The site did not answer, so it goes later.</summary>
+    /// <summary>It goes later. The title and the body say why.</summary>
     Offline,
     /// <summary>Some games are still to be added to the library.</summary>
     Waiting,
@@ -50,6 +50,8 @@ public sealed class HeldViewModel : ObservableObject
     private readonly AppSession _session;
     private readonly Texts _texts;
     private readonly Announcer _announcer;
+    // What stopped the last sending.
+    private ApiFailure? _failure;
 
     /// <param name="ask">Shows a question over the window.</param>
     /// <param name="done">Leaves the screen.</param>
@@ -142,8 +144,8 @@ public sealed class HeldViewModel : ObservableObject
     public string Title => _texts[Step switch
     {
         HeldStep.Sending => TextKey.HeldSendingTitle,
-        HeldStep.Partial => TextKey.HeldPartialTitle,
-        HeldStep.Offline => TextKey.HeldOfflineTitle,
+        HeldStep.Partial => PartialTitle,
+        HeldStep.Offline => _failure == ApiFailure.Offline ? TextKey.HeldOfflineTitle : TextKey.HeldLaterTitle,
         HeldStep.Waiting => TextKey.HeldWaitingTitle,
         HeldStep.Sent or HeldStep.Deleted => TextKey.HeldDoneTitle,
         _ => TextKey.HeldTitle,
@@ -153,7 +155,13 @@ public sealed class HeldViewModel : ObservableObject
     {
         HeldStep.Asking => _texts[TextKey.HeldBody],
         HeldStep.Sending => _texts.With(TextKey.HeldProgress, Math.Min(Rows.Count(IsGone) + 1, Rows.Count), Rows.Count),
-        HeldStep.Offline => _texts[TextKey.HeldOfflineBody],
+        HeldStep.Offline => _texts[_failure switch
+        {
+            ApiFailure.Offline => TextKey.HeldOfflineBody,
+            ApiFailure.Limited => TextKey.HeldLimitedBody,
+            ApiFailure.Server => TextKey.HeldServerBody,
+            _ => TextKey.HeldLaterBody,
+        }],
         HeldStep.Waiting => _texts[TextKey.HeldWaitingBody],
         HeldStep.Sent => _texts[TextKey.HeldSent],
         HeldStep.Deleted => _texts[TextKey.HeldDeleted],
@@ -161,6 +169,19 @@ public sealed class HeldViewModel : ObservableObject
     };
 
     public bool HasBody => Body.Length > 0;
+
+    // It only says "almost everything" when most of it arrived.
+    private TextKey PartialTitle
+    {
+        get
+        {
+            var items = Rows.SelectMany(row => row.Queued).ToList();
+            var arrived = items.Count(item => _session.Background.HasArrived(item.Id));
+            return arrived == 0 ? TextKey.NothingSentTitle
+                : arrived * 2 > items.Count ? TextKey.HeldPartialTitle
+                : TextKey.HeldSomeTitle;
+        }
+    }
 
     public string RefusedText { get; private set; } = string.Empty;
 
@@ -271,7 +292,8 @@ public sealed class HeldViewModel : ObservableObject
             Update();
         }
 
-        Step = StepAfter(await sending);
+        _failure = await sending;
+        Step = StepAfter(_failure);
         Update();
     }
 
