@@ -278,7 +278,9 @@ public sealed class BackgroundWork : IDisposable
             }
         }
 
-        var isDue = _retry is null && _clock.GetElapsedTime(_lastSend) >= SendEvery && HasSomethingToSend();
+        // A wait that was cancelled can still be here for a moment, and it sends nothing.
+        var isWaiting = _retry is { IsCancellationRequested: false };
+        var isDue = !isWaiting && _clock.GetElapsedTime(_lastSend) >= SendEvery && HasSomethingToSend();
         if (result.Closed.Count > 0 || isDue)
         {
             // Not awaited, so that a slow server does not stop the looks.
