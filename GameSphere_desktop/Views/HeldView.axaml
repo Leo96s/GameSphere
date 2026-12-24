@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.HeldView" x:DataType="vm:HeldViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Classes="foot" IsVisible="{Binding ShowsFoot}">
+      <Panel>
+        <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsAsking}">
+          <Button Classes="ghost" Content="{l:Text AnswerLater}" Command="{Binding BackCommand}" />
+          <Button c:Look.Icon="{StaticResource IconTrash}" Content="{l:Text Delete}" Command="{Binding DeleteCommand}" />
+          <Button Classes="primary" Content="{l:Text SendToAccount}" Command="{Binding SendCommand}" />
+        </WrapPanel>
+        <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsOffline}">
+          <Button Content="{l:Text SeeGames}" Command="{Binding BackCommand}" />
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+        </WrapPanel>
+        <WrapPanel HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsWaiting}">
+          <Button Content="{l:Text SeeGames}" Command="{Binding BackCommand}" />
+          <Button Classes="primary" Content="{Binding ImportText}" Command="{Binding ImportCommand}" />
+        </WrapPanel>
+        <Button Classes="primary" HorizontalAlignment="Right" Content="{l:Text SeeGames}" Command="{Binding BackCommand}"
+                IsVisible="{Binding IsPartial}" />
+        <Button Classes="primary" HorizontalAlignment="Right" Content="{l:Text SeeGames}" Command="{Binding BackCommand}"
+                IsVisible="{Binding IsSettled}" />
+      </Panel>
+    </Border>
+
+    <ScrollViewer>
+      <StackPanel Classes="page" MaxWidth="900">
+        <TextBlock Classes="h1" Text="{Binding Title}" AutomationProperties.LiveSetting="Polite" />
+        <Border Classes="note" IsVisible="{Binding HasRefused}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text OpenSite}" Command="{Binding OpenSiteCommand}"
+                    IsVisible="{Binding IsStorageFull}" />
+            <TextBlock Text="{Binding RefusedText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+        <TextBlock Classes="body" Text="{Binding Body}" IsVisible="{Binding HasBody}" AutomationProperties.LiveSetting="Polite" />
+        <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding ShowsRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HeldRow">
+              <Border Classes="line" Padding="0,8">
+                <DockPanel HorizontalSpacing="12">
+                  <c:MiniCard DockPanel.Dock="Left" ColourNumber="{Binding ColourNumber}" VerticalAlignment="Center" />
+                  <TextBlock DockPanel.Dock="Right" Classes="label" Text="{Binding End}" VerticalAlignment="Center" />
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Classes="strong" Text="{Binding Title}" />
+                    <TextBlock Classes="hint" Text="{Binding Detail}" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="body" Text="{l:Text HeldWho}" IsVisible="{Binding IsAsking}" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

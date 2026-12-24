@@ -1,8 +1,8 @@
 # Modelação de ameaças: app para PC
 
 - Data: 23/12/2026
-- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 107
-- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2).
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 117
+- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2) e os B do segundo plano (PR 3).
 
 ## O que estamos a construir
 
@@ -53,6 +53,18 @@ Fronteiras de confiança novas: ficheiros das lojas e discos externos, que qualq
 | A7 | Lista de jogos | I | Jogos que a pessoa não quer mostrar vão para o site | Aceitar | Só títulos, número da Steam e horas; o ecrã avisa antes de procurar; a biblioteca é privada; o servidor não guarda os que não são juntos | Texto do ecrã |
 | A8 | Segunda instância | S | Outro utilizador do PC comanda a app | Mitigar | Canal só do próprio utilizador, que apenas mostra a janela | Teste |
 | A9 | Dependências | T | Pacote comprometido | Mitigar | Versões exatas, ficheiro de bloqueio, auditoria no CI | CI |
+
+### Segundo plano (PR 3)
+
+| ID | Componente | STRIDE | Ameaça | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|
+| B1 | Save | I | A app envia um ficheiro que não é o save | Mitigar | Só envia sozinha um único candidato claro numa pasta do jogo; na dúvida pergunta; saves são privados no site | Testes com vários ficheiros |
+| B2 | Pastas dos jogos | I | Uma ligação simbólica leva a app a enviar um ficheiro de outro sítio | Mitigar | Ligações nunca são seguidas; o caminho é visto de novo ao copiar | Teste com ligações |
+| B3 | Cópias em fila | I | Outro utilizador do PC lê os saves por enviar | Mitigar | Pasta 0700 e ficheiros 0600, apagados depois do envio | Teste das permissões |
+| B4 | Fila | I | Horas e saves de uma pessoa seguem para a conta de outra | Mitigar | Fila apagada ao desligar na app e retida se foi desligado no site, até a pessoa responder | Testes com nova ligação |
+| B5 | Programas abertos | I | A app revela o que a pessoa usa no PC | Mitigar | Só os jogos já encontrados são seguidos; nada mais é guardado, registado ou enviado | Testes dos registos |
+| B6 | Anti-batota | D | A app é confundida com batota | Mitigar em parte | Sem ler memória, sem mexer em ficheiros, sem desenhar por cima. O fabricante do jogo decide sempre | Revisão do código |
+| B7 | Aviso | T | Texto malicioso num aviso do sistema | Mitigar | Títulos limpos, texto escapado, sem ações nem ligações | Teste |
 
 Atrás do Nginx, os limites por endereço são partilhados por todas as pessoas, como já acontece nas rotas da conta. A resolver antes de abrir o site.
 

@@ -15,6 +15,18 @@
           </StackPanel>
 
           <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:Text NoticesTitle}" />
+            <TextBlock Classes="hint" Text="{l:Text NoticesHint}" />
+            <Border Classes="seg">
+              <StackPanel Orientation="Horizontal" Spacing="2" AutomationProperties.Name="{l:Text NoticesTitle}">
+                <RadioButton Classes="seg" GroupName="notices" Content="{l:Text On}" IsChecked="{Binding NoticesOn}" />
+                <RadioButton Classes="seg" GroupName="notices" Content="{l:Text Off}" IsChecked="{Binding NoticesOff}" />
+              </StackPanel>
+            </Border>
+            <TextBlock Classes="hint" Text="{l:Text NoticesOffHint}" IsVisible="{Binding NoticesOff}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
             <TextBlock Classes="h3" Text="{l:Text FindGames}" />
             <TextBlock Classes="hint" Text="{Binding SearchingText}" AutomationProperties.LiveSetting="Polite" />
             <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text SearchAgain}" Command="{Binding SearchCommand}" IsVisible="{Binding IsIdle}" />

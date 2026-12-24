@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.SaveQuestionView" x:DataType="vm:SaveQuestionViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:SaveOption">
+      <RadioButton Classes="opt" GroupName="{Binding Group}" IsChecked="{Binding IsPicked}" AutomationProperties.Name="{Binding Description}">
+        <DockPanel>
+          <StackPanel Classes="fileMeta">
+            <TextBlock Classes="hint" Text="{Binding Changed}" />
+            <TextBlock Classes="hint" Text="{Binding Size}" />
+          </StackPanel>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes="strong" Text="{Binding Name}" />
+            <TextBlock Classes="mono" Text="{Binding Folder}" IsVisible="{Binding HasFolder}" />
+          </StackPanel>
+        </DockPanel>
+      </RadioButton>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Classes="foot">
+      <DockPanel HorizontalSpacing="16">
+        <WrapPanel Classes="footButtons" ItemSpacing="8" LineSpacing="8">
+          <Button Classes="ghost" Content="{Binding BackText}" Command="{Binding BackCommand}" IsEnabled="{Binding IsIdle}" />
+          <Button Classes="primary" Content="{Binding AnswerText}" Command="{Binding AnswerCommand}" IsVisible="{Binding HasFiles}" />
+        </WrapPanel>
+        <Panel VerticalAlignment="Center" IsVisible="{Binding HasFiles}">
+          <TextBlock Classes="hint" Text="{Binding Status}" IsVisible="{Binding !HasError}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="error" Text="{Binding Status}" IsVisible="{Binding HasError}" />
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer>
+      <StackPanel Classes="page" MaxWidth="900">
+        <DockPanel HorizontalSpacing="12" IsVisible="{Binding HasStep}">
+          <Button DockPanel.Dock="Right" Classes="ghost sm" Content="{l:Text NextQuestion}" Command="{Binding NextCommand}"
+                  IsEnabled="{Binding IsIdle}" />
+          <TextBlock Classes="strong" Text="{Binding Step}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <DockPanel HorizontalSpacing="12">
+          <c:MiniCard DockPanel.Dock="Left" ColourNumber="{Binding ColourNumber}" VerticalAlignment="Center" />
+          <TextBlock Name="heading" Classes="h1" Text="{Binding Title}" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsEmpty}">
+          <TextBlock Classes="body" Text="{l:Text NothingSeen}" />
+          <TextBlock Classes="body" Text="{l:Text IfYouKnow}" />
+          <WrapPanel ItemSpacing="12" LineSpacing="8">
+            <Button Classes="primary" c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text ChooseAFile}" Command="{Binding PickOtherCommand}" />
+            <Button Content="{l:Text NoSavesHere}" Command="{Binding NoSavesCommand}" />
+          </WrapPanel>
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding HasFiles}" IsEnabled="{Binding IsIdle}"
+                    AutomationProperties.Name="{l:Text FilesThatChanged}">
+          <TextBlock Classes="body" Text="{Binding Intro}" />
+          <TextBlock Classes="body" Text="{Binding Promise}" Margin="0,0,0,8" />
+          <Border Classes="note" IsVisible="{Binding IsOffline}">
+            <DockPanel HorizontalSpacing="12">
+              <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+              <TextBlock Text="{l:Text ChooseOffline}" />
+            </DockPanel>
+          </Border>
+          <TextBlock Classes="hint" Text="{l:Text SameName}" IsVisible="{Binding HasSameNames}" />
+          <TextBlock Classes="label" Text="{l:Text ChosenByYou}" IsVisible="{Binding HasOther}" />
+          <ItemsControl ItemsSource="{Binding Other}" />
+          <TextBlock Classes="label" Text="{l:Text MostLikely}" IsVisible="{Binding ShowsLikelyTitle}" />
+          <ItemsControl Classes="files" ItemsSource="{Binding Likely}" />
+          <TextBlock Classes="label" Text="{l:Text AlsoChanged}" IsVisible="{Binding HasRest}" Margin="0,8,0,0" />
+          <ItemsControl Classes="files" ItemsSource="{Binding Rest}" IsVisible="{Binding HasRest}" />
+          <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding HasRoot}">
+            <TextBlock Classes="label" Text="{l:Text FilesAreInside}" />
+            <Border Classes="path" Padding="12,8">
+              <SelectableTextBlock Classes="mono" Text="{Binding Root}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Border>
+          </StackPanel>
+          <TextBlock Classes="label" Text="{l:Text NoneOfTheseFiles}" Margin="0,8,0,0" />
+          <Button c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text ChooseOtherFile}" Command="{Binding PickOtherCommand}" />
+          <ContentControl Content="{Binding NoSaves}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:SaveOption">
+                <RadioButton Classes="opt" GroupName="{Binding Group}" IsChecked="{Binding IsPicked}" AutomationProperties.Name="{Binding Name}">
+                  <StackPanel>
+                    <TextBlock Classes="strong" Text="{Binding Name}" />
+                    <TextBlock Classes="hint" Text="{l:Text WillNotAskAgain}" />
+                  </StackPanel>
+                </RadioButton>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

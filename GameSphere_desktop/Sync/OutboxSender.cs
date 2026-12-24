@@ -1,0 +1,207 @@
+using GameSphere_desktop.Storage;
+
+namespace GameSphere_desktop.Sync;
+
+/// <param name="Failure">What stopped the round, or null when it went to the end.</param>
+/// <param name="RetryAfter">What the server asked to wait.</param>
+public sealed record SendSummary(ApiFailure? Failure = null, TimeSpan? RetryAfter = null);
+
+/// <summary>Sends what waits in the <see cref="Outbox"/>. What the server refuses never stops the rest.</summary>
+public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox outbox, DeviceKey key, IErrorLog log)
+{
+    private const string GameNotFound = "game_not_found";
+    private readonly SemaphoreSlim _turn = new(1);
+
+    public async Task<SendSummary> RunAsync(CancellationToken cancellationToken)
+    {
+        await _turn.WaitAsync(cancellationToken);
+        try
+        {
+            foreach (var game in state.Games.Where(game => game.Status == LocalGameStatus.Skipped))
+            {
+                outbox.DropGame(game.Id);
+            }
+
+            foreach (var session in outbox.Sessions.Where(session => !session.IsHeld && session.Minutes > session.SentMinutes))
+            {
+                await SendAsync(session, cancellationToken);
+            }
+
+            foreach (var save in outbox.Saves.Where(save => !save.IsHeld))
+            {
+                await SendAsync(save, cancellationToken);
+            }
+
+            return new SendSummary();
+        }
+        catch (ApiException exception)
+        {
+            log.Write("OutboxSender", exception);
+            if (exception.Kind == ApiFailure.Unauthorized)
+            {
+                await ForgetKeyAsync();
+            }
+
+            return new SendSummary(exception.Kind, exception.RetryAfter);
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+
+    /// <summary>The game of the server, or null while this one is not in the library.</summary>
+    private int? GameId(Guid game) => state.Games.FirstOrDefault(found => found.Id == game)?.GameId;
+
+    // Only these say something about the item. The others stop the round.
+    private static bool IsAboutItem(ApiException exception) => exception.Kind == ApiFailure.Rejected;
+
+    private async Task SendAsync(PendingSession session, CancellationToken cancellationToken)
+    {
+        if (GameId(session.Game) is not { } gameId)
+        {
+            return;
+        }
+
+        try
+        {
+            var answer = await api.ReportSessionAsync(gameId, session.Key, session.StartedAt, session.Minutes, cancellationToken);
+            outbox.Accept(session.Key, session.Minutes, answer.Unlocked, answer.PlayTime?.Minutes);
+            Note(session.Game, game => game.SessionRefusal is null ? game : game with { SessionRefusal = null });
+        }
+        catch (ApiException exception) when (IsAboutItem(exception))
+        {
+            log.Write("OutboxSender.Session", exception);
+            if (exception.Code == GameNotFound)
+            {
+                // Removed on the site.
+                outbox.DropGame(session.Game);
+                Note(session.Game, game => game with { SessionRefusal = GameNotFound });
+            }
+            else if (exception.Code == "session_invalid")
+            {
+                outbox.DropSession(session.Key);
+                Note(session.Game, game => game with { SessionRefusal = exception.Code });
+            }
+        }
+    }
+
+    private async Task SendAsync(PendingSave save, CancellationToken cancellationToken)
+    {
+        // It can have been replaced or dropped in the meantime.
+        if (GameId(save.Game) is not { } gameId || outbox.Saves.All(found => found.Id != save.Id))
+        {
+            return;
+        }
+
+        byte[] content;
+        try
+        {
+            content = await File.ReadAllBytesAsync(outbox.CopyPath(save), cancellationToken);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            log.Write("OutboxSender.Copy", exception);
+            outbox.DropSave(save.Id);
+            return;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            log.Write("OutboxSender.Copy", exception);
+            return;
+        }
+
+        var name = NameToSend(save.FileName);
+        try
+        {
+            if (save.MayHaveArrived && await HasArrivedAsync(gameId, name, content.Length, save.TakenAt, cancellationToken))
+            {
+                Accepted(save, []);
+                return;
+            }
+
+            await UploadAsync(save, gameId, name, content, cancellationToken);
+        }
+        catch (ApiException exception) when (IsAboutItem(exception))
+        {
+            log.Write("OutboxSender.Save", exception);
+            var code = exception.Code ?? (exception.Status == 413 ? "save_too_large" : null);
+            if (code == GameNotFound)
+            {
+                outbox.DropGame(save.Game);
+            }
+            else if (code is "save_other_game" or "save_type" or "save_empty" or "save_too_large" or "storage_full")
+            {
+                outbox.DropSave(save.Id);
+            }
+            else
+            {
+                return;
+            }
+
+            Note(save.Game, game => game with { SaveRefusal = code });
+        }
+    }
+
+    // Only what the sending itself says can tell that the server did not get it.
+    private async Task UploadAsync(PendingSave save, int gameId, string name, byte[] content, CancellationToken cancellationToken)
+    {
+        // Noted before, so that it is also known if the app ends in the middle.
+        outbox.MarkTried(save.Id, true);
+        try
+        {
+            var answer = await api.UploadSaveAsync(gameId, name, content, cancellationToken);
+            Accepted(save, answer.Unlocked);
+        }
+        catch (ApiException exception) when (exception.NeverSent || exception.Kind is ApiFailure.Limited or ApiFailure.Rejected)
+        {
+            outbox.MarkTried(save.Id, false);
+            throw;
+        }
+    }
+
+    private async Task<bool> HasArrivedAsync(int gameId, string name, long size, DateTimeOffset takenAt, CancellationToken cancellationToken)
+    {
+        var latest = (await api.SavesAsync(gameId, cancellationToken)).MaxBy(version => version.Version);
+        return latest is not null && latest.FileName == name && latest.SizeBytes == size && latest.UploadedAt > takenAt;
+    }
+
+    private void Accepted(PendingSave save, IReadOnlyList<UnlockedAchievement> unlocked)
+    {
+        outbox.Delivered(save.Id, unlocked);
+        Note(save.Game, game => game with { SaveHash = save.Hash, SaveSentAt = save.TakenAt, SaveRefusal = null });
+    }
+
+    // What a header can carry, and what the server would keep.
+    private static string NameToSend(string name)
+    {
+        var clean = string.Concat(name.Select(letter => char.IsControl(letter) || letter is '"' or '\\' ? '_' : letter)).Trim();
+        return clean.Trim('.').Length == 0 ? "save" : clean.Length <= 200 ? clean : clean[^200..].Trim();
+    }
+
+    private void Note(Guid id, Func<LocalGame, LocalGame> change)
+    {
+        state.Update(id, change);
+        try
+        {
+            state.Save();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            log.Write("OutboxSender.State", exception);
+        }
+    }
+
+    private async Task ForgetKeyAsync()
+    {
+        try
+        {
+            await key.DeleteAsync();
+        }
+        catch (KeyStoreException exception)
+        {
+            // It is no longer used, and the server does not accept it.
+            log.Write("OutboxSender.Key", exception);
+        }
+    }
+}

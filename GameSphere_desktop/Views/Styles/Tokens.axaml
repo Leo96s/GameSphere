@@ -65,6 +65,8 @@
   <SolidColorBrush x:Key="OnNotice" Color="#F3F5F5" />
   <SolidColorBrush x:Key="NoticeEdge" Color="#525B61" />
   <SolidColorBrush x:Key="Scrim" Color="#990E1011" />
+  <SolidColorBrush x:Key="Earned" Color="#FFE234" />
+  <SolidColorBrush x:Key="OnEarned" Color="#16191C" />
   <BoxShadows x:Key="NoShadow">0 0 0 0 #00000000</BoxShadows>
   <BoxShadows x:Key="ActionEdge">0 3 0 0 #132C8C</BoxShadows>
   <BoxShadows x:Key="DangerEdge">0 3 0 0 #74140F</BoxShadows>
@@ -124,4 +126,7 @@
   <StreamGeometry x:Key="IconInfo">M4 12a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 11v5M12 8v0.200</StreamGeometry>
   <StreamGeometry x:Key="IconCopy">M9 9h10v11H9zM15 9V4H5v11h4</StreamGeometry>
   <StreamGeometry x:Key="IconLock">M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3</StreamGeometry>
+  <StreamGeometry x:Key="IconPlay">M8 5.500v13l10 -6.500z</StreamGeometry>
+  <StreamGeometry x:Key="IconPause">M9 6v12M15 6v12</StreamGeometry>
+  <StreamGeometry x:Key="IconTrash">M5 7h14M10 7V4h4v3M7 7l1 13h8l1 -13M10.500 11v5M13.500 11v5</StreamGeometry>
 </ResourceDictionary>

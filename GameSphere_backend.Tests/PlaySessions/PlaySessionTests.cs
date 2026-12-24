@@ -475,6 +475,77 @@ public sealed class PlaySessionTests(PostgreSqlFixture database) : DeviceTestBas
             source => Assert.True(source.GetProperty("recordedAt").GetDateTime() >= released));
     }
 
+    // Criterion 117: new time of a Steam game asks for its official achievements again.
+    [Fact]
+    public async Task New_time_of_a_steam_game_asks_for_its_achievements_again()
+    {
+        var (owner, game, key) = await ArrangeAsync();
+        await SyncSteamAsync(owner, 1000);
+        var session = Guid.NewGuid();
+        var start = Now.AddMinutes(-60);
+        var later = Now.AddDays(3);
+        await SetDueAsync(game, later);
+
+        // No minutes yet, so nothing was played.
+        await ReportAsync(key, game, session, start, 0);
+        Assert.True(await DueAsync(game) > Now.AddDays(1));
+
+        await ReportAsync(key, game, session, start, 20);
+        // Due now, unless the reader has already taken it.
+        Assert.True(await DueAsync(game) < later.AddDays(-1) || await DueAsync(game) > later.AddDays(1));
+
+        await SetDueAsync(game, later);
+        await ReportAsync(key, game, session, start, 20);
+        Assert.InRange((await DueAsync(game))!.Value, later.AddSeconds(-1), later.AddSeconds(1));
+    }
+
+    [Fact]
+    public async Task Achievements_read_a_moment_ago_are_asked_again_10_minutes_after_that()
+    {
+        var (owner, game, key) = await ArrangeAsync();
+        await SyncSteamAsync(owner, 1000);
+        // As after a successful reading a moment ago.
+        var read = Now;
+        await SetDueAsync(game, read.AddDays(7));
+        var session = Guid.NewGuid();
+        var start = Now.AddMinutes(-20);
+
+        // The second report must not put it off, or a long session would never be read.
+        foreach (var minutes in new[] { 15, 20 })
+        {
+            await ReportAsync(key, game, session, start, minutes);
+            Assert.InRange((await DueAsync(game))!.Value, read.AddMinutes(10).AddSeconds(-1), read.AddMinutes(10).AddSeconds(1));
+        }
+    }
+
+    [Fact]
+    public async Task Without_a_linked_account_no_reading_is_asked_for()
+    {
+        var (_, game, key) = await ArrangeAsync();
+        await using (var context = CreateContext())
+        {
+            await context.LibraryEntries.Where(entry => entry.Id == game)
+                .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.SteamAppId, AppId), Token);
+        }
+
+        await ReportAsync(key, game, Guid.NewGuid(), Now.AddMinutes(-20), 20);
+
+        Assert.Null(await DueAsync(game));
+    }
+
+    private async Task SetDueAsync(int game, DateTime due)
+    {
+        await using var context = CreateContext();
+        await context.LibraryEntries.Where(entry => entry.Id == game)
+            .ExecuteUpdateAsync(set => set.SetProperty(entry => entry.SteamAchievementsDueAt, due), Token);
+    }
+
+    private async Task<DateTime?> DueAsync(int game)
+    {
+        await using var context = CreateContext();
+        return await context.LibraryEntries.Where(entry => entry.Id == game).Select(entry => entry.SteamAchievementsDueAt).SingleAsync(Token);
+    }
+
     private async Task<(User Owner, int Game, string Key)> ArrangeAsync()
     {
         var (owner, _) = await SeedUsersAsync();

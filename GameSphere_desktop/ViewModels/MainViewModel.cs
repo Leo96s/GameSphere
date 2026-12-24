@@ -1,8 +1,25 @@
 using System.ComponentModel;
 using GameSphere_desktop.Localization;
+using GameSphere_desktop.Notices;
 using GameSphere_desktop.Sync;
 
 namespace GameSphere_desktop.ViewModels;
+
+public enum TrayAction
+{
+    /// <summary>A line that cannot be chosen: what is being followed.</summary>
+    Status,
+    Separator,
+    ChooseSaves,
+    Open,
+    Search,
+    Site,
+    Pause,
+    Quit,
+}
+
+/// <param name="Text">Empty for a separator.</param>
+public sealed record TrayEntry(TrayAction Action, string Text);
 
 /// <summary>Decides which screen is in the window.</summary>
 public sealed class MainViewModel : ObservableObject
@@ -22,8 +39,10 @@ public sealed class MainViewModel : ObservableObject
         var doubts = new DoubtsViewModel(session, texts, Announcer);
         Link = new LinkViewModel(session, texts, desktop, Announcer, log, pcName, StartFirstImport, OpenWithoutSearching);
         FirstImport = new FirstImportViewModel(session, texts, desktop, doubts, AfterStop, OpenLibrary);
-        Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts);
+        Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog);
         Preferences = new PreferencesViewModel(session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false));
+        TogglePauseCommand = new Command(TogglePause);
+        ChooseSavesCommand = new Command(ChooseSaves);
         ConfirmDialogCommand = new AsyncCommand(ConfirmDialogAsync);
         CancelDialogCommand = new Command(() => Dialog = null);
         DismissProblemCommand = new Command(session.DismissProblem);
@@ -33,6 +52,13 @@ public sealed class MainViewModel : ObservableObject
         {
             SearchCommand.Refresh();
             Raise(nameof(Problem));
+            Raise(nameof(TrayEntries));
+        };
+        session.Background.Changed += () =>
+        {
+            Raise(nameof(IsPaused));
+            Raise(nameof(PauseText));
+            Raise(nameof(TrayEntries));
         };
         session.LinkLost += () => ShowLink(wasLost: true);
         texts.PropertyChanged += OnTextsChanged;
@@ -58,6 +84,47 @@ public sealed class MainViewModel : ObservableObject
     public AsyncCommand SearchCommand { get; }
 
     public AsyncCommand OpenSiteCommand { get; }
+
+    public Command TogglePauseCommand { get; }
+
+    /// <summary>Shows the questions about saves, one after the other.</summary>
+    public Command ChooseSavesCommand { get; }
+
+    public bool IsPaused => _session.Background.IsPaused;
+
+    public string PauseText => _texts[IsPaused ? TextKey.Resume : TextKey.Pause];
+
+    /// <summary>The menu of the tray, in order.</summary>
+    public IReadOnlyList<TrayEntry> TrayEntries
+    {
+        get
+        {
+            var separator = new TrayEntry(TrayAction.Separator, string.Empty);
+            var entries = new List<TrayEntry>();
+            if (_session.IsLinked)
+            {
+                entries.Add(new(TrayAction.Status, Followed()));
+                if (Library.AskCount is > 0 and var asks)
+                {
+                    entries.Add(new(TrayAction.ChooseSaves, _texts.Count(asks, TextKey.TrayAskOne, TextKey.TrayAskMany)));
+                }
+
+                entries.Add(separator);
+            }
+
+            entries.Add(new(TrayAction.Open, _texts[TextKey.TrayOpen]));
+            entries.Add(new(TrayAction.Search, _texts[TextKey.FindGames]));
+            entries.Add(new(TrayAction.Site, _texts[TextKey.OpenSite]));
+            if (_session.IsLinked)
+            {
+                entries.Add(new(TrayAction.Pause, PauseText));
+            }
+
+            entries.Add(separator);
+            entries.Add(new(TrayAction.Quit, _texts[TextKey.Quit]));
+            return entries;
+        }
+    }
 
     /// <summary>One of the view models above. Null while the key is being read.</summary>
     public object? Screen
@@ -170,10 +237,55 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>The person chose a notice: the game, or its question.</summary>
+    public void OpenNotice(Notice notice)
+    {
+        if (!_session.IsLinked)
+        {
+            return;
+        }
+
+        OpenLibrary();
+        Library.Open(notice.Game, asks: notice.Kind == NoticeKind.Question);
+    }
+
+    private void ChooseSaves()
+    {
+        if (_session.IsLinked)
+        {
+            OpenLibrary();
+            Library.AskAll();
+        }
+    }
+
+    private void TogglePause()
+    {
+        var background = _session.Background;
+        if (background.IsPaused)
+        {
+            background.Resume();
+        }
+        else
+        {
+            background.Pause();
+        }
+
+        Announcer.Say(_texts[background.IsPaused ? TextKey.PausedSaid : TextKey.ResumedSaid]);
+    }
+
+    private string Followed()
+    {
+        var playing = _session.Background.Playing;
+        return IsPaused ? _texts[TextKey.TrayPaused]
+            : playing.Count == 0 ? _texts[TextKey.TrayNoGame]
+            : playing.Count > 1 ? _texts.With(TextKey.TrayFollowingMany, playing.Count)
+            : _texts.With(TextKey.TrayFollowingOne, _session.Games.FirstOrDefault(game => game.Id == playing[0].Game)?.Title ?? string.Empty);
+    }
+
     private void ShowLink(bool wasLost)
     {
         Dialog = null;
-        Library.IsConfirming = false;
+        Library.Close();
         Link.Restart(LinkStep.Start, wasLost);
         Screen = Link;
     }
@@ -234,5 +346,7 @@ public sealed class MainViewModel : ObservableObject
     {
         Dialog?.RefreshTexts();
         Raise(nameof(Problem));
+        Raise(nameof(PauseText));
+        Raise(nameof(TrayEntries));
     }
 }

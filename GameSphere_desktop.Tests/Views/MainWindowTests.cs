@@ -248,7 +248,7 @@ public sealed class MainWindowTests
     {
         using var shown = await ShownWindow.OpenAsync("unlink question");
         Assert.Equal("Cancelar", ShownWindow.NameOf(shown.Focused));
-        Assert.Equal(["Cancelar", "Desligar este PC"], shown.TabAround().Select(ShownWindow.NameOf).Order(StringComparer.Ordinal));
+        Assert.Equal(["Cancelar", "Desligar"], shown.TabAround().Select(ShownWindow.NameOf).Order(StringComparer.Ordinal));
 
         shown.Press(Key.Escape);
 
@@ -267,7 +267,7 @@ public sealed class MainWindowTests
         shown.Desk.Main.Preferences.UnlinkCommand.Execute(null);
         shown.Settle();
         shown.Press(Key.Tab);
-        Assert.Equal("Desligar este PC", ShownWindow.NameOf(shown.Focused));
+        Assert.Equal("Desligar", ShownWindow.NameOf(shown.Focused));
         shown.Press(Key.Enter);
         await TestDesk.Until(() => shown.Desk.Main.Screen == shown.Desk.Link);
 

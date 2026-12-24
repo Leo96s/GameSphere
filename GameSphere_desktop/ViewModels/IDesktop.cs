@@ -11,6 +11,9 @@ public interface IDesktop
     /// <summary>The folder that the person chose, or null.</summary>
     Task<string?> PickFolderAsync(string title);
 
+    /// <summary>The file that the person chose, or null.</summary>
+    Task<string?> PickFileAsync(string title);
+
     void HideWindow();
 
     void MinimiseWindow();

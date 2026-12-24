@@ -79,6 +79,18 @@ public sealed class PreferencesViewModel : ObservableObject
         _ => _texts[TextKey.SearchHint],
     };
 
+    public bool NoticesOn
+    {
+        get => !_session.Settings.NoticesOff;
+        set => SetNotices(value, isOn: true);
+    }
+
+    public bool NoticesOff
+    {
+        get => _session.Settings.NoticesOff;
+        set => SetNotices(value, isOn: false);
+    }
+
     public bool HasLeftOut => _session.LeftOut.Count > 0;
 
     public string LeftOutNames => string.Join(", ", _session.LeftOut) + ".";
@@ -99,12 +111,36 @@ public sealed class PreferencesViewModel : ObservableObject
         }
     }
 
+    // A radio button also says when it is no longer the chosen one.
+    private void SetNotices(bool isChosen, bool isOn)
+    {
+        if (isChosen && NoticesOn != isOn)
+        {
+            _session.SetNotices(isOn);
+        }
+    }
+
     private void AskToUnlink()
     {
         UnlinkError = null;
+        var pending = _session.Background.Pending;
+        var (minutes, saves) = (pending.Sum(item => item.Minutes), pending.Sum(item => item.Saves));
+        var loses = minutes > 0 || saves > 0;
         _ask(new DialogViewModel(
-            () => _texts[TextKey.UnlinkTitle], () => _texts[TextKey.UnlinkBody], () => _texts[TextKey.Unlink], () => _texts[TextKey.Cancel],
-            UnlinkAsync) { IsDangerous = true });
+            () => _texts[TextKey.UnlinkTitle], () => _texts[loses ? TextKey.UnlinkPendingBody : TextKey.UnlinkBody],
+            () => _texts[loses ? TextKey.UnlinkAndDelete : TextKey.Disconnect], () => _texts[TextKey.Cancel], UnlinkAsync)
+        {
+            IsDangerous = true,
+            LeadText = loses ? () => Waiting(minutes, saves) : null,
+        });
+    }
+
+    private string Waiting(int minutes, int saves)
+    {
+        var copies = _texts.Count(saves, TextKey.SavesOne, TextKey.SavesMany);
+        return minutes == 0 ? _texts.With(TextKey.PendingSavesOnly, copies)
+            : saves == 0 ? _texts.With(TextKey.PendingPlay, _texts.Duration(minutes))
+            : _texts.With(TextKey.PendingBoth, _texts.Duration(minutes), copies);
     }
 
     private async Task UnlinkAsync()

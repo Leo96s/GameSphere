@@ -138,10 +138,10 @@ public sealed partial class TextsTests
     [GeneratedRegex(@"\{\d+[^}]*\}")]
     private static partial Regex Parameter();
 
-    // Achievements, copies of saves, counting time while playing and starting with the system.
-    [GeneratedRegex(@"conquista|cópias?\b|a partir de agora|ao jogar|enquanto jogas|sess(ão|ões)|arranca|\bXP\b|detet", RegexOptions.IgnoreCase)]
+    // What is still to come: full copies of the saves, starting with the system and Minecraft.
+    [GeneratedRegex(@"cópias\b|arranca|Minecraft|detet", RegexOptions.IgnoreCase)]
     private static partial Regex LaterInPortuguese();
 
-    [GeneratedRegex(@"achievement|backup|back up|copies|from now on|while you play|session|start(s|up)? with|\bXP\b|detect", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"backup|back up|copies|start(s|up)? with|Minecraft|detect", RegexOptions.IgnoreCase)]
     private static partial Regex LaterInEnglish();
 }

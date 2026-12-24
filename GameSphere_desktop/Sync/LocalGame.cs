@@ -1,4 +1,5 @@
 using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Saves;
 
 namespace GameSphere_desktop.Sync;
 
@@ -10,6 +11,20 @@ public enum LocalGameStatus
     ToConfirm,
     /// <summary>The person does not want it in the library.</summary>
     Skipped,
+}
+
+public sealed record LastSession(DateTimeOffset StartedAt, int Minutes)
+{
+    /// <summary>The <see cref="PendingSession.Key"/>, so that what it won is not given to another.</summary>
+    public Guid Key { get; init; }
+
+    /// <summary>How many achievements it won, and their XP.</summary>
+    public int Achievements { get; init; }
+
+    public int Xp { get; init; }
+
+    /// <summary>The chosen save did not change while it was open.</summary>
+    public bool IsSaveUnchanged { get; init; }
 }
 
 /// <summary>A game found in this PC and what was decided about it.</summary>
@@ -35,6 +50,29 @@ public sealed record LocalGame(
 
     /// <summary>The candidate that the person chose. Null with <see cref="IsDecided"/> means only the name.</summary>
     public int? CatalogId { get; init; }
+
+    /// <summary>Which file is the save. Null while nobody knows.</summary>
+    public SaveChoice? SaveChoice { get; init; }
+
+    /// <summary>The SHA-256 of the last save that the server accepted.</summary>
+    public string? SaveHash { get; init; }
+
+    /// <summary>When the save that the server accepted last was taken.</summary>
+    public DateTimeOffset? SaveSentAt { get; init; }
+
+    /// <summary>The files to choose from, while the question has no answer.</summary>
+    public IReadOnlyList<SaveCandidate>? SaveQuestion { get; init; }
+
+    public LastSession? LastSession { get; init; }
+
+    /// <summary>Why the chosen save changed in the last session and was not sent.</summary>
+    public SaveFlaw SaveProblem { get; init; }
+
+    /// <summary>The code with which the server refused a session, until one is accepted.</summary>
+    public string? SessionRefusal { get; init; }
+
+    /// <summary>The code with which the server refused a save, until one is accepted.</summary>
+    public string? SaveRefusal { get; init; }
 
     internal static LocalGame From(FoundGame found) => new(
         Guid.NewGuid(), found.Title, found.Store, found.Path, found.SteamAppId, found.Minutes, found.NeedsConfirmation,

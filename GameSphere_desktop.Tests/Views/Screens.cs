@@ -160,6 +160,8 @@ internal static class Screens
         },
     };
 
+    static Screens() => BackgroundScreens.AddTo(All);
+
     public static IEnumerable<string> Names => All.Keys;
 
     public static Task<TestDesk> OpenAsync(string name) => All[name]();

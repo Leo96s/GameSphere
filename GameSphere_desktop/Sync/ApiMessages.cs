@@ -19,3 +19,16 @@ public sealed record MatchedGame(int? GameId, CatalogMatch? Match, IReadOnlyList
 public sealed record GameToImport(string Title, int? CatalogId, int? SteamAppId, int? Minutes);
 
 public sealed record ImportedGame(int GameId, bool IsNew);
+
+/// <summary>An achievement that something sent has just won.</summary>
+public sealed record UnlockedAchievement(int Id, int Xp);
+
+/// <summary>The hours of a game in the site.</summary>
+public sealed record SitePlayTime(int? Minutes);
+
+public sealed record SessionAnswer(IReadOnlyList<UnlockedAchievement> Unlocked, SitePlayTime? PlayTime = null);
+
+public sealed record UploadedSave(IReadOnlyList<UnlockedAchievement> Unlocked);
+
+/// <summary>A version of a save that the server has.</summary>
+public sealed record ServerSave(int Version, string FileName, long SizeBytes, DateTimeOffset UploadedAt);

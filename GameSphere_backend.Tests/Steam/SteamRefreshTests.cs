@@ -164,6 +164,29 @@ public sealed partial class SteamTests
         Assert.False(SteamAchievementReader.IsRecent(null, now));
     }
 
+    private const int Minute = 60;
+
+    /// <summary>Criterion 117: after playing, it is read now or 10 minutes after the last reading.</summary>
+    [Theory]
+    [InlineData(7 * 24 * 60 * Minute, 10 * Minute)]
+    [InlineData((7 * 24 * 60 - 4) * Minute, 6 * Minute)]
+    [InlineData((7 * 24 * 60 - 10) * Minute, 0)]
+    [InlineData(3 * 24 * 60 * Minute, 0)]
+    // Being read right now, or tried without success.
+    [InlineData(60 * Minute, 10 * Minute)]
+    [InlineData(57 * Minute, 7 * Minute)]
+    [InlineData(50 * Minute, 0)]
+    // Already waiting for the 10 minutes.
+    [InlineData(10 * Minute, 10 * Minute)]
+    [InlineData(3 * Minute, 3 * Minute)]
+    [InlineData(-Minute, 0)]
+    public void After_playing_it_is_read_soon_without_asking_twice(int due, int expected)
+    {
+        var now = new DateTime(2026, 12, 24, 12, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(now.AddSeconds(expected), SteamAchievementReader.AfterPlaying(now.AddSeconds(due), now));
+        Assert.Equal(now, SteamAchievementReader.AfterPlaying(null, now));
+    }
+
     // Accepted limit: a weekly reading due in 50 to 60 minutes looks like a recent failure.
     [Theory]
     [InlineData(30)]

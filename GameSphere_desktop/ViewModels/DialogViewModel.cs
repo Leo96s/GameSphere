@@ -9,6 +9,14 @@ public sealed class DialogViewModel(Func<string> title, Func<string> body, Func<
 
     public string Body => body();
 
+    /// <summary>What matters most, above the rest. Null when there is none.</summary>
+    public Func<string>? LeadText { get; init; }
+
+    public string? Lead => LeadText?.Invoke();
+
+    /// <summary>The button that accepts shows that it deletes.</summary>
+    public bool IsDelete { get; init; }
+
     public string ConfirmText => confirm();
 
     public string? CancelText => cancel?.Invoke();

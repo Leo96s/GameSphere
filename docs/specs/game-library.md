@@ -156,6 +156,16 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 105. Sem ligação ao site, a app deve guardar o que encontrou e enviá-lo quando a ligação voltar.
 106. A chave do PC deve ficar guardada pelo sistema, ir só para o endereço a que pertence e nunca aparecer em registos. Fora do próprio PC, só deve ser usada por `https`. Se o PC for desligado no site, a app deve apagá-la e pedir nova ligação.
 107. A app deve ficar na bandeja ao fechar a janela, ter uma só instância aberta e existir em português e inglês, em tema claro e escuro.
+108. Com a app aberta, abrir e fechar um jogo deve somar o tempo jogado às horas dele uma só vez, mesmo com reenvio, falha de rede ou app reiniciada.
+109. O tempo com o PC suspenso, com a app fechada ou em pausa não deve contar.
+110. Quando um jogo fecha, a app só deve enviar um save sem perguntar se a pessoa já o escolheu para esse jogo, ou se houver um único ficheiro possível, com sinal de save, numa pasta só desse jogo.
+111. Se houver dúvida sobre o save, a app deve perguntar uma só vez, sem interromper, e guardar a resposta, incluindo "este jogo não guarda saves neste PC". Nada deve ser enviado até à resposta, que pode ser mudada depois.
+112. A app deve enviar o save como estava quando o jogo fechou, mesmo que a ligação só volte mais tarde. O mesmo conteúdo não deve criar duas versões no site.
+113. Quando um save é recusado, a app deve dizer porquê e continuar com o resto.
+114. O que ficou por enviar de uma ligação anterior nunca deve seguir para uma conta ligada depois sem a pessoa o confirmar.
+115. Depois de fechar um jogo, a app deve mostrar um só aviso com as conquistas ganhas, que se pode desligar. Nunca deve mostrar nada com um jogo aberto.
+116. A app só deve ver que programas estão abertos e onde estão. Nunca deve ler a memória deles, nem escrever nas pastas dos jogos.
+117. Quando chega tempo novo de um jogo da Steam, com a conta ligada, o site deve voltar a ler as conquistas oficiais desse jogo, no máximo de 10 em 10 minutos. As ganhas no fim da sessão não devem esperar pela releitura seguinte da conta.
 
 ## Regras aprovadas
 
@@ -249,3 +259,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 23/12/2026: precisões da app para PC depois da revisão (critérios 93 a 97): as horas da app são um ponto de partida com data mais o tempo jogado depois dela. O dono aceitou que possam ficar alguns minutos abaixo enquanto a Steam não tiver o tempo todo. As conquistas oficiais da Steam só contam para quem tem a conta ligada, mesmo que o jogo tenha sido juntado pela app com o número da Steam.
 - 23/12/2026: aprovados pelo dono os ecrãs de ligar a conta e da primeira importação da app para PC, com o endereço do site à vista e o ano dos jogos com o mesmo nome (critérios 98 a 107). Ficam para os PRs seguintes detetar o jogo aberto, enviar horas e saves, avisos, cópias completas, contacto, arranque com o sistema e pacotes.
 - 23/12/2026: aprovado pelo dono, no critério 101, que um jogo com o nome igual ao de outro já na biblioteca, mas com outra ficha no catálogo, entra como jogo novo (por exemplo "Prey (2017)"), em vez de ser juntado ao que lá estava.
+- 24/12/2026: aprovado pelo dono o segundo plano da app para PC (critérios 108 a 117): horas, save e conquistas ao fechar um jogo, com pergunta quando houver dúvida sobre o save. O site relê as conquistas oficiais da Steam do jogo. O Minecraft, que a app ainda não encontra, fica para o PR seguinte, com as cópias completas. Em Windows, enquanto não houver instalador, o aviso é uma janela pequena da app.

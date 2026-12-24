@@ -4,7 +4,9 @@ using Avalonia.Threading;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tests.Saves;
 using GameSphere_desktop.Tests.Sync;
+using GameSphere_desktop.Tests.Tracking;
 using GameSphere_desktop.ViewModels;
 
 namespace GameSphere_desktop.Tests.ViewModels;
@@ -23,10 +25,14 @@ internal sealed class TestDesk : IDisposable
         State = new LocalState(Data.Folder, Log);
         prepare?.Invoke(State);
         Texts = texts ?? new Texts(Language.Portuguese);
+        Outbox = new Outbox(Data.Folder, Log);
         Server = new FakeServer(Library.Importer(State, Log)) { HasKey = isLinked };
         Session = new AppSession(new AppParts
         {
             State = State,
+            Outbox = Outbox,
+            Programs = Programs,
+            SaveFolders = new FakeSaveFolders(),
             Places = Places,
             Find = Finder.FindAsync,
             Connect = (address, openBrowser) =>
@@ -52,6 +58,10 @@ internal sealed class TestDesk : IDisposable
     public ManualClock Clock { get; } = new() { SkipsWaits = false };
 
     public LocalState State { get; }
+
+    public Outbox Outbox { get; }
+
+    public FakePrograms Programs { get; } = new();
 
     /// <summary>The site: what it recognises, what it has and how it fails.</summary>
     public FakeLibrary Library { get; } = new();
@@ -270,6 +280,17 @@ internal sealed class FakeServer(LibraryImporter importer) : IServerLink
         return OnUnlink is null ? Task.CompletedTask : Task.FromException(OnUnlink);
     }
 
+    public int QueueRounds { get; private set; }
+
+    /// <summary>What a round of the queue does.</summary>
+    public Func<Task<SendSummary>> Send { get; set; } = () => Task.FromResult(new SendSummary());
+
+    public Task<SendSummary> SendQueueAsync(CancellationToken cancellationToken)
+    {
+        QueueRounds++;
+        return Send();
+    }
+
     public Task ForgetKeyAsync()
     {
         ForgottenKeys++;
@@ -313,6 +334,10 @@ internal sealed class FakeDesktop : IDesktop
     }
 
     public Task<string?> PickFolderAsync(string title) => Task.FromResult(Folder);
+
+    public string? File { get; set; }
+
+    public Task<string?> PickFileAsync(string title) => Task.FromResult(File);
 
     public void HideWindow() => Hidden++;
 

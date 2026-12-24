@@ -213,6 +213,16 @@
     <Setter Property="Padding" Value="0" />
   </Style>
 
+  <Style Selector="Button.pause">
+    <Setter Property="c:Look.Icon" Value="{StaticResource IconPause}" />
+  </Style>
+  <Style Selector="Button.pause.paused">
+    <Setter Property="c:Look.Icon" Value="{StaticResource IconPlay}" />
+  </Style>
+  <Style Selector="Button.delete">
+    <Setter Property="c:Look.Icon" Value="{StaticResource IconTrash}" />
+  </Style>
+
   <!-- A choice of few, side by side -->
   <Style Selector="Border.seg">
     <Setter Property="Background" Value="{DynamicResource Sunken}" />
@@ -391,6 +401,55 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
 
+  <!-- What playing won -->
+  <Style Selector="Border.xp">
+    <Setter Property="Background" Value="{StaticResource Earned}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource OnEarned}" />
+  </Style>
+
+  <!-- The small window of a notice. The dark ground is the same in both themes. -->
+  <Style Selector="Border.notice">
+    <Setter Property="Background" Value="{StaticResource Notice}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusLg}" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource OnNotice}" />
+  </Style>
+  <Style Selector="Border.notice TextBlock.sm">
+    <Setter Property="FontSize" Value="{StaticResource TextSm}" />
+  </Style>
+  <Style Selector="Border.notice TextBlock.xp">
+    <Setter Property="FontFamily" Value="{StaticResource FontSemiBold}" />
+    <Setter Property="Foreground" Value="{StaticResource Earned}" />
+  </Style>
+  <Style Selector="Border.notice Button.ghost">
+    <Setter Property="Foreground" Value="{StaticResource OnNotice}" />
+  </Style>
+
+  <!-- A file that can be the save -->
+  <Style Selector="ItemsControl.files">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="8" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="StackPanel.fileMeta">
+    <Setter Property="DockPanel.Dock" Value="Right" />
+    <Setter Property="Margin" Value="12,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.fileMeta TextBlock">
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+  <Style Selector="WrapPanel.footButtons">
+    <Setter Property="DockPanel.Dock" Value="Right" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
   <!-- Lists -->
   <Style Selector="ListBox">
     <Setter Property="Background" Value="{DynamicResource Sunken}" />
@@ -522,7 +581,17 @@
     <Style Selector="ListBox.games">
       <Setter Property="DockPanel.Dock" Value="Top" />
       <Setter Property="Width" Value="NaN" />
-      <Setter Property="MaxHeight" Value="220" />
+      <Setter Property="MaxHeight" Value="164" />
+    </Style>
+    <Style Selector="StackPanel.fileMeta">
+      <Setter Property="DockPanel.Dock" Value="Bottom" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="12" />
+    </Style>
+    <Style Selector="WrapPanel.footButtons">
+      <Setter Property="DockPanel.Dock" Value="Bottom" />
+      <Setter Property="Margin" Value="0,8,0,0" />
     </Style>
   </ContainerQuery>
 </Styles>

@@ -31,6 +31,12 @@ internal sealed class WindowDesktop(Window window) : IDesktop
         return folders.FirstOrDefault()?.TryGetLocalPath();
     }
 
+    public async Task<string?> PickFileAsync(string title)
+    {
+        var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, AllowMultiple = false });
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
     public void HideWindow() => window.Hide();
 
     public void MinimiseWindow() => window.WindowState = WindowState.Minimized;
