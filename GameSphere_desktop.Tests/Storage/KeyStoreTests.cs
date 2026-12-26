@@ -6,7 +6,7 @@ namespace GameSphere_desktop.Tests.Storage;
 /// <summary>Criterion 106 and risk A1. Never uses the keyring of this PC.</summary>
 public sealed class KeyStoreTests : IDisposable
 {
-    private const string Key = "http://localhost:8080\ngsd_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG";
+    private const string Key = "http://localhost:8080 gsd_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG";
     private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private readonly TemporaryData _data = new();
     private readonly MemoryKeyStore _service = new();
@@ -169,6 +169,19 @@ public sealed class KeyStoreTests : IDisposable
         // Not the same as having no key.
         _service.Saved = null;
         await Assert.ThrowsAsync<KeyStoreException>(() => Fallback().ReadAsync());
+    }
+
+    [Theory]
+    [InlineData("a\nb")]
+    [InlineData("a\rb")]
+    [InlineData("a\0b")]
+    public async Task The_secret_service_never_gets_more_than_one_line(string key)
+    {
+        // Refused before the service is called, so the keyring of this PC is not used.
+        var failure = await Assert.ThrowsAsync<KeyStoreException>(() => new SecretServiceKeyStore("gamesphere-tests").SaveAsync(key));
+
+        Assert.IsNotType<SecretServiceMissingException>(failure);
+        Assert.Null(failure.InnerException);
     }
 
     [Fact]

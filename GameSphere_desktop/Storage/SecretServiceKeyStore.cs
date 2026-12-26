@@ -42,7 +42,15 @@ public sealed class SecretServiceKeyStore(string application = "gamesphere-deskt
         return Encoding.UTF8.GetString(secret);
     });
 
-    public Task SaveAsync(string key) => WithServiceAsync(async bus =>
+    /// <summary>
+    /// A text of one line only. A keyring without a password is a text file, and gnome-keyring writes a line break
+    /// there as it is: at the next start it refuses the whole file, with the passwords of every other program.
+    /// </summary>
+    public Task SaveAsync(string key) => key.Any(char.IsControl)
+        ? Task.FromException(new KeyStoreException("The secret service only takes a text of one line."))
+        : SaveLineAsync(key);
+
+    private Task SaveLineAsync(string key) => WithServiceAsync(async bus =>
     {
         var collection = await CallAsync(bus, ServicePath, ServiceInterface, "ReadAlias", "s",
             (ref MessageWriter writer) => writer.WriteString("default"),

@@ -42,11 +42,57 @@ public sealed class DeviceKeyTests
     [InlineData("http://localhost:8080\n")]
     [InlineData("http://localhost:8080\ngsd_a b")]
     [InlineData("http://localhost:8080\ngsd_a\nmore")]
+    [InlineData("http://localhost:8080 ")]
+    [InlineData("http://localhost:8080 gsd_a more")]
     public async Task What_is_not_a_key_is_not_used(string saved)
     {
         _store.Saved = saved;
 
         Assert.Null(await new DeviceKey(_store, ServerAddress.Default).LoadAsync());
+    }
+
+    [Fact]
+    public async Task What_is_saved_has_one_line()
+    {
+        // A keyring without a password is a text file, and a second line makes the system refuse all of it.
+        await new DeviceKey(_store, ServerAddress.Default).SaveAsync(Key);
+
+        Assert.DoesNotContain(_store.Saved!, char.IsControl);
+    }
+
+    [Fact]
+    public async Task A_key_saved_in_two_lines_is_used_and_saved_again_in_one()
+    {
+        _store.Saved = $"http://localhost:8080\n{Key}";
+
+        Assert.Equal(Key, await new DeviceKey(_store, ServerAddress.Default).LoadAsync());
+
+        Assert.DoesNotContain(_store.Saved, char.IsControl);
+        Assert.Equal(Key, await new DeviceKey(_store, ServerAddress.Default).LoadAsync());
+    }
+
+    [Fact]
+    public async Task A_key_in_two_lines_of_another_address_stays_as_it_is()
+    {
+        var saved = $"https://games.example.com\n{Key}";
+        _store.Saved = saved;
+
+        Assert.Null(await new DeviceKey(_store, ServerAddress.Default).LoadAsync());
+
+        Assert.Equal(saved, _store.Saved);
+    }
+
+    [Fact]
+    public async Task A_key_in_two_lines_still_works_when_it_cannot_be_saved_again()
+    {
+        var log = new MemoryLog();
+        var failure = new KeyStoreException("Refused.");
+        _store.Saved = $"http://localhost:8080\n{Key}";
+        _store.OnSave = failure;
+
+        Assert.Equal(Key, await new DeviceKey(_store, ServerAddress.Default, log).LoadAsync());
+
+        Assert.Same(failure, Assert.Single(log.Entries).Error);
     }
 
     [Fact]
