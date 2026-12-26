@@ -198,24 +198,7 @@ internal sealed class TestDesk : IDisposable
         Main.Announcer.Dispose();
         if (_ownsData)
         {
-            DeleteData();
-        }
-    }
-
-    // A write that had already started can still end in another thread.
-    private void DeleteData()
-    {
-        for (var i = 0; ; i++)
-        {
-            try
-            {
-                Data.Dispose();
-                return;
-            }
-            catch (IOException) when (i < 50)
-            {
-                Thread.Sleep(10);
-            }
+            Data.Dispose();
         }
     }
 

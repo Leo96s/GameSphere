@@ -55,9 +55,9 @@ public sealed class HttpHandlersTests
                         cancellationToken);
                 }
             }
-            catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+            catch (Exception exception) when (exception is SocketException or InvalidOperationException)
             {
-                // The test ended.
+                // The test ended, while waiting for a request or just before.
             }
         }
     }

@@ -35,6 +35,34 @@ public sealed class KeyStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task The_folder_of_a_test_is_deleted_once_a_late_write_ends()
+    {
+        var data = new TemporaryData();
+        var path = data.Folder.Path;
+        var folder = Directory.CreateDirectory(data.Folder.FilePath("inside")).FullName;
+        var file = new FileStream(Path.Combine(folder, "late.tmp"), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        if (!OperatingSystem.IsWindows())
+        {
+            // Linux deletes a file in use, so there it is the folder that refuses.
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        var write = Task.Run(async () =>
+        {
+            await Task.Delay(100);
+            await file.DisposeAsync();
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(folder, Private | UnixFileMode.UserExecute);
+            }
+        }, TestContext.Current.CancellationToken);
+        data.Dispose();
+        await write;
+
+        Assert.False(Directory.Exists(path));
+    }
+
+    [Fact]
     public async Task On_linux_only_the_owner_can_open_the_file_and_the_folder()
     {
         if (OperatingSystem.IsWindows())
