@@ -60,6 +60,8 @@ public sealed class WholePathTests
         await session.SearchAsync();
         Assert.Equal(LocalGameStatus.InLibrary, Assert.Single(state.Games).Status);
 
+        // A reading still going would be refused first, and that stops the search.
+        await TestDesk.Until(() => !session.Library.IsReading && !session.IsSending);
         isUnlinked = true;
         finder.Games.Add(TestDesk.Game("Celeste"));
         await session.SearchAsync();

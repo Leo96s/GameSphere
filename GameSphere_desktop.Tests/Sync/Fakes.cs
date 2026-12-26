@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using GameSphere_desktop.Storage;
@@ -117,5 +118,22 @@ internal sealed class TemporaryData : IDisposable
         [.. Files.Where(file => Encoding.Latin1.GetString(File.ReadAllBytes(file)).Contains(text, StringComparison.Ordinal))
             .Select(file => Path.GetFileName(file)!)];
 
-    public void Dispose() => Directory.Delete(Folder.Path, recursive: true);
+    // A write that had already started can still end in another thread, and Windows does not delete a file in use.
+    public void Dispose()
+    {
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                Directory.Delete(Folder.Path, recursive: true);
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                && watch.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                Thread.Sleep(10);
+            }
+        }
+    }
 }
