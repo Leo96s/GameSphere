@@ -139,8 +139,12 @@ public sealed class NewScreensTests : IDisposable
         reject.Focus(NavigationMethod.Tab);
 
         shown.Press(Key.Enter);
-        await TestDesk.Until(() => model.IsEmpty);
-        shown.Settle();
+        // The rows go away before the answer ends, and only then the focus moves.
+        await TestDesk.Until(() =>
+        {
+            shown.Settle();
+            return model.IsEmpty && shown.Focused is not null;
+        });
 
         Assert.Equal(Texts.Shared[TextKey.LooseBack], ShownView.NameOf(shown.Focused));
     }
