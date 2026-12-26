@@ -44,7 +44,7 @@ Fronteiras de confiança novas: ficheiros das lojas e discos externos, que qualq
 
 | ID | Componente | STRIDE | Ameaça | Resposta | Mitigação | Verificação |
 |---|---|---|---|---|---|---|
-| A1 | Chave no PC | I | Outro programa ou utilizador lê a chave | Mitigar em parte | DPAPI no Windows, serviço de segredos no Linux; sem este, ficheiro só do próprio utilizador. Um programa malicioso com a sessão da pessoa consegue sempre lê-la; a chave é limitada e desliga-se no site | Testes do ficheiro e das permissões |
+| A1 | Chave no PC | I | Outro programa ou utilizador lê a chave | Mitigar em parte | DPAPI no Windows, serviço de segredos no Linux; sem este, ficheiro só do próprio utilizador. A chave é guardada numa só linha: um porta-chaves sem palavra-passe é um ficheiro de texto, e uma segunda linha fazia o sistema recusar as credenciais de todos os programas (corrigido em 26/12/2026). Um programa malicioso com a sessão da pessoa consegue sempre lê-la; a chave é limitada e desliga-se no site | Testes do ficheiro e das permissões |
 | A2 | Rede | I | A chave é vista na rede ou enviada a outro site | Mitigar | `http` só para o próprio PC, sem redirecionamentos, chave presa ao endereço | Testes do endereço e dos pedidos |
 | A3 | Ficheiros das lojas | T, D | Ficheiro malicioso ou enorme bloqueia a app ou lê fora do sítio | Mitigar | Limites de tamanho e profundidade, XML sem DTD, cada fonte isolada, só leitura, caminhos que têm de existir | Testes com ficheiros inválidos |
 | A4 | Títulos | T | Texto malicioso na janela ou no site | Mitigar | Limpos e limitados, mostrados como texto; o servidor volta a validar | Testes |

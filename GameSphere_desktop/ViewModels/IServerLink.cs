@@ -48,7 +48,7 @@ public sealed class ServerLink : IServerLink
         Func<Uri, Task> openBrowser, TimeProvider clock, IErrorLog log)
     {
         _handler = handler;
-        _key = new DeviceKey(store, address);
+        _key = new DeviceKey(store, address, log);
         _api = new GameSphereApi(handler, address, () => _key.Current, clock);
         _pairing = new Pairing(_api, _key, state, openBrowser, clock, log);
         _importer = new LibraryImporter(_api, state, _key, log);
