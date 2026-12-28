@@ -17,6 +17,7 @@ public sealed class CoverController(CoverService covers) : FeatureController
     public const int RequestLimit = 6 * 1024 * 1024;
 
     [HttpPut]
+    [AllowDevice]
     [RequestSizeLimit(RequestLimit)]
     [EnableRateLimiting(LibraryServiceCollectionExtensions.CoverUploadRateLimit)]
     public async Task<IActionResult> Upload(int id, IFormFile file, CancellationToken cancellationToken) =>

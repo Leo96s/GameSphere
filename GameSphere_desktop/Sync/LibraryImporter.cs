@@ -87,7 +87,7 @@ public sealed class LibraryImporter(GameSphereApi api, LocalState state, DeviceK
         ? game.Candidates.Any(candidate => candidate.CatalogId == choice.CatalogId)
         : choice.CatalogId is null;
 
-    private static LocalGame Decide(LocalGame game, Choice choice) => game.Status == LocalGameStatus.InLibrary ? game : game with
+    private static LocalGame Decide(LocalGame game, Choice choice) => game.Status == LocalGameStatus.InLibrary || game.IsRemoved ? game : game with
     {
         Status = choice.Kind == ChoiceKind.Skip ? LocalGameStatus.Skipped : LocalGameStatus.Waiting,
         IsDecided = choice.Kind != ChoiceKind.Skip,
@@ -152,7 +152,8 @@ public sealed class LibraryImporter(GameSphereApi api, LocalState state, DeviceK
             cancellationToken);
         foreach (var (item, answer) in items.Zip(answers))
         {
-            state.Update(item.Game.Id, game => game with
+            // Unless the person removed it while this was being sent.
+            state.Update(item.Game.Id, game => game.IsRemoved ? game : game with
             {
                 Status = LocalGameStatus.InLibrary, GameId = answer.GameId, IsNew = answer.IsNew, CoverUrl = item.CoverUrl,
             });

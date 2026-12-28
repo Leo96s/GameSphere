@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.SteamView" x:DataType="vm:SteamViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Classes="page" MaxWidth="900">
+      <Button Name="back" Classes="ghost" c:Look.Icon="{StaticResource IconLeft}" c:Look.FocusWhenShown="True" Content="{l:Text BackToPreferences}"
+              Command="{Binding BackCommand}" />
+      <TextBlock Classes="h1" Text="Steam" />
+
+      <StackPanel Spacing="8" IsVisible="{Binding IsLoading}">
+        <c:ReadingCells HorizontalAlignment="Left" />
+        <TextBlock Classes="hint" Text="{l:Text Loading}" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+
+      <StackPanel Spacing="8" IsVisible="{Binding HasFailed}">
+        <TextBlock Classes="body" Text="{Binding FailedBody}" AutomationProperties.LiveSetting="Assertive" />
+        <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+      </StackPanel>
+
+      <TextBlock Classes="body" Text="{l:Text SteamNotAvailable}" IsVisible="{Binding IsNotAvailable}" />
+
+      <StackPanel Spacing="8" IsVisible="{Binding IsNotLinked}">
+        <TextBlock Classes="body" Text="{l:Text SteamLinkBody}" />
+        <Button Classes="primary" c:Look.Icon="{StaticResource IconLink}" Content="{l:Text LinkOnSite}" Command="{Binding SiteCommand}" />
+      </StackPanel>
+
+      <StackPanel Spacing="16" IsVisible="{Binding IsLinked}">
+        <StackPanel>
+          <Border Classes="line" Padding="0,8">
+            <StackPanel Spacing="8">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="{l:Text LinkedAccount}" />
+                <DockPanel HorizontalSpacing="6">
+                  <c:Icon DockPanel.Dock="Left" Classes="tiny warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsWarn}" VerticalAlignment="Top" />
+                  <TextBlock Classes="hint" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+              </StackPanel>
+              <Button Classes="sm" c:Look.Icon="{StaticResource IconRefresh}" Content="{Binding UpdateText}" Command="{Binding UpdateCommand}"
+                      IsEnabled="{Binding CanUpdate}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="line" Padding="0,8" IsVisible="{Binding ShowsGames}">
+            <StackPanel Spacing="8">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="{l:Text SteamGamesRow}" />
+                <TextBlock Classes="hint" Text="{Binding Games}" />
+              </StackPanel>
+              <Button Classes="sm" c:Look.Icon="{StaticResource IconPlus}" Content="{l:Text ImportGames}" Command="{Binding ImportCommand}"
+                      IsEnabled="{Binding CanImport}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <Button Classes="ghost" c:Look.Icon="{StaticResource IconLink}" Content="{l:Text ChangeSteamOnSite}" Command="{Binding SiteCommand}" />
+        <TextBlock Classes="hint" Text="{l:Text SteamIndependent}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

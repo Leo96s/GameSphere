@@ -10,7 +10,8 @@ public sealed class AccountViewModel : ObservableObject
     private readonly Texts _texts;
 
     /// <param name="unlink">Asks whether to unlink this PC.</param>
-    public AccountViewModel(AppSession session, Texts texts, Announcer announcer, Action unlink)
+    /// <param name="contact">Shows the page to write to the site.</param>
+    public AccountViewModel(AppSession session, Texts texts, Announcer announcer, Action unlink, Action contact)
     {
         (_session, _texts) = (session, texts);
         ProfileCommand = new AsyncCommand(async () =>
@@ -21,6 +22,7 @@ public sealed class AccountViewModel : ObservableObject
             }
         });
         UnlinkCommand = new Command(unlink);
+        ContactCommand = new Command(contact);
         session.Library.Changed += RaiseAll;
         texts.PropertyChanged += (_, _) => RaiseAll();
     }
@@ -28,6 +30,8 @@ public sealed class AccountViewModel : ObservableObject
     public AsyncCommand ProfileCommand { get; }
 
     public Command UnlinkCommand { get; }
+
+    public Command ContactCommand { get; }
 
     private SiteAccount? Person => _session.Library.Library?.Account;
 

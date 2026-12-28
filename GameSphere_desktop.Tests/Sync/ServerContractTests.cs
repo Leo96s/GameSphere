@@ -56,6 +56,43 @@ public sealed partial class ServerContractTests
     }
 
     [Fact]
+    public void Steam_the_catalogue_and_the_pcs_have_the_same_fields()
+    {
+        var server = string.Concat(
+            new[] { "Catalog/CatalogGameDetails.cs", "Steam/SteamDtos.cs", "Devices/DeviceDtos.cs" }
+                .Select(file => File.ReadAllText(Source(file))));
+        foreach (var (name, type) in new (string, Type)[]
+        {
+            ("CatalogGameDto", typeof(SiteCatalogGame)), ("SteamStatusDto", typeof(SiteSteam)), ("SteamGameDto", typeof(SteamOwnedGame)),
+            ("SteamImportDto", typeof(SteamImported)), ("DeviceDto", typeof(SitePc)),
+        })
+        {
+            var found = Regex.Match(server, $@"record {name}\(([^)]*)\)");
+            Assert.True(found.Success, $"The server has no record {name}.");
+            var fields = LastWord().Matches(found.Groups[1].Value)
+                .Select(word => JsonNamingPolicy.CamelCase.ConvertName(word.Groups[1].Value));
+            Assert.Equal(fields.Order(), Fields(type));
+        }
+    }
+
+    [Fact]
+    public void What_is_sent_of_a_new_game_and_of_a_message_has_the_same_fields()
+    {
+        foreach (var (file, name, type) in new (string, string, Type)[]
+        {
+            ("Library/LibraryRequests.cs", "LibraryEntryRequest", typeof(NewGame)),
+            ("Contact/ContactRequest.cs", "ContactRequest", typeof(ContactMessage)),
+        })
+        {
+            var found = Regex.Match(File.ReadAllText(Source(file)), $@"class {name} : IValidatableObject\s*\{{(.*?)\n\}}", RegexOptions.Singleline);
+            Assert.True(found.Success, $"The server has no class {name}.");
+            var fields = Property().Matches(found.Groups[1].Value)
+                .Select(field => JsonNamingPolicy.CamelCase.ConvertName(field.Groups[1].Value));
+            Assert.Equal(fields.Order(), Fields(type));
+        }
+    }
+
+    [Fact]
     public void What_is_read_of_the_account_has_the_same_fields()
     {
         var server = string.Concat(
@@ -75,6 +112,46 @@ public sealed partial class ServerContractTests
             var fields = LastWord().Matches(Regex.Replace(found.Groups[1].Value, @" = \w+", ""))
                 .Select(word => JsonNamingPolicy.CamelCase.ConvertName(word.Groups[1].Value));
             Assert.Equal(fields.Order(), Fields(type));
+        }
+    }
+
+    [Fact]
+    public void The_space_of_the_saves_has_the_same_fields()
+    {
+        var saves = File.ReadAllText(Source("Saves/SaveDtos.cs"));
+        foreach (var (name, type) in new (string, Type)[] { ("StorageDto", typeof(SiteStorage)), ("GameStorageDto", typeof(SiteGameStorage)) })
+        {
+            var found = Regex.Match(saves, $@"record {name}\(([^)]*)\)");
+            Assert.True(found.Success, $"The server has no record {name}.");
+            var fields = LastWord().Matches(found.Groups[1].Value).Select(word => JsonNamingPolicy.CamelCase.ConvertName(word.Groups[1].Value));
+            Assert.Equal(fields.Order(), Fields(type));
+        }
+    }
+
+    [Fact]
+    public async Task Changes_have_the_same_fields()
+    {
+        var server = File.ReadAllText(Source("Library/LibraryRequests.cs"));
+        const string game = """
+            {"id":3,"title":"Celeste","genres":[],"cardColor":"sea","status":"paused","playTime":{"minutes":null,"sources":[]},
+            "createdAt":"2026-12-01T00:00:00Z","updatedAt":"2026-12-01T00:00:00Z","hasOwnCover":false}
+            """;
+        var handler = new FakeHandler(_ => FakeHandler.Json(game));
+        var api = new GameSphereApi(handler, ServerAddress.Default, () => "gsd_a", new ManualClock());
+
+        await api.SetStatusAsync(3, SiteGameStatus.Paused, Token);
+        await api.SetColourAsync(3, SiteCardColor.Sea, Token);
+        await api.SaveReviewAsync(3, 8, "Good.", Token);
+        await api.SetHoursAsync(3, 60, Token);
+        await api.SelectHoursAsync(3, SitePlayTimeSource.Pc, Token);
+
+        var names = new[] { "SetStatusRequest", "SetColorRequest", "ReviewRequest", "SetPlayTimeRequest", "SelectPlayTimeRequest" };
+        foreach (var (name, request) in names.Zip(handler.Requests))
+        {
+            var found = Regex.Match(server, $@"class {name}\b[^{{]*\{{(.*?)\n\}}", RegexOptions.Singleline);
+            Assert.True(found.Success, $"The server has no class {name}.");
+            var fields = Property().Matches(found.Groups[1].Value).Select(field => JsonNamingPolicy.CamelCase.ConvertName(field.Groups[1].Value));
+            Assert.Equal(fields.Order(), Names(JsonDocument.Parse(request.Body).RootElement));
         }
     }
 

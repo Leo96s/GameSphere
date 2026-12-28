@@ -70,6 +70,22 @@ public sealed class LibraryApiTests
         Assert.Equal(("AB", "line one\nline two", null), (game.Title, game.Description, game.CoverUrl));
     }
 
+    [Fact]
+    public async Task A_name_that_shows_nothing_does_not_hide_the_other_games_and_saves()
+    {
+        var page = Page(Entry(1, "\u202e"), Entry(2, "Hades"));
+        const string saves = """
+            [{"id":4,"version":1,"fileName":"\u202e","sizeBytes":10,"uploadedAt":"2026-12-01T00:00:00Z","reader":null,"metrics":{}},
+            {"id":5,"version":2,"fileName":"slot.sav","sizeBytes":10,"uploadedAt":"2026-12-01T00:00:00Z","reader":null,"metrics":{}}]
+            """;
+
+        var games = (await Answering(page).LibraryPageAsync(1, Token)).Items;
+        var kept = await Answering(saves).SavesAsync(7, Token);
+
+        Assert.Equal(["?", "Hades"], games.Select(game => game.Title));
+        Assert.Equal(["?", "slot.sav"], kept.Select(save => save.FileName));
+    }
+
     [Theory]
     [InlineData("""{"items":null,"total":0,"page":1,"pageSize":48}""")]
     [InlineData("""{"items":[null],"total":1,"page":1,"pageSize":48}""")]

@@ -22,6 +22,21 @@
     <DataTemplate DataType="vm:EpicGamesViewModel">
       <v:EpicGamesView />
     </DataTemplate>
+    <DataTemplate DataType="vm:AddGameViewModel">
+      <v:AddGameView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SteamViewModel">
+      <v:SteamView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SteamGamesViewModel">
+      <v:SteamGamesView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ContactViewModel">
+      <v:ContactView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:PcsViewModel">
+      <v:PcsView />
+    </DataTemplate>
     <DataTemplate DataType="vm:PreferencesViewModel">
       <v:PreferencesView />
     </DataTemplate>

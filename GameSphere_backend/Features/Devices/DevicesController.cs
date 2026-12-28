@@ -43,6 +43,7 @@ public sealed class DevicesController(DevicePairingService pairings, DeviceServi
         ToNoContent(await pairings.DenyAsync(userCode, cancellationToken));
 
     [HttpGet]
+    [AllowDevice]
     public async Task<IActionResult> List(CancellationToken cancellationToken) =>
         Ok(await devices.ListAsync(CurrentUserId, cancellationToken));
 

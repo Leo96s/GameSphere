@@ -255,6 +255,9 @@ public sealed class Outbox
 
     public void DropSaves(Guid game) => Change(() => Remove(save => save.Game == game));
 
+    /// <summary>Takes out a copy that waits with a content that the server already has.</summary>
+    public void DropSent(Guid game, string hash) => Change(() => Remove(save => save.Game == game && save.Hash == hash && !save.IsHeld));
+
     /// <summary>Takes out everything of a game.</summary>
     public void DropGame(Guid game)
     {

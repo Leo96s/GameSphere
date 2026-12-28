@@ -119,7 +119,7 @@ public sealed class DeviceIndependentTests(PostgreSqlFixture database) : DeviceT
         var key = await PairAsync(owner);
         var game = await CreateGameAsync(owner, "Celeste");
 
-        foreach (var (method, path) in Forbidden(owner, game))
+        foreach (var (method, path) in Forbidden(owner))
         {
             var status = await WithHeaderAsync(string.Format(form, key), method, path, cookieOf: null);
             Assert.True(status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, $"{method} {path}: {status}");
@@ -139,7 +139,7 @@ public sealed class DeviceIndependentTests(PostgreSqlFixture database) : DeviceT
         var mine = await CreateGameAsync(owner, "Mine");
         var theirs = await CreateGameAsync(other, "Theirs");
 
-        foreach (var (method, path) in Forbidden(owner, theirs))
+        foreach (var (method, path) in Forbidden(owner))
         {
             Assert.Equal(HttpStatusCode.Forbidden, await WithHeaderAsync(string.Format(form, key), method, path, other));
         }
@@ -206,14 +206,15 @@ public sealed class DeviceIndependentTests(PostgreSqlFixture database) : DeviceT
         return string.Join('\n', rows);
     }
 
-    private static (HttpMethod, string)[] Forbidden(User user, int game) =>
+    private static (HttpMethod, string)[] Forbidden(User user) =>
     [
-        (HttpMethod.Get, "/api/devices"),
         (HttpMethod.Delete, "/api/devices/1"),
-        (HttpMethod.Delete, $"/api/library/{game}"),
-        (HttpMethod.Put, $"/api/library/{game}/hours"),
-        (HttpMethod.Get, "/api/steam"),
+        (HttpMethod.Get, "/api/devices/pairings/BBBB-BBBB"),
+        (HttpMethod.Post, "/api/devices/pairings/BBBB-BBBB/approve"),
+        (HttpMethod.Post, "/api/devices/pairings/BBBB-BBBB/deny"),
         (HttpMethod.Delete, "/api/steam"),
+        (HttpMethod.Post, "/api/steam/link"),
+        (HttpMethod.Post, "/api/steam/link/confirm"),
         (HttpMethod.Get, $"/api/User/by-id/{user.Id}"),
         (HttpMethod.Post, $"/api/User/{user.Id}/deactivate"),
     ];

@@ -176,9 +176,6 @@ public sealed class LibraryScreenTests
 
         desk.Texts.Language = Language.English;
         Assert.Equal("Playing, action, rpg", sheet.Meta);
-
-        await sheet.ChangeOnSiteCommand.RunAsync();
-        Assert.Equal("http://localhost:8080/library/1", desk.Desktop.Opened[^1].ToString());
     }
 
     [AvaloniaFact]

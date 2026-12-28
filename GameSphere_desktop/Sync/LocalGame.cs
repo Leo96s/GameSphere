@@ -38,6 +38,11 @@ public sealed record LocalGame(
     /// <summary>The person said that this game, found outside the stores, is one.</summary>
     public bool IsValidated { get; init; }
 
+    /// <summary>
+    /// The person removed it from the library, so nothing adds it again by itself. Always <see cref="LocalGameStatus.Skipped"/>.
+    /// </summary>
+    public bool IsRemoved { get; init; }
+
     /// <summary>As in <see cref="FoundGame.IsProgram"/>.</summary>
     public bool IsProgram { get; init; }
 
@@ -84,6 +89,13 @@ public sealed record LocalGame(
     /// <summary>The code with which the server refused a save, until one is accepted.</summary>
     public string? SaveRefusal { get; init; }
 
+    /// <summary>The person removed its game from the library. The chosen save stays.</summary>
+    internal LocalGame Removed() => this with
+    {
+        Status = LocalGameStatus.Skipped, IsRemoved = true, GameId = null, IsNew = null, SaveHash = null, SaveSentAt = null,
+        SaveQuestion = null, SessionRefusal = null, SaveRefusal = null,
+    };
+
     internal static LocalGame From(FoundGame found) => new(
         Guid.NewGuid(), found.Title, found.Store, found.Path, found.SteamAppId, found.Minutes, found.NeedsConfirmation,
         found.Store == GameStore.Folder ? LocalGameStatus.ToValidate : LocalGameStatus.Waiting)
@@ -101,7 +113,7 @@ public sealed record LocalGame(
         var isUnanswered = Status == LocalGameStatus.ToValidate
             || (Status == LocalGameStatus.Skipped && Store == GameStore.Folder && !IsValidated && !IsDecided);
         // A store knows it, so there is nothing to ask.
-        if (isUnanswered && found.Store != GameStore.Folder)
+        if (isUnanswered && !IsRemoved && found.Store != GameStore.Folder)
         {
             return From(found) with { Id = Id, LastSession = LastSession };
         }

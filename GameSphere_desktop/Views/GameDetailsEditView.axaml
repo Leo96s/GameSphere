@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.GameDetailsEditView" x:DataType="vm:GameEditViewModel">
+  <StackPanel Spacing="24">
+    <StackPanel Spacing="8" IsVisible="{Binding ShowsPicture}">
+      <TextBlock Classes="h2" Text="{l:Text Picture}" />
+      <TextBlock Classes="body" Text="{l:Text NoCover}" IsVisible="{Binding HasNoCover}" />
+      <Button c:Look.Icon="{StaticResource IconUpload}" Content="{l:Text ChoosePicture}" Command="{Binding ChoosePictureCommand}"
+              IsEnabled="{Binding CanChange}" />
+      <TextBlock Classes="error" Text="{Binding PictureError}" IsVisible="{Binding HasPictureError}" AutomationProperties.LiveSetting="Assertive" />
+      <TextBlock Classes="hint" Text="{l:Text PictureHint}" />
+    </StackPanel>
+
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h2" Text="{l:Text CardColour}" />
+      <ItemsControl ItemsSource="{Binding Colours}" IsEnabled="{Binding CanChange}" AutomationProperties.Name="{l:Text CardColour}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel ItemSpacing="8" LineSpacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ColourOption">
+            <RadioButton Classes="swatch" GroupName="edit-colour" IsChecked="{Binding Choice.IsChosen}"
+                         Background="{Binding Number, Converter={x:Static c:CardColours.ToBrush}}"
+                         AutomationProperties.Name="{Binding Choice.Text}" ToolTip.Tip="{Binding Choice.Text}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h2" Text="{l:Text YourReview}" />
+      <TextBlock Classes="label" Text="{l:Text ScoreLabel}" />
+      <Border Classes="seg">
+        <ItemsControl ItemsSource="{Binding Scores}" IsEnabled="{Binding CanChange}" AutomationProperties.Name="{l:Text ScoreLabel}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel ItemSpacing="2" LineSpacing="2" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FilterOption">
+              <RadioButton Classes="seg" GroupName="edit-score" Content="{Binding Text}" IsChecked="{Binding IsChosen}"
+                           AutomationProperties.Name="{Binding Text}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+      <TextBlock Classes="label" Text="{l:Text ReviewLabel}" />
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MaxWidth="620" />
+        </Grid.ColumnDefinitions>
+        <TextBox Classes="long" Text="{Binding Review}" MaxLength="{Binding ReviewLimit}" IsEnabled="{Binding CanChange}"
+                 AutomationProperties.Name="{l:Text ReviewLabel}" />
+      </Grid>
+      <TextBlock Classes="hint" Text="{l:Text ReviewPrivate}" />
+      <TextBlock Classes="error" Text="{Binding ReviewError}" IsVisible="{Binding HasReviewError}" AutomationProperties.LiveSetting="Assertive" />
+      <WrapPanel ItemSpacing="12" LineSpacing="8">
+        <Button Classes="primary" Content="{Binding SaveReviewText}" Command="{Binding SaveReviewCommand}" IsEnabled="{Binding CanChange}" />
+        <Button Content="{l:Text ReviewDelete}" Command="{Binding DeleteReviewCommand}" IsVisible="{Binding HasReview}" IsEnabled="{Binding CanChange}" />
+      </WrapPanel>
+    </StackPanel>
+
+    <Border Classes="line" Padding="0,16,0,0">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h2" Text="{l:Text RemoveFromLibrary}" />
+        <TextBlock Classes="body" Text="{l:Text RemoveHint}" />
+        <Button Classes="danger" c:Look.Icon="{StaticResource IconTrash}" Content="{l:Text RemoveGame}" Command="{Binding RemoveCommand}"
+                IsEnabled="{Binding CanChange}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

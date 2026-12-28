@@ -46,6 +46,13 @@ internal sealed class WindowDesktop(Window window) : IDesktop
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
 
+    public async Task<string?> SaveFileAsync(string title, string suggestedName)
+    {
+        var file = await window.StorageProvider.SaveFilePickerAsync(
+            new FilePickerSaveOptions { Title = title, SuggestedFileName = suggestedName, ShowOverwritePrompt = true });
+        return file?.TryGetLocalPath();
+    }
+
     public void HideWindow() => window.Hide();
 
     public void MinimiseWindow() => window.WindowState = WindowState.Minimized;

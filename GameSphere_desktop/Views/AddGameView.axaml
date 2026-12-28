@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.AddGameView" x:DataType="vm:AddGameViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Classes="foot" IsVisible="{Binding IsOnline}">
+      <DockPanel>
+        <WrapPanel Classes="footButtons">
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconPlus}" Content="{Binding AddText}" Command="{Binding AddCommand}" />
+        </WrapPanel>
+        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" VerticalAlignment="Center" Margin="0,0,12,0"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Classes="page" MaxWidth="900">
+        <Button Name="back" Classes="ghost" c:Look.Icon="{StaticResource IconLeft}" c:Look.FocusWhenShown="True" Content="{l:Text BackToLibrary}"
+                Command="{Binding BackCommand}" />
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h1" Text="{l:Text AddGame}" />
+          <TextBlock Classes="body" Text="{l:Text AddGameLede}" IsVisible="{Binding IsOnline}" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsOffline}">
+          <TextBlock Classes="body" Text="{l:Text AddGameOffline}" />
+          <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+        </StackPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsOnline}">
+          <WrapPanel ItemSpacing="12" LineSpacing="8">
+            <StackPanel Spacing="4" Width="300">
+              <TextBlock Classes="label" Text="{l:Text CatalogQuery}" />
+              <TextBox Text="{Binding Query}" MaxLength="200" AutomationProperties.Name="{l:Text CatalogQuery}">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                </TextBox.KeyBindings>
+              </TextBox>
+            </StackPanel>
+            <Button c:Look.Icon="{StaticResource IconSearch}" Content="{Binding SearchText}" Command="{Binding SearchCommand}" VerticalAlignment="Bottom" />
+          </WrapPanel>
+
+          <c:ReadingCells HorizontalAlignment="Left" IsVisible="{Binding IsSearching}" />
+          <TextBlock Classes="body" Text="{l:Text CatalogNoAnswer}" IsVisible="{Binding HasCatalogFailed}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="body" Text="{l:Text CatalogNotFound}" IsVisible="{Binding HasFoundNothing}" AutomationProperties.LiveSetting="Polite" />
+
+          <StackPanel Spacing="8" IsVisible="{Binding ShowsResults}">
+            <TextBlock Classes="h2" Text="{l:Text WhichGame}" />
+            <ItemsControl ItemsSource="{Binding Results}" AutomationProperties.Name="{l:Text WhichGame}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CatalogChoice">
+                  <RadioButton Classes="opt" GroupName="add-found" IsChecked="{Binding IsChosen}" AutomationProperties.Name="{Binding Name}">
+                    <StackPanel>
+                      <TextBlock Classes="strong" Text="{Binding Title}" />
+                      <TextBlock Classes="hint" Text="{Binding Year}" />
+                    </StackPanel>
+                  </RadioButton>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="hint" Text="{l:Text CatalogData}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8" IsVisible="{Binding ByHand}">
+            <StackPanel Spacing="4" Width="300" HorizontalAlignment="Left">
+              <TextBlock Classes="label" Text="{l:Text GameTitleField}" />
+              <TextBox Text="{Binding Title}" MaxLength="200" Classes.wrong="{Binding HasTitleError}" AutomationProperties.Name="{l:Text GameTitleField}" />
+            </StackPanel>
+            <TextBlock Classes="error" Text="{Binding TitleError}" IsVisible="{Binding HasTitleError}" AutomationProperties.LiveSetting="Assertive" />
+            <StackPanel Spacing="4" Width="300" HorizontalAlignment="Left">
+              <TextBlock Classes="label" Text="{l:Text ReleaseDateField}" />
+              <TextBox Text="{Binding Date}" MaxLength="10" PlaceholderText="{l:Text DatePlaceholder}" Classes.wrong="{Binding HasDateError}"
+                       AutomationProperties.Name="{l:Text ReleaseDateField}" />
+            </StackPanel>
+            <TextBlock Classes="error" Text="{Binding DateError}" IsVisible="{Binding HasDateError}" AutomationProperties.LiveSetting="Assertive" />
+          </StackPanel>
+
+          <StackPanel Spacing="4" IsVisible="{Binding ShowsStatus}">
+            <TextBlock Classes="label" Text="{l:Text Status}" />
+            <ComboBox Width="200" HorizontalAlignment="Left" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status}" DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}"
+                      AutomationProperties.Name="{l:Text Status}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

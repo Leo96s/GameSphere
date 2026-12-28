@@ -24,6 +24,9 @@ public sealed class LibraryReader
     private CancellationTokenSource? _retry;
     private int? _opened;
     private bool _isMissing;
+    private int _libraryReads;
+    // What the app changed in the site. A reading that started before would put the old values back.
+    private int _changes;
 
     internal LibraryReader(
         Func<ILibrarySite> site, LibraryCache cache, Func<string, CancellationToken, Task<string?>> publicCover, TimeProvider clock,
@@ -62,7 +65,9 @@ public sealed class LibraryReader
     /// <summary>Why <see cref="Game"/> is not from now.</summary>
     public ApiFailure? GameFailure { get; private set; }
 
-    /// <summary>Reads the library again. While one reading runs, it is that one.</summary>
+    /// <summary>
+    /// Reads the library again, with a reading that starts after this call. While one runs, it ends and then reads once more.
+    /// </summary>
     public Task RefreshAsync()
     {
         if (_link.IsCancellationRequested)
@@ -72,9 +77,19 @@ public sealed class LibraryReader
 
         _retry?.Cancel();
         _retry = null;
+        // Nothing when none is running.
+        _reading.Again();
         var reading = _reading.RunAsync(ReadLibraryAsync);
         Notify();
         return reading;
+    }
+
+    /// <returns>True when the library was read from the site after this call.</returns>
+    internal async Task<bool> ReadNowAsync()
+    {
+        var before = _libraryReads;
+        await RefreshAsync();
+        return _libraryReads > before && Failure is null;
     }
 
     /// <summary>Shows the page of a game: the one kept in this PC, if it was already opened, and then that of the site.</summary>
@@ -94,6 +109,67 @@ public sealed class LibraryReader
     public void Close()
     {
         (_opened, Game, GameFailure) = (null, null, null);
+        Notify();
+    }
+
+    /// <summary>Shows at once what the site answered to a change, which has no progress: the one of before stays.</summary>
+    internal void Apply(SiteGame answer)
+    {
+        _changes++;
+        if (Library is { } library)
+        {
+            Library = library with
+            {
+                Games = [.. library.Games.Select(game => game.Id == answer.Id ? answer with { Progress = game.Progress } : game)],
+            };
+        }
+
+        if (Game is { } open && open.Game.Id == answer.Id)
+        {
+            Game = open with { Game = answer with { Progress = open.Game.Progress } };
+        }
+
+        Notify();
+    }
+
+    /// <summary>The site added a game, which shows at once.</summary>
+    internal void Add(SiteGame added)
+    {
+        _changes++;
+        if (Library is { } library && library.Games.All(game => game.Id != added.Id))
+        {
+            Library = library with { Games = [.. library.Games, added] };
+        }
+
+        Notify();
+    }
+
+    /// <summary>The site removed the game.</summary>
+    internal void Remove(int gameId)
+    {
+        _changes++;
+        if (_opened == gameId)
+        {
+            (_opened, Game, GameFailure) = (null, null, null);
+        }
+
+        if (Library is { } library)
+        {
+            Library = library with { Games = [.. library.Games.Where(game => game.Id != gameId)] };
+        }
+
+        Notify();
+    }
+
+    /// <summary>The site deleted a version of a save.</summary>
+    internal void RemoveSave(int gameId, int saveId)
+    {
+        _changes++;
+        if (Game is { } open && open.Game.Id == gameId)
+        {
+            Game = open with { Saves = [.. open.Saves.Where(save => save.Id != saveId)] };
+        }
+
         Notify();
     }
 
@@ -187,6 +263,7 @@ public sealed class LibraryReader
         var generation = _cache.Generation;
         // Those added while the site answers may not be in the answer, and say nothing of having left.
         var addedBefore = _addedHere();
+        var changes = _changes;
         try
         {
             if (Library is null)
@@ -203,8 +280,15 @@ public sealed class LibraryReader
 
             var site = _site();
             var read = await Task.Run(() => ReadAllAsync(site, link), link);
+            if (changes != _changes)
+            {
+                // Read again, because something was changed meanwhile.
+                _reading.Again();
+                return;
+            }
+
             await Task.Run(() => _cache.Save(read, generation));
-            if (IsStale(link, generation))
+            if (IsStale(link, generation) || changes != _changes)
             {
                 return;
             }
@@ -212,6 +296,7 @@ public sealed class LibraryReader
             var listed = read.Games.Select(game => game.Id).ToHashSet();
             Gone = addedBefore.Where(id => !listed.Contains(id)).ToHashSet();
             Reads++;
+            _libraryReads++;
             (Library, Failure) = (read, null);
             _delay.Reset();
             // Now, and not only when the run ends: it can still go round once more.
@@ -277,6 +362,7 @@ public sealed class LibraryReader
 
         var link = _link;
         var generation = _cache.Generation;
+        var changes = _changes;
         try
         {
             if (Game is null)
@@ -302,8 +388,14 @@ public sealed class LibraryReader
                     _clock.GetUtcNow(), await site.GameAsync(gameId, link), await site.AchievementsAsync(gameId, link),
                     await site.SavesAsync(gameId, link)),
                 link);
+            if (changes != _changes)
+            {
+                _opening.Again();
+                return;
+            }
+
             await Task.Run(() => _cache.SaveGame(read, generation));
-            if (IsStale(link, generation) || _opened != gameId)
+            if (IsStale(link, generation) || _opened != gameId || changes != _changes)
             {
                 return;
             }

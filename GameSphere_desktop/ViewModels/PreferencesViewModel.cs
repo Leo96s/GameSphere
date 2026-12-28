@@ -21,11 +21,13 @@ public sealed class SkippedViewModel(LocalGame game, Texts texts, Func<Task> ask
 
     public string Path { get; } = game.Path;
 
-    public string AskAgainName { get; } = texts.With(TextKey.AskAgainName, game.Title);
+    public string AskAgainText { get; } = texts[game.IsRemoved ? TextKey.JoinAgain : TextKey.AskAgain];
+
+    public string AskAgainName { get; } = texts.With(game.IsRemoved ? TextKey.JoinAgainName : TextKey.AskAgainName, game.Title);
 
     /// <summary>For a folder that the person said is not a game.</summary>
-    public string? Reason { get; } = game is { Store: GameStore.Folder, IsValidated: false, IsDecided: false }
-        ? texts[TextKey.NotAGame]
+    public string? Reason { get; } = game.IsRemoved ? texts[TextKey.RemovedByYou]
+        : game is { Store: GameStore.Folder, IsValidated: false, IsDecided: false } ? texts[TextKey.NotAGame]
         : null;
 
     public bool HasReason => Reason is not null;
@@ -51,9 +53,11 @@ public sealed class PreferencesViewModel : ObservableObject
     /// <param name="unlinked">The PC is no longer linked.</param>
     /// <param name="validate">Shows the folders that wait to be validated.</param>
     /// <param name="chooseEpicGames">Shows the games of the Epic account.</param>
+    /// <param name="steam">Shows the Steam account.</param>
+    /// <param name="pcs">Shows the PCs linked to the account.</param>
     public PreferencesViewModel(
         AppSession session, Texts texts, IDesktop desktop, Announcer announcer, Action<DialogViewModel> ask, Action unlinked,
-        Action validate, Action chooseEpicGames)
+        Action validate, Action chooseEpicGames, Action steam, Action pcs)
     {
         _validate = validate;
         (_session, _texts, _desktop, _announcer, _ask, _unlinked) = (session, texts, desktop, announcer, ask, unlinked);
@@ -65,6 +69,16 @@ public sealed class PreferencesViewModel : ObservableObject
         LinkEpicCommand = new Command(AskToLinkEpic);
         CutEpicCommand = new Command(AskToCutEpic);
         ChooseEpicGamesCommand = new Command(chooseEpicGames);
+        SteamCommand = new Command(() =>
+        {
+            Left = "steam";
+            steam();
+        });
+        PcsCommand = new Command(() =>
+        {
+            Left = "pcs";
+            pcs();
+        });
         UpdateHoursCommand = new AsyncCommand(UpdateHoursAsync, () => !session.Stores.IsReading);
         session.Stores.Changed += Refresh;
         session.Changed += Refresh;
@@ -99,6 +113,13 @@ public sealed class PreferencesViewModel : ObservableObject
     public Command ChooseEpicGamesCommand { get; }
 
     public AsyncCommand UpdateHoursCommand { get; }
+
+    public Command SteamCommand { get; }
+
+    public Command PcsCommand { get; }
+
+    /// <summary>The button that took the person away, to give it the keyboard when they come back.</summary>
+    public string? Left { get; set; }
 
     private StoreState Stores => _session.Stores.State;
 
@@ -336,7 +357,15 @@ public sealed class PreferencesViewModel : ObservableObject
 
     private async Task AskAgainAsync(Guid game)
     {
+        var isRemoved = _session.Games.Any(found => found.Id == game && found.IsRemoved);
         await _session.AskAgainAsync(game);
+        // A folder that was never validated is not added yet, also when it had been removed.
+        if (isRemoved && !_session.ToValidate.Any(found => found.Id == game))
+        {
+            _announcer.Say(_texts[TextKey.JoinAgainDone]);
+            return;
+        }
+
         if (_session.ToValidate.Any(found => found.Id == game))
         {
             _validate();

@@ -9,6 +9,11 @@ public static class SavesServiceCollectionExtensions
 {
     public const string UploadRateLimit = "save-uploads";
     private const int UploadsPerMinute = 20;
+    // A stolen key of a PC can do both, so each person has a limit. Games and save versions share the removals.
+    public const string RemovalRateLimit = "library-removals";
+    public const string DownloadRateLimit = "save-downloads";
+    private const int RemovalsPerMinute = 30;
+    private const int DownloadsPerMinute = 30;
 
     public static IServiceCollection AddSavesFeature(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
@@ -38,6 +43,8 @@ public static class SavesServiceCollectionExtensions
         services.AddScoped<SaveRereader>();
         services.AddHostedService<SaveRereadingWorker>();
         services.AddUserRateLimit(UploadRateLimit, UploadsPerMinute);
+        services.AddUserRateLimit(RemovalRateLimit, RemovalsPerMinute);
+        services.AddUserRateLimit(DownloadRateLimit, DownloadsPerMinute);
         return services;
     }
 }

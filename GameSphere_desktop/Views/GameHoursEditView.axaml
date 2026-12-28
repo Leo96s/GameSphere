@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.GameHoursEditView" x:DataType="vm:GameEditViewModel">
+  <StackPanel Spacing="24">
+    <StackPanel Spacing="8" IsVisible="{Binding HasSources}">
+      <TextBlock Classes="h2" Text="{l:Text WhichHoursCount}" />
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MaxWidth="620" />
+        </Grid.ColumnDefinitions>
+        <ItemsControl ItemsSource="{Binding Sources}" IsEnabled="{Binding CanChange}"
+                      AutomationProperties.Name="{l:Text WhichHoursCount}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HourChoice">
+              <RadioButton Classes="opt" GroupName="edit-hours" IsChecked="{Binding IsChosen}" AutomationProperties.Name="{Binding Spoken}">
+                <DockPanel HorizontalSpacing="12">
+                  <TextBlock DockPanel.Dock="Right" Classes="h3" Text="{Binding Hours}" VerticalAlignment="Center" />
+                  <StackPanel>
+                    <TextBlock Classes="strong" Text="{Binding Name}" />
+                    <TextBlock Classes="hint" Text="{Binding Date}" />
+                    <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Counts}">
+                      <c:Icon Classes="tiny good" Data="{StaticResource IconCheck}" />
+                      <TextBlock Classes="xs strong" Text="{l:Text ThisCounts}" />
+                    </StackPanel>
+                  </StackPanel>
+                </DockPanel>
+              </RadioButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+    </StackPanel>
+
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h2" Text="{l:Text TypeHours}" />
+      <WrapPanel ItemSpacing="12" LineSpacing="8">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="{l:Text Hours}" />
+          <TextBox Width="140" Text="{Binding Hours}" MaxLength="6" Classes.wrong="{Binding HasHoursError}" IsEnabled="{Binding CanChange}"
+                   AutomationProperties.Name="{l:Text Hours}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding SaveHoursCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="{l:Text MinutesLabel}" />
+          <TextBox Width="100" Text="{Binding Minutes}" MaxLength="2" Classes.wrong="{Binding HasHoursError}" IsEnabled="{Binding CanChange}"
+                   AutomationProperties.Name="{l:Text MinutesLabel}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding SaveHoursCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+        </StackPanel>
+      </WrapPanel>
+      <TextBlock Classes="error" Text="{Binding HoursError}" IsVisible="{Binding HasHoursError}" AutomationProperties.LiveSetting="Assertive" />
+      <TextBlock Classes="hint" Text="{l:Text TypeHoursHint}" />
+      <Button Classes="primary" Content="{Binding SaveHoursText}" Command="{Binding SaveHoursCommand}" IsEnabled="{Binding CanChange}" />
+    </StackPanel>
+
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h2" Text="{l:Text ReadFromFile}" />
+      <TextBlock Classes="body" Text="{l:Text ReadFromFileHint}" />
+      <Button c:Look.Icon="{StaticResource IconFile}" Content="{l:Text ChooseHoursFile}" Command="{Binding ChooseHoursFileCommand}"
+              IsEnabled="{Binding CanChange}" />
+    </StackPanel>
+
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h2" Text="Steam" />
+      <TextBlock Classes="body" Text="{Binding SteamHoursHint}" />
+      <Button Content="{l:Text ChooseSteamGame}" Command="{Binding ChooseSteamGameCommand}" IsEnabled="{Binding CanChange}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

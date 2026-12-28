@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
              x:Class="GameSphere_desktop.Views.GameSheetView" x:DataType="vm:LibraryViewModel">
   <Border Classes="line">
     <ScrollViewer>
@@ -80,7 +81,13 @@
                   <c:Icon DockPanel.Dock="Left" Data="{StaticResource IconInfo}" />
                   <TextBlock Classes="strong" Text="{l:Text NotInstalled}" />
                 </DockPanel>
-                <Button Classes="onColour" c:Look.Icon="{StaticResource IconLink}" Content="{l:Text ChangeOnSite}" Command="{Binding Sheet.ChangeOnSiteCommand}" />
+                <WrapPanel ItemSpacing="12" LineSpacing="8">
+                  <ComboBox Width="200" ItemsSource="{Binding Sheet.Edit.Statuses}" SelectedItem="{Binding Sheet.Edit.Status}"
+                            DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}" IsEnabled="{Binding Sheet.Edit.CanChange}"
+                            VerticalAlignment="Center" AutomationProperties.Name="{l:Text Status}" />
+                  <Button Classes="onColour" c:Look.Icon="{StaticResource IconUpload}" Content="{l:Text SendSave}" Command="{Binding Sheet.SendSaveCommand}"
+                          IsEnabled="{Binding Sheet.Edit.CanChange}" />
+                </WrapPanel>
               </StackPanel>
             </DockPanel>
           </StackPanel>
@@ -188,29 +195,8 @@
             <TextBlock Classes="h2" Text="{l:Text NoVersionsTitle}" />
             <TextBlock Classes="body" Text="{l:Text NoVersionsBody}" />
           </StackPanel>
-          <StackPanel Spacing="8" IsVisible="{Binding Sheet.ShowsSaves}">
-            <TextBlock Classes="hint" Text="{l:Text VersionsHint}" />
-            <ItemsControl ItemsSource="{Binding Sheet.Saves}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:SaveRow">
-                  <Border Classes="line" Padding="0,8">
-                    <DockPanel HorizontalSpacing="12">
-                      <TextBlock DockPanel.Dock="Left" Classes="h3" Text="{Binding Version}" VerticalAlignment="Top" />
-                      <TextBlock DockPanel.Dock="Right" Classes="label" Text="{Binding Size}" VerticalAlignment="Top" />
-                      <StackPanel>
-                        <WrapPanel ItemSpacing="8">
-                          <TextBlock Classes="strong" Text="{Binding Date}" />
-                          <TextBlock Classes="muted" Text="{l:Text NewestVersion}" IsVisible="{Binding IsNewest}" />
-                        </WrapPanel>
-                        <TextBlock Classes="hint" Text="{Binding FileName}" />
-                        <TextBlock Classes="hint" Text="{Binding Reader}" />
-                      </StackPanel>
-                    </DockPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
+          <TextBlock Classes="hint" Text="{l:Text VersionsHint}" IsVisible="{Binding Sheet.ShowsSaves}" />
+          <v:GameSavesEditView DataContext="{Binding Sheet.Edit}" IsVisible="{Binding $parent[UserControl].((vm:LibraryViewModel)DataContext).Sheet.ShowsSend}" />
 
           <StackPanel Spacing="8" IsVisible="{Binding Sheet.IsHoursTab}">
             <Border Classes="note" IsVisible="{Binding Sheet.HasCaughtUp}">
@@ -221,25 +207,7 @@
             </Border>
             <TextBlock Classes="hint" Text="{Binding Sheet.HoursHint}" />
             <TextBlock Classes="body" Text="{l:Text NoHoursYet}" IsVisible="{Binding Sheet.HasNoHours}" />
-            <ItemsControl ItemsSource="{Binding Sheet.Sources}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:HoursRow">
-                  <Border Classes="line" Padding="0,8">
-                    <DockPanel HorizontalSpacing="12">
-                      <TextBlock DockPanel.Dock="Right" Classes="h3" Text="{Binding Hours}" VerticalAlignment="Center" />
-                      <StackPanel>
-                        <TextBlock Classes="strong" Text="{Binding Name}" />
-                        <TextBlock Classes="hint" Text="{Binding Date}" />
-                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Counts}">
-                          <c:Icon Classes="tiny good" Data="{StaticResource IconCheck}" />
-                          <TextBlock Classes="xs strong" Text="{l:Text ThisCounts}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </DockPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <v:GameHoursEditView DataContext="{Binding Sheet.Edit}" Margin="0,8,0,0" />
           </StackPanel>
 
           <StackPanel Spacing="24" IsVisible="{Binding Sheet.IsDetailsTab}">
@@ -290,13 +258,7 @@
                 <TextBlock Text="{Binding Sheet.GenresText}" />
               </StackPanel>
             </StackPanel>
-            <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="{l:Text YourReview}" />
-              <TextBlock Classes="h3" Text="{Binding Sheet.Score}" IsVisible="{Binding Sheet.HasReview}" />
-              <TextBlock Classes="body" Text="{Binding Sheet.ReviewText}" IsVisible="{Binding Sheet.HasReview}" />
-              <TextBlock Classes="body" Text="{l:Text NoReview}" IsVisible="{Binding Sheet.HasNoReview}" />
-              <TextBlock Classes="hint" Text="{l:Text ReviewPrivate}" />
-            </StackPanel>
+            <v:GameDetailsEditView DataContext="{Binding Sheet.Edit}" />
           </StackPanel>
         </StackPanel>
       </StackPanel>

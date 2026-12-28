@@ -22,6 +22,8 @@ public sealed class SaveFilesController(SaveFileService saves) : FeatureControll
         Ok(await saves.GetStorageAsync(CurrentUserId, cancellationToken));
 
     [HttpDelete("{gameId:int}")]
+    [AllowDevice]
+    [EnableRateLimiting(SavesServiceCollectionExtensions.RemovalRateLimit)]
     public async Task<IActionResult> DeleteGame(int gameId, CancellationToken cancellationToken) =>
         ToNoContent(await saves.DeleteGameAsync(CurrentUserId, gameId, cancellationToken));
 
@@ -51,6 +53,8 @@ public sealed class SaveFilesController(SaveFileService saves) : FeatureControll
 
     /// <summary>Always answers an attachment of unknown type, so the browser never opens a save as a page.</summary>
     [HttpGet("{gameId:int}/saves/{saveId:int}/content")]
+    [AllowDevice]
+    [EnableRateLimiting(SavesServiceCollectionExtensions.DownloadRateLimit)]
     public async Task<IActionResult> Download(int gameId, int saveId, CancellationToken cancellationToken)
     {
         var response = await saves.OpenAsync(CurrentUserId, gameId, saveId, cancellationToken);
@@ -65,6 +69,8 @@ public sealed class SaveFilesController(SaveFileService saves) : FeatureControll
     }
 
     [HttpDelete("{gameId:int}/saves/{saveId:int}")]
+    [AllowDevice]
+    [EnableRateLimiting(SavesServiceCollectionExtensions.RemovalRateLimit)]
     public async Task<IActionResult> Delete(int gameId, int saveId, CancellationToken cancellationToken) =>
         ToNoContent(await saves.DeleteAsync(CurrentUserId, gameId, saveId, cancellationToken));
 }

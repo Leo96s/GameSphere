@@ -18,14 +18,18 @@
             <TextBlock Classes="h3" Text="{l:Text StoresTitle}" />
             <TextBlock Classes="hint" Text="{l:Text StoresHint}" />
             <Border Classes="line" Padding="0,8">
-              <StackPanel>
-                <TextBlock Classes="strong" Text="Steam" />
-                <DockPanel HorizontalSpacing="6">
-                  <c:Icon DockPanel.Dock="Left" Classes="tiny good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsSteamOk}" VerticalAlignment="Top" />
-                  <c:Icon DockPanel.Dock="Left" Classes="tiny warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsSteamWarn}" VerticalAlignment="Top" />
-                  <TextBlock Classes="hint" Text="{Binding SteamStatus}" AutomationProperties.LiveSetting="Polite" />
-                </DockPanel>
-              </StackPanel>
+              <DockPanel HorizontalSpacing="12">
+                <Button Name="steamPage" DockPanel.Dock="Right" Classes="sm" Content="{l:Text SeeSteam}" Command="{Binding SteamCommand}"
+                        VerticalAlignment="Center" />
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Steam" />
+                  <DockPanel HorizontalSpacing="6">
+                    <c:Icon DockPanel.Dock="Left" Classes="tiny good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsSteamOk}" VerticalAlignment="Top" />
+                    <c:Icon DockPanel.Dock="Left" Classes="tiny warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsSteamWarn}" VerticalAlignment="Top" />
+                    <TextBlock Classes="hint" Text="{Binding SteamStatus}" AutomationProperties.LiveSetting="Polite" />
+                  </DockPanel>
+                </StackPanel>
+              </DockPanel>
             </Border>
             <Border Classes="line" Padding="0,8">
               <DockPanel HorizontalSpacing="12">
@@ -48,6 +52,12 @@
             </Border>
             <TextBlock Classes="error" Text="{Binding CutError}" IsVisible="{Binding HasCutError}" AutomationProperties.LiveSetting="Assertive" />
             <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{Binding UpdateHoursText}" Command="{Binding UpdateHoursCommand}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:Text YourPcs}" />
+            <TextBlock Classes="hint" Text="{l:Text YourPcsHint}" />
+            <Button Name="pcsPage" Content="{l:Text SeeYourPcs}" Command="{Binding PcsCommand}" />
           </StackPanel>
 
           <StackPanel Spacing="8">
@@ -101,7 +111,7 @@
                 <DataTemplate x:DataType="vm:SkippedViewModel">
                   <Border Classes="line" Padding="0,8">
                     <DockPanel HorizontalSpacing="12">
-                      <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text AskAgain}" Command="{Binding AskAgainCommand}"
+                      <Button DockPanel.Dock="Right" Classes="sm" Content="{Binding AskAgainText}" Command="{Binding AskAgainCommand}"
                               AutomationProperties.Name="{Binding AskAgainName}" />
                       <StackPanel VerticalAlignment="Center">
                         <TextBlock Classes="strong" Text="{Binding Title}" />

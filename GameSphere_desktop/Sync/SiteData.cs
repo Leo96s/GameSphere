@@ -78,6 +78,33 @@ public sealed record SiteGoal(long Target, int Tier, int Xp);
 
 public sealed record SiteGeneralAchievement(string Id, long Value, int Tier, int EarnedXp, int TotalXp, IReadOnlyList<SiteGoal> Goals);
 
+public sealed record SiteGameStorage(int GameId, string Title, long Bytes);
+
+/// <summary>What the saves of the account take, of what they may.</summary>
+public sealed record SiteStorage(long UsedBytes, long QuotaBytes, IReadOnlyList<SiteGameStorage> Games);
+
+/// <summary>A game of the catalogue, to fill in a new one.</summary>
+public sealed record SiteCatalogGame(
+    int Id, string Title, string? Description, IReadOnlyList<string> Genres, DateOnly? ReleaseDate, string? CoverUrl);
+
+/// <summary>A game that the person adds by hand or from the catalogue.</summary>
+public sealed record NewGame(
+    string Title, string Description, IReadOnlyList<string> Genres, DateOnly? ReleaseDate, SiteCardColor CardColor, SiteGameStatus Status,
+    int? CatalogId);
+
+public sealed record SiteSteam(bool IsAvailable, bool IsLinked, DateTimeOffset? SyncedAt, int PendingGames);
+
+public sealed record SteamOwnedGame(int AppId, string Name, int Minutes, bool IsInLibrary);
+
+public sealed record SteamImported(int Added, int Skipped);
+
+public enum ContactSubject { Save, Bug, Suggestion }
+
+public sealed record ContactMessage(ContactSubject Subject, int? GameId, int? SaveId, string Message, bool IncludeSave);
+
+/// <summary>A PC linked to the account.</summary>
+public sealed record SitePc(int Id, string Name, string Platform, DateTimeOffset CreatedAt, DateTimeOffset LastUsedAt);
+
 /// <summary>The whole library as it was read at <see cref="ReadAt"/>.</summary>
 public sealed record LibrarySnapshot(
     DateTimeOffset ReadAt, SiteAccount? Account, SiteProgress Progress, IReadOnlyList<SiteGame> Games, IReadOnlyList<SiteMedal> Medals,

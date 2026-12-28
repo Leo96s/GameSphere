@@ -16,6 +16,7 @@ public sealed class SteamController(SteamService steam, SteamImporter importer) 
     private const int MaxAnswerBytes = 8 * 1024;
 
     [HttpGet]
+    [AllowDevice]
     public async Task<IActionResult> Status(CancellationToken cancellationToken) => Ok(await steam.GetStatusAsync(CurrentUserId, cancellationToken));
 
     [HttpDelete]
@@ -42,15 +43,18 @@ public sealed class SteamController(SteamService steam, SteamImporter importer) 
         CurrentUserId, asked: !User.HasClaim(claim => claim.Type == DeviceAuthentication.DeviceIdClaim), cancellationToken));
 
     [HttpGet("games")]
+    [AllowDevice]
     [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Games(CancellationToken cancellationToken) => ToActionResult(await steam.ListGamesAsync(CurrentUserId, cancellationToken));
 
     [HttpPost("import")]
+    [AllowDevice]
     [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Import([FromBody] SteamImportRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await importer.ImportAsync(CurrentUserId, request.AppIds!, cancellationToken));
 
     [HttpPut("games/{appId:int}/library/{gameId:int}")]
+    [AllowDevice]
     [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> ChooseGame(int appId, int gameId, CancellationToken cancellationToken) =>
         ToActionResult(await steam.ChooseGameAsync(CurrentUserId, gameId, appId, cancellationToken));

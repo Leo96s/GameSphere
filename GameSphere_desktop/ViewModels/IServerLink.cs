@@ -13,6 +13,12 @@ public interface IServerLink : IDisposable
     /// <summary>What is read of the account, with the key of this PC.</summary>
     ILibrarySite Library { get; }
 
+    /// <summary>The changes to the library, with the key of this PC.</summary>
+    IEditSite Edit { get; }
+
+    /// <summary>The catalogue, Steam, the contact and the PCs, with the key of this PC.</summary>
+    IAccountSite Account { get; }
+
     /// <summary>The hours of the stores, with the key of this PC.</summary>
     IStoreSite Stores { get; }
 
@@ -61,6 +67,10 @@ public sealed class ServerLink : IServerLink
     public ILibrarySite Library => _api;
 
     public IStoreSite Stores => _api;
+
+    public IEditSite Edit => _api;
+
+    public IAccountSite Account => _api;
 
     public async Task<bool> LoadKeyAsync() => await _key.LoadAsync() is not null;
 

@@ -18,6 +18,9 @@ public interface IDesktop
     /// <summary>The file that the person chose, or null.</summary>
     Task<string?> PickFileAsync(string title);
 
+    /// <summary>Where the person wants to keep a file, or null.</summary>
+    Task<string?> SaveFileAsync(string title, string suggestedName);
+
     void HideWindow();
 
     void MinimiseWindow();

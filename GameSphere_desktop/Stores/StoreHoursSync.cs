@@ -95,6 +95,9 @@ public sealed class StoreHoursSync
 
     public bool IsReading => _runs > 0;
 
+    /// <summary>The site asked to wait in the last reading of Steam.</summary>
+    public bool IsSteamLimited { get; private set; }
+
     /// <summary>There is a session of Heroic. Only the existence of its file was looked at.</summary>
     public bool HasSession { get; private set; }
 
@@ -127,9 +130,20 @@ public sealed class StoreHoursSync
         _caughtUp.Clear();
         _unanswered.Clear();
         _hasFailed = false;
+        IsSteamLimited = false;
     }
 
     internal void Played(Guid game) => _played.Add(game);
+
+    /// <summary>The person removed the game from the library. The state is saved by who calls.</summary>
+    internal void Removed(int gameId)
+    {
+        ForgetGame(gameId);
+        _sentHere.RemoveWhere(sent => sent.GameId == gameId);
+        _parts.Remove(gameId);
+        _caughtUp.Remove(gameId);
+        Notify();
+    }
 
     public async Task LookForSessionAsync()
     {
@@ -139,6 +153,47 @@ public sealed class StoreHoursSync
             HasSession = found;
             Notify();
         }
+    }
+
+    /// <summary>The person asked for Steam to be read now, so the time between readings does not count.</summary>
+    public async Task<SteamReading> ReadSteamNowAsync()
+    {
+        var link = _link;
+        if (link.IsCancellationRequested)
+        {
+            return State.Steam;
+        }
+
+        try
+        {
+            await _turn.WaitAsync(link);
+            try
+            {
+                var (isChanged, isRefused) = await ReadSteamAsync(link);
+                if (isRefused)
+                {
+                    _refused(link);
+                }
+                else
+                {
+                    await SaveAsync();
+                    if (isChanged)
+                    {
+                        _siteChanged();
+                    }
+                }
+            }
+            finally
+            {
+                _turn.Release();
+            }
+        }
+        catch (OperationCanceledException) when (link.IsCancellationRequested)
+        {
+            // The app is closing or the PC was unlinked.
+        }
+
+        return State.Steam;
     }
 
     /// <summary>Reads now, or when 10 minutes passed since the last reading.</summary>
@@ -697,6 +752,7 @@ public sealed class StoreHoursSync
     {
         var updated = 0;
         SteamReading reading;
+        var isLimited = false;
         try
         {
             updated = await Task.Run(() => _site().SyncSteamAsync(link), link);
@@ -714,6 +770,7 @@ public sealed class StoreHoursSync
                 return (false, true);
             }
 
+            isLimited = exception.Kind == ApiFailure.Limited;
             reading = exception.Code switch
             {
                 "steam_not_linked" => SteamReading.NotLinked,
@@ -729,6 +786,7 @@ public sealed class StoreHoursSync
         }
 
         link.ThrowIfCancellationRequested();
+        IsSteamLimited = isLimited;
         var now = _clock.GetUtcNow();
         _state.UpdateStores(state => state with
         {

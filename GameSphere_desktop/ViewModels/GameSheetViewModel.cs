@@ -11,7 +11,7 @@ public enum GameTab
     Details,
 }
 
-/// <summary>The page of a game, with what the site shows. Only to be seen: it is changed on the site.</summary>
+/// <summary>The page of a game, with what the site shows. What is changed there is in <see cref="Edit"/>.</summary>
 public sealed class GameSheetViewModel : ObservableObject
 {
     private const int FirstSteam = 24;
@@ -30,7 +30,9 @@ public sealed class GameSheetViewModel : ObservableObject
     private IReadOnlyList<AchievementLine> _lines = [];
     private (SiteGameAchievements?, string, bool, Language) _made;
 
-    public GameSheetViewModel(AppSession session, Texts texts, Announcer announcer, Action changeSave, Action showPc)
+    public GameSheetViewModel(
+        AppSession session, Texts texts, Announcer announcer, Action changeSave, Action showPc, IDesktop desktop,
+        Action<DialogViewModel> ask, Action leave, Action<int> chooseSteamGame)
     {
         (_session, _texts, _changeSave, _showPc) = (session, texts, changeSave, showPc);
         Filters =
@@ -43,13 +45,8 @@ public sealed class GameSheetViewModel : ObservableObject
         _filter = Filters[0];
         _filter.IsChosen = true;
         RetryCommand = new AsyncCommand(RetryAsync);
-        ChangeOnSiteCommand = new AsyncCommand(async () =>
-        {
-            if (!await session.OpenSiteAsync(GameId))
-            {
-                announcer.Say(texts.With(TextKey.BrowserFailed, $"{session.Settings.Address}/library/{GameId}"));
-            }
-        });
+        Edit = new GameEditViewModel(session, texts, desktop, announcer, ask, leave, chooseSteamGame);
+        SendSaveCommand = new Command(() => Tab = GameTab.Saves);
         NoteCommand = new Command(ActOnNote);
         ShowAllCommand = new Command(() =>
         {
@@ -60,7 +57,10 @@ public sealed class GameSheetViewModel : ObservableObject
 
     public AsyncCommand RetryCommand { get; }
 
-    public AsyncCommand ChangeOnSiteCommand { get; }
+    /// <summary>Opens the tab where a save is sent.</summary>
+    public Command SendSaveCommand { get; }
+
+    public GameEditViewModel Edit { get; }
 
     public Command NoteCommand { get; }
 
@@ -90,6 +90,7 @@ public sealed class GameSheetViewModel : ObservableObject
         {
             if (Set(ref _tab, value))
             {
+                ShowEdit();
                 RaiseAll();
             }
         }
@@ -188,7 +189,7 @@ public sealed class GameSheetViewModel : ObservableObject
     {
         get
         {
-            if (Snapshot is not null && _session.Library.GameFailure is not null)
+            if (Snapshot is not null && (_session.Library.GameFailure is not null || IsOffline))
             {
                 return NoteKind.Old;
             }
@@ -202,12 +203,16 @@ public sealed class GameSheetViewModel : ObservableObject
         }
     }
 
+    private bool IsOffline =>
+        _session.Library.Failure == ApiFailure.Offline || _session.Library.GameFailure == ApiFailure.Offline;
+
     public bool HasNote => Note != NoteKind.None;
 
     public string NoteText => Note switch
     {
-        NoteKind.Old => _session.Library.GameFailure == ApiFailure.Offline
+        NoteKind.Old => IsOffline
             ? _texts.With(TextKey.CopyFrom, _texts.MomentInline(Local(Snapshot!.ReadAt), _session.Clock.GetLocalNow()))
+                + " " + _texts[TextKey.OfflineNoChanges]
             : _texts[TextKey.GameStale],
         NoteKind.Choose => _texts[TextKey.GameAsk],
         NoteKind.Refused => _texts[TextKey.GameRefused],
@@ -242,6 +247,8 @@ public sealed class GameSheetViewModel : ObservableObject
 
     public bool ShowsSaves => Tab == GameTab.Saves && Snapshot?.Saves.Count > 0;
 
+    public bool ShowsSend => Tab == GameTab.Saves && HasHero;
+
     public bool HasNoVersions => Tab == GameTab.Saves && Snapshot?.Saves.Count == 0;
 
     public IReadOnlyList<SaveRow> Saves => Snapshot is not { } read
@@ -264,7 +271,7 @@ public sealed class GameSheetViewModel : ObservableObject
                 SitePlayTimeSource.Epic => TextKey.SourceEpic,
                 _ => TextKey.SourceOther,
             }],
-            SiteTexts.Hours(_texts, found.Minutes), found.Source == game.PlayTime.SelectedSource, Below(found)))];
+            SiteTexts.Hours(_texts, found.Minutes), found.Source == game.PlayTime.SelectedSource, Below(found), found.Source))];
 
     private static SitePlayTimeRecord? EpicRecord(SiteGameHours hours) =>
         hours.Sources.FirstOrDefault(record => record.Source == SitePlayTimeSource.Epic);
@@ -334,8 +341,6 @@ public sealed class GameSheetViewModel : ObservableObject
 
     public bool HasReview => Game?.Review is not null;
 
-    public bool HasNoReview => !HasReview;
-
     public string Score => Game?.Review is { } review ? _texts.With(TextKey.ScoreOfTen, review.Score) : string.Empty;
 
     public string ReviewText => Game?.Review?.Text ?? string.Empty;
@@ -359,7 +364,13 @@ public sealed class GameSheetViewModel : ObservableObject
         Show();
     }
 
-    public void Close() => (GameId, _pc, _listed) = (0, null, null);
+    public void Close()
+    {
+        (GameId, _pc, _listed) = (0, null, null);
+        Edit.Close();
+    }
+
+    private void ShowEdit() => Edit.Show(GameId, Game, Snapshot, IsOffline, Tab == GameTab.Saves, Sources);
 
     private void Choose(FilterOption option) => Filter = option;
 
@@ -399,6 +410,7 @@ public sealed class GameSheetViewModel : ObservableObject
             filter.Refresh();
         }
 
+        ShowEdit();
         RaiseAll();
     }
 
@@ -538,7 +550,21 @@ public sealed class GameSheetViewModel : ObservableObject
         }
     }
 
-    private Task RetryAsync() => GameId > 0 ? _session.Library.OpenAsync(GameId) : Task.CompletedTask;
+    private async Task RetryAsync()
+    {
+        if (GameId <= 0)
+        {
+            return;
+        }
+
+        // The list too, or the page would go on saying that there is no connection.
+        if (_session.Library.Failure is not null)
+        {
+            await _session.Library.RefreshAsync();
+        }
+
+        await _session.Library.OpenAsync(GameId);
+    }
 
     private void ActOnNote()
     {

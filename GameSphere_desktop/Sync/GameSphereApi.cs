@@ -65,13 +65,21 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
 
     /// <param name="fileName">Only the name, without folders.</param>
     public Task<UploadedSave> UploadSaveAsync(int gameId, string fileName, byte[] content, CancellationToken cancellationToken) =>
-        SendAsync<UploadedSave>(HttpMethod.Post, $"/api/library/{gameId}/saves", () =>
-            {
-                var file = new ByteArrayContent(content);
-                file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-                return new MultipartFormDataContent { { file, "file", fileName } };
-            },
+        UploadSaveAsync(gameId, fileName, content, null, cancellationToken);
+
+    private Task<UploadedSave> UploadSaveAsync(
+        int gameId, string fileName, byte[] content, IProgress<double>? progress, CancellationToken cancellationToken) =>
+        SendAsync<UploadedSave>(HttpMethod.Post, $"/api/library/{gameId}/saves", File(fileName, content, progress),
             UploadTimeLimit, CurrentKey(), Repeat.IfNeverSent, answer => IsValid(answer.Unlocked), cancellationToken);
+
+    /// <summary>The one file of a form, as the server reads it.</summary>
+    private static Func<HttpContent?> File(string fileName, byte[] content, IProgress<double>? progress = null) => () =>
+    {
+        var file = new ProgressContent(content, progress);
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        // A form refuses some characters that a file name can have.
+        return new MultipartFormDataContent { { file, "file", OutboxSender.NameToSend(fileName) } };
+    };
 
     public Task<IReadOnlyList<ServerSave>> SavesAsync(int gameId, CancellationToken cancellationToken) =>
         ReadAsync<List<ServerSave>, IReadOnlyList<ServerSave>>(

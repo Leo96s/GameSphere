@@ -30,7 +30,7 @@ internal static partial class SiteDataRules
     public static SiteGame? Clean(SiteGame? game)
     {
         if (game is not { Id: > 0, CatalogId: null or > 0, PlayTime: { Minutes: null or >= 0 } hours }
-            || Name(game.Title) is not { } title || !Enum.IsDefined(game.CardColor) || !Enum.IsDefined(game.Status)
+            || Label(game.Title) is not { } title || !Enum.IsDefined(game.CardColor) || !Enum.IsDefined(game.Status)
             || game.Genres is not { Count: <= 20 } genres || !genres.All(genre => genre is not null && Genre().IsMatch(genre))
             || (hours.SelectedSource is { } selected && !Enum.IsDefined(selected))
             || CleanAll(hours.Sources, 10, source => source is { Minutes: >= 0 } && Enum.IsDefined(source.Source) ? source : null)
@@ -61,6 +61,14 @@ internal static partial class SiteDataRules
     public static SiteGameAchievements? Clean(SiteGameAchievements? found) =>
         found is { Total: >= 0, Completed: >= 0 } && CleanAll(found.Items, MaxItems, Clean) is { } items ? found with { Items = items } : null;
 
+    public static SiteStorage? Clean(SiteStorage? found) =>
+        found is { UsedBytes: >= 0, QuotaBytes: > 0 }
+            && CleanAll(found.Games, MaxGames, game => game is { GameId: > 0, Bytes: >= 0 } && Label(game.Title) is { } title
+                ? game with { Title = title }
+                : null) is { } games
+            ? found with { Games = games }
+            : null;
+
     public static SiteProgress? Clean(SiteProgress? found) =>
         found is { Xp: >= 0, Level: >= 0, XpInLevel: >= 0, XpForNextLevel: >= 0, Completed: >= 0 } ? found : null;
 
@@ -77,7 +85,7 @@ internal static partial class SiteDataRules
             : null;
 
     public static ServerSave? Clean(ServerSave? save) =>
-        save is { Version: >= 0, SizeBytes: >= 0, Id: >= 0 } && Name(save.FileName) is { } name
+        save is { Version: >= 0, SizeBytes: >= 0, Id: >= 0 } && Label(save.FileName) is { } name
             ? save with { FileName = name, Reader = Name(save.Reader) }
             : null;
 
@@ -88,6 +96,27 @@ internal static partial class SiteDataRules
         CleanAll(general?.Where(found => found is null || PlainId(found.Id) is not { Length: 0 }).ToList(), MaxFewItems, Clean);
 
     public static IReadOnlyList<ServerSave>? CleanSaves(IReadOnlyList<ServerSave>? saves) => CleanAll(saves, MaxItems, Clean);
+
+    public static IReadOnlyList<SiteCatalogGame>? CleanCatalog(IReadOnlyList<SiteCatalogGame>? games) =>
+        CleanAll(games?.Where(game => game is null || Cleaned(game.Title) is not "").ToList(), MaxFewItems, game =>
+            game is { Id: > 0, Genres: { Count: <= 20 } genres } && genres.All(genre => genre is not null && Genre().IsMatch(genre))
+                && Name(game.Title) is { } title
+                ? game with { Title = title, Description = Long(game.Description), CoverUrl = Https(game.CoverUrl) }
+                : null);
+
+    public static SiteSteam? Clean(SiteSteam? steam) => steam is { PendingGames: >= 0 } ? steam : null;
+
+    // A game with a name that shows nothing is left out: the person could not choose it, and it must not hide the others.
+    public static IReadOnlyList<SteamOwnedGame>? CleanOwned(IReadOnlyList<SteamOwnedGame>? games) =>
+        CleanAll(games?.Where(game => game is null || Name(game.Name) is not null).ToList(), MaxGames,
+            game => game is { AppId: > 0, Minutes: >= 0 } && Name(game.Name) is { } name ? game with { Name = name } : null);
+
+    public static IReadOnlyList<SitePc>? CleanPcs(IReadOnlyList<SitePc>? pcs) =>
+        CleanAll(pcs, MaxFewItems,
+            // With a name that shows nothing, the screen says that it has none.
+            pc => pc.Id > 0 && Cleaned(pc.Name) is { } name && PlainId(pc.Platform) is { } platform
+                ? pc with { Name = name, Platform = platform }
+                : null);
 
     public static LibrarySnapshot? Clean(LibrarySnapshot? kept) =>
         kept is not null && Clean(kept.Progress) is not null && CleanAll(kept.Games, MaxGames, Clean) is { } games
@@ -165,6 +194,12 @@ internal static partial class SiteDataRules
         : string.Concat(id.Where(found => char.IsAsciiLetterOrDigit(found) || found is '-' or '_' or '.').Take(MaxId));
 
     private static string? Name(string? text) => text is null or { Length: > MaxName * 2 } ? null : GameTitle.Clean(text);
+
+    // Empty when nothing of the name can be shown, and null only when it is not a name.
+    private static string? Cleaned(string? text) => text is null or { Length: > MaxName * 2 } ? null : GameTitle.Clean(text) ?? string.Empty;
+
+    // The person can have given a name that shows nothing, which must not hide all the others.
+    private static string? Label(string? text) => Cleaned(text) is "" ? "?" : Cleaned(text);
 
     // Line breaks are part of these texts.
     private static string? Long(string? text)
