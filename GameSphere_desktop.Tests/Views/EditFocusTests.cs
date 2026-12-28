@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using GameSphere_desktop.Tests.ViewModels;
+using GameSphere_desktop.ViewModels;
 
 namespace GameSphere_desktop.Tests.Views;
 
@@ -73,5 +74,31 @@ public sealed class EditFocusTests
         shown.Settle();
 
         Assert.Equal(open, ShownWindow.NameOf(shown.Focused));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_card_keeps_the_keyboard_when_the_list_changes(bool isRemoved)
+    {
+        using var shown = new ShownWindow(await SiteScreens.SceneAsync());
+        var site = shown.Desk.Server.Site;
+        // Not on this PC, so that it leaves with the site.
+        var away = site.Games.Single(game => game.Title == SiteScreens.Away);
+        var card = shown.Visible<Button>().Single(button => button.DataContext is LibraryCardViewModel { Title: SiteScreens.Away });
+        card.Focus(NavigationMethod.Tab);
+        shown.Settle();
+        site.Games.Add(SiteScreens.Game(50, "Added meanwhile") with { UpdatedAt = away.UpdatedAt.AddDays(1) });
+        if (isRemoved)
+        {
+            site.Games.Remove(away);
+        }
+
+        await shown.Desk.Session.Library.RefreshAsync();
+        shown.Settle();
+        shown.Settle();
+
+        var focused = Assert.IsType<LibraryCardViewModel>(shown.Focused?.DataContext);
+        Assert.Equal(isRemoved ? shown.Desk.Main.Library.Cards[0].Title : SiteScreens.Away, focused.Title);
     }
 }
