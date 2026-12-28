@@ -151,11 +151,13 @@ public sealed class PagesCorrectionTests
         using var desk = await ImportedAsync(TestDesk.Game("Prey") with { SteamAppId = 10 });
         await RemoveAsync(desk, desk.Kept("Prey").GameId!.Value);
         desk.State.Save();
-        var path = desk.Data.Folder.FilePath("state.json");
-        var saved = JsonNode.Parse(File.ReadAllText(path))!;
+        var saved = JsonNode.Parse(File.ReadAllText(desk.Data.Folder.FilePath("state.json")))!;
         saved["games"] = new JsonArray();
-        File.WriteAllText(path, saved.ToJsonString());
-        var state = new LocalState(desk.Data.Folder, desk.Log);
+        // In another folder, because the app can still be saving in its own.
+        using var data = new TemporaryData();
+        Directory.CreateDirectory(data.Folder.Path);
+        File.WriteAllText(data.Folder.FilePath("state.json"), saved.ToJsonString());
+        var state = new LocalState(data.Folder, desk.Log);
 
         state.Merge([TestDesk.Game("Prey") with { SteamAppId = 20 }]);
 

@@ -90,8 +90,20 @@ public sealed class WindowAndLanguageTests
         using var desk = await new TestDesk().StartAsync();
         // A folder in the place of the file: no system lets it be replaced.
         var file = Path.Combine(desk.Data.Folder.Path, "state.json");
-        File.Delete(file);
-        Directory.CreateDirectory(Path.Combine(file, "inside"));
+        // What the start leaves being written can still put the file there.
+        await TestDesk.Until(() =>
+        {
+            try
+            {
+                File.Delete(file);
+                Directory.CreateDirectory(Path.Combine(file, "inside"));
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        });
 
         await desk.Session.SetTrayNoticeShownAsync();
 
