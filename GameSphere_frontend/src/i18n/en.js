@@ -109,6 +109,7 @@ export default {
       file: 'Read from a file',
       steam: 'Steam',
       pc: 'PC app',
+      epic: 'Epic',
     },
     whichCounts: 'Which hours count?',
     sourcesHint: 'Hours are never added together. Only the one you choose counts.',

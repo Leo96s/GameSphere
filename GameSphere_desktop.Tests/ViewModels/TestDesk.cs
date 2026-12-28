@@ -4,8 +4,10 @@ using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
+using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tests.Saves;
+using GameSphere_desktop.Tests.Stores;
 using GameSphere_desktop.Tests.Sync;
 using GameSphere_desktop.Tests.Tracking;
 using GameSphere_desktop.ViewModels;
@@ -24,6 +26,7 @@ internal sealed class TestDesk : IDisposable
     {
         (Data, _ownsData) = (data ?? new TemporaryData(), data is null);
         State = new LocalState(Data.Folder, Log);
+        EpicHandler = new FakeHandler(_ => EpicAnswer());
         prepare?.Invoke(State);
         Texts = texts ?? new Texts(Language.Portuguese);
         Outbox = new Outbox(Data.Folder, Log);
@@ -34,6 +37,8 @@ internal sealed class TestDesk : IDisposable
             State = State,
             Outbox = Outbox,
             Programs = Programs,
+            Heroic = new HeroicSession(Heroic.Home, Clock, Log),
+            Epic = new EpicPlayTimeClient(EpicHandler, Clock),
             SaveFolders = new FakeSaveFolders(),
             Places = Places,
             Find = Finder.FindAsync,
@@ -66,6 +71,14 @@ internal sealed class TestDesk : IDisposable
         });
         Main = new MainViewModel(Session, Texts, Desktop, Clock, Log, OnUi, "Sala");
     }
+
+    /// <summary>An empty home folder, until a test puts a Heroic in it.</summary>
+    public FakeHeroic Heroic { get; } = new();
+
+    /// <summary>What Epic answers, as a list of games and seconds.</summary>
+    public Func<HttpResponseMessage> EpicAnswer { get; set; } = () => FakeHandler.Json("[]");
+
+    public FakeHandler EpicHandler { get; }
 
     /// <summary>The covers asked for, from any thread.</summary>
     public ConcurrentBag<string> CoversAsked { get; } = [];
@@ -196,6 +209,7 @@ internal sealed class TestDesk : IDisposable
     {
         Session.Dispose();
         Main.Announcer.Dispose();
+        Heroic.Dispose();
         if (_ownsData)
         {
             Data.Dispose();
@@ -226,6 +240,10 @@ internal sealed class FakeServer(LibraryImporter importer) : IServerLink
     public FakeSite Site { get; } = new();
 
     public ILibrarySite Library => Site;
+
+    public FakeStoreSite Hours { get; } = new();
+
+    public IStoreSite Stores => Hours;
 
     public Exception? OnLoadKey { get; set; }
 

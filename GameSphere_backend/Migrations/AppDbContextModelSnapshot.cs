@@ -336,6 +336,9 @@ namespace GameSphere_backend.Migrations
                     b.Property<int>("AnchorMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("FollowsEpic")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("FollowsSteam")
                         .HasColumnType("boolean");
 

@@ -213,7 +213,13 @@
           </StackPanel>
 
           <StackPanel Spacing="8" IsVisible="{Binding Sheet.IsHoursTab}">
-            <TextBlock Classes="hint" Text="{l:Text HoursNeverAdded}" />
+            <Border Classes="note" IsVisible="{Binding Sheet.HasCaughtUp}">
+              <DockPanel HorizontalSpacing="12">
+                <c:Icon DockPanel.Dock="Left" Classes="good" Data="{StaticResource IconCheck}" />
+                <TextBlock Text="{Binding Sheet.CaughtUpText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+              </DockPanel>
+            </Border>
+            <TextBlock Classes="hint" Text="{Binding Sheet.HoursHint}" />
             <TextBlock Classes="body" Text="{l:Text NoHoursYet}" IsVisible="{Binding Sheet.HasNoHours}" />
             <ItemsControl ItemsSource="{Binding Sheet.Sources}">
               <ItemsControl.ItemTemplate>

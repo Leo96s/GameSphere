@@ -109,6 +109,7 @@ export default {
       file: 'Lidas de um ficheiro',
       steam: 'Steam',
       pc: 'App do PC',
+      epic: 'Epic',
     },
     whichCounts: 'Que horas contam?',
     sourcesHint: 'As horas nunca são somadas. Conta só a que escolheres.',

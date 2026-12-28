@@ -39,6 +39,12 @@ describe('i18n', () => {
     expect(t('game.sources.pc')).toBe('PC app');
   });
 
+  it('dá nome à fonte de horas da Epic', () => {
+    expect(t('game.sources.epic')).toBe('Epic');
+    setLocale('en');
+    expect(t('game.sources.epic')).toBe('Epic');
+  });
+
   it('ignora uma língua que não existe', () => {
     setLocale('xx');
     expect(t('library.title')).toBe('Biblioteca');

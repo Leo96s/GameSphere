@@ -120,7 +120,8 @@ public sealed class SteamService(
     public Task<ServiceResponse<SteamSyncDto>> SyncAsync(int userId, CancellationToken cancellationToken) =>
         SyncAsync(userId, asked: true, cancellationToken);
 
-    private Task<ServiceResponse<SteamSyncDto>> SyncAsync(int userId, bool asked, CancellationToken cancellationToken) =>
+    /// <param name="asked">False for a reading that no person asked for, as that of a PC or of the worker.</param>
+    public Task<ServiceResponse<SteamSyncDto>> SyncAsync(int userId, bool asked, CancellationToken cancellationToken) =>
         WithGamesAsync(userId, async (steamId, games) =>
         {
             await using var transaction = await context.LockUserAsync(userId, cancellationToken);
@@ -268,15 +269,18 @@ public sealed class SteamService(
             entry.SteamAppId = null;
             entry.SteamAchievementsDueAt = null;
             entry.PlayTimes.RemoveAll(record => record.Source == PlayTimeSource.Steam);
-            if (entry.PlayTimes.FirstOrDefault(record => record.FollowsSteam) is { } app)
+            var followed = entry.PlayTimes.FirstOrDefault(record => record.FollowsSteam);
+            if (followed is not null)
             {
-                KeepOnlySessions(entry, app, sessions[entry.Id].ToList());
+                entry.KeepOnlySessions(followed, sessions[entry.Id].ToList(), Now);
             }
 
-            if (entry.PlayTimes.All(record => record.Source != entry.SelectedPlayTimeSource))
+            if (entry.PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Pc) is { } app && (app == followed || app.FollowsEpic))
             {
-                entry.SelectedPlayTimeSource = entry.PlayTimes.MaxBy(record => record.RecordedAt)?.Source;
+                entry.FollowRemainingStore(app, PlayTimeSource.Epic, app.FollowsEpic, Now);
             }
+
+            entry.SelectLatestIfGone();
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -285,20 +289,6 @@ public sealed class SteamService(
             .ExecuteDeleteAsync(cancellationToken);
         await hourAchievements.SyncUserAsync(userId, cancellationToken);
         await context.SteamAccounts.Where(Of(userId)).ExecuteDeleteAsync(cancellationToken);
-    }
-
-    /// <summary>The hours of the app that came with those of Steam leave with them. What the sessions saw stays.</summary>
-    private void KeepOnlySessions(LibraryEntry entry, PlayTimeRecord app, IReadOnlyList<PlaySession> sessions)
-    {
-        if (sessions.Count == 0)
-        {
-            entry.PlayTimes.Remove(app);
-            return;
-        }
-
-        // It goes on following Steam, so the hours come back if Steam is linked again.
-        entry.AnchorAppTime(0, null, Now);
-        entry.SetPlayTime(PlayTimeSource.Pc, AppHours.Total(0, null, sessions), Now);
     }
 
     private static Expression<Func<SteamAccount, bool>> Of(int userId) => account => account.UserId == userId;

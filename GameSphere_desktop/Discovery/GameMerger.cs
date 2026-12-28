@@ -107,6 +107,8 @@ internal sealed class GameMerger(IErrorLog log)
         {
             Minutes = Games.Max(game => game.Minutes),
             NeedsConfirmation = Games.TrueForAll(game => game.NeedsConfirmation),
+            // Also when another source wins. The Epic one comes first, because Epic knows its hours.
+            Heroic = Games.Select(game => game.Heroic).OfType<HeroicGame>().MinBy(heroic => heroic.Runner),
         };
     }
 }

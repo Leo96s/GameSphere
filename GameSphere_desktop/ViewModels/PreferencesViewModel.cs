@@ -1,5 +1,6 @@
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
+using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 
 namespace GameSphere_desktop.ViewModels;
@@ -44,13 +45,15 @@ public sealed class PreferencesViewModel : ObservableObject
     private string? _unlinkError;
     private IReadOnlyList<LocalGame> _skipped = [];
     private Language? _shownIn;
+    private ApiFailure? _cutFailure;
 
     /// <param name="ask">Shows a question over the window.</param>
     /// <param name="unlinked">The PC is no longer linked.</param>
     /// <param name="validate">Shows the folders that wait to be validated.</param>
+    /// <param name="chooseEpicGames">Shows the games of the Epic account.</param>
     public PreferencesViewModel(
         AppSession session, Texts texts, IDesktop desktop, Announcer announcer, Action<DialogViewModel> ask, Action unlinked,
-        Action validate)
+        Action validate, Action chooseEpicGames)
     {
         _validate = validate;
         (_session, _texts, _desktop, _announcer, _ask, _unlinked) = (session, texts, desktop, announcer, ask, unlinked);
@@ -59,6 +62,11 @@ public sealed class PreferencesViewModel : ObservableObject
         SearchCommand = new AsyncCommand(session.SearchAsync);
         StopCommand = new Command(session.StopSearch);
         UnlinkCommand = new Command(AskToUnlink);
+        LinkEpicCommand = new Command(AskToLinkEpic);
+        CutEpicCommand = new Command(AskToCutEpic);
+        ChooseEpicGamesCommand = new Command(chooseEpicGames);
+        UpdateHoursCommand = new AsyncCommand(UpdateHoursAsync, () => !session.Stores.IsReading);
+        session.Stores.Changed += Refresh;
         session.Changed += Refresh;
         texts.PropertyChanged += (_, _) => Refresh();
         Refresh();
@@ -81,6 +89,67 @@ public sealed class PreferencesViewModel : ObservableObject
     public bool HasSkipped => Skipped.Count > 0;
 
     public bool IsIdle => _session.Work == SessionWork.None;
+
+    // Hours from the stores.
+
+    public Command LinkEpicCommand { get; }
+
+    public Command CutEpicCommand { get; }
+
+    public Command ChooseEpicGamesCommand { get; }
+
+    public AsyncCommand UpdateHoursCommand { get; }
+
+    private StoreState Stores => _session.Stores.State;
+
+    public bool IsReadingHours => _session.Stores.IsReading;
+
+    public string UpdateHoursText => _texts[IsReadingHours ? TextKey.UpdatingHours : TextKey.UpdateHours];
+
+    public string SteamStatus => IsReadingHours ? _texts[TextKey.StoreReading] : Stores.Steam switch
+    {
+        SteamReading.Read => _texts.With(TextKey.SteamReadAt, Moment(Stores.SteamReadAt!.Value)),
+        SteamReading.NotLinked => _texts[TextKey.SteamNotLinked],
+        SteamReading.Private => _texts[TextKey.SteamPrivate],
+        SteamReading.Unavailable => Since(Stores.SteamReadAt, TextKey.SteamUnavailable, TextKey.SteamUnavailableNever),
+        SteamReading.Offline => Since(Stores.SteamReadAt, TextKey.StoreOffline, TextKey.StoreOfflineNever),
+        _ => _texts[TextKey.StoreNotRead],
+    };
+
+    public bool IsSteamOk => !IsReadingHours && Stores is { Steam: SteamReading.Read, SteamReadAt: not null };
+
+    public bool IsSteamWarn => !IsReadingHours && Stores.Steam is SteamReading.Private or SteamReading.Unavailable or SteamReading.Offline;
+
+    private bool IsEpicLinked => Stores.IsEpicLinked;
+
+    public string EpicStatus => !IsEpicLinked ? _texts[_session.Stores.HasSession ? TextKey.EpicFound : TextKey.EpicNoSession]
+        : IsReadingHours ? _texts[TextKey.StoreReading]
+        : Stores.EpicFailure switch
+        {
+            EpicFailure.SessionMissing => _texts[TextKey.EpicNoSession],
+            EpicFailure.SessionExpired => Since(Stores.EpicReadAt, TextKey.EpicExpired, TextKey.EpicExpiredNever),
+            EpicFailure.Unavailable => Since(Stores.EpicReadAt, TextKey.EpicUnavailable, TextKey.EpicUnavailableNever),
+            EpicFailure.Offline => Since(Stores.EpicReadAt, TextKey.StoreOffline, TextKey.StoreOfflineNever),
+            _ => Since(Stores.EpicReadAt, TextKey.EpicReadAt, TextKey.StoreNotRead),
+        };
+
+    public bool IsEpicOk => IsEpicLinked && !IsReadingHours && Stores is { EpicFailure: EpicFailure.None, EpicReadAt: not null };
+
+    public bool IsEpicWarn => IsEpicLinked && !IsReadingHours && Stores.EpicFailure != EpicFailure.None;
+
+    public bool ShowsLinkEpic => !IsEpicLinked;
+
+    public bool CanLinkEpic => _session.Stores.HasSession;
+
+    public bool ShowsCutEpic => IsEpicLinked;
+
+    public bool ShowsChooseEpic => IsEpicLinked && !IsReadingHours && Stores.EpicFailure == EpicFailure.None;
+
+    public string? CutError => _cutFailure is { } failure
+        ? _texts[failure == ApiFailure.Offline ? TextKey.EpicCutOffline : TextKey.EpicCutFailed]
+        : null;
+
+    public bool HasCutError => _cutFailure is not null;
 
     public bool IsSearching => _session.Work == SessionWork.Searching;
 
@@ -120,6 +189,83 @@ public sealed class PreferencesViewModel : ObservableObject
         if (await _desktop.PickFolderAsync(_texts[TextKey.ChooseFolder]) is { } folder)
         {
             await _session.AddFolderAsync(folder);
+        }
+    }
+
+    private string Moment(DateTimeOffset time) => _texts.MomentInline(
+        TimeZoneInfo.ConvertTime(time, _session.Clock.LocalTimeZone), _session.Clock.GetLocalNow());
+
+    private string Since(DateTimeOffset? read, TextKey since, TextKey never) =>
+        read is { } time ? _texts.With(since, Moment(time)) : _texts[never];
+
+    // Confirming is what lets the app read the session.
+    private void AskToLinkEpic()
+    {
+        _cutFailure = null;
+        _ask(new DialogViewModel(
+            () => _texts[TextKey.EpicAskTitle], () => _texts[TextKey.EpicAskBody], () => _texts[TextKey.LinkEpic],
+            () => _texts[TextKey.Cancel], () => Task.CompletedTask)
+        {
+            FactTexts =
+            [
+                () => _texts[TextKey.EpicFactSession], () => _texts[TextKey.EpicFactHours], () => _texts[TextKey.EpicFactUnofficial],
+            ],
+            Attempt = LinkEpicAsync,
+            BusyText = () => _texts[TextKey.EpicLinking],
+            RetryText = () => _texts[TextKey.TryAgain],
+        });
+    }
+
+    private async Task<Func<string>?> LinkEpicAsync()
+    {
+        switch (await _session.Stores.LinkEpicAsync())
+        {
+            case EpicLinkResult.SessionMissing:
+                return () => _texts[TextKey.EpicNoSession];
+            case EpicLinkResult.SessionExpired:
+                return () => _texts[TextKey.EpicAskExpired];
+            case EpicLinkResult.Unavailable:
+                return () => _texts[TextKey.EpicNoAnswer];
+            case EpicLinkResult.Linked:
+                _announcer.Say(_texts[Stores.EpicFailure == EpicFailure.None ? TextKey.EpicLinkedUpdated : TextKey.EpicLinkedSaid]);
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private void AskToCutEpic()
+    {
+        _cutFailure = null;
+        Refresh();
+        _ask(new DialogViewModel(
+            () => _texts[TextKey.EpicCutTitle], () => _texts[TextKey.EpicCutBody], () => _texts[TextKey.Disconnect],
+            () => _texts[TextKey.Cancel], CutEpicAsync)
+        {
+            IsDangerous = true,
+        });
+    }
+
+    private async Task CutEpicAsync()
+    {
+        _cutFailure = await _session.Stores.UnlinkEpicAsync();
+        Refresh();
+        if (_cutFailure is null)
+        {
+            _announcer.Say(_texts[TextKey.EpicCut]);
+        }
+    }
+
+    private async Task UpdateHoursAsync()
+    {
+        if (!await _session.Stores.UpdateAsync())
+        {
+            var said = _session.Stores.HasFailed ? TextKey.HoursTriedRecently : TextKey.HoursReadRecently;
+            _announcer.Say(_texts.With(said, Moment(Stores.AskedAt!.Value)));
+        }
+        else if (!_session.Stores.IsReading && !IsSteamWarn && !IsEpicWarn)
+        {
+            _announcer.Say(_texts[TextKey.HoursUpdated]);
         }
     }
 
@@ -184,6 +330,7 @@ public sealed class PreferencesViewModel : ObservableObject
 
         _shownIn = _texts.Language;
         AddFolderCommand.Refresh();
+        UpdateHoursCommand.Refresh();
         RaiseAll();
     }
 

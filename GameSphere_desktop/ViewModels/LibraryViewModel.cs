@@ -78,6 +78,14 @@ public sealed class LibraryViewModel : ObservableObject
         session.Changed += Refresh;
         session.Background.Changed += Refresh;
         session.Library.Changed += Refresh;
+        // Only the page of a game shows something of the hours of the stores.
+        session.Stores.Changed += () =>
+        {
+            if (Page == LibraryPage.Game)
+            {
+                Sheet.Update(PcOf(Sheet.GameId), Listed(Sheet.GameId));
+            }
+        };
         texts.PropertyChanged += (_, _) =>
         {
             foreach (var option in Statuses.Concat(Genres).Concat(Sorts))

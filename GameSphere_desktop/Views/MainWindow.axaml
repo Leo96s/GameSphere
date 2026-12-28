@@ -19,6 +19,9 @@
     <DataTemplate DataType="vm:ValidateViewModel">
       <v:ValidateView />
     </DataTemplate>
+    <DataTemplate DataType="vm:EpicGamesViewModel">
+      <v:EpicGamesView />
+    </DataTemplate>
     <DataTemplate DataType="vm:PreferencesViewModel">
       <v:PreferencesView />
     </DataTemplate>
@@ -71,11 +74,22 @@
                 <TextBlock Classes="body strong" Text="{Binding Lead}" IsVisible="{Binding Lead, Converter={x:Static ObjectConverters.IsNotNull}}"
                            AutomationProperties.LiveSetting="Assertive" />
                 <TextBlock Classes="body" Text="{Binding Body}" AutomationProperties.LiveSetting="Assertive" />
+                <ItemsControl ItemsSource="{Binding Facts}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <DockPanel HorizontalSpacing="8" Margin="4,0,0,8">
+                        <TextBlock DockPanel.Dock="Left" Classes="body" Text="&#x2022;" VerticalAlignment="Top" />
+                        <TextBlock Classes="body" Text="{Binding}" />
+                      </DockPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" AutomationProperties.LiveSetting="Assertive" />
                 <WrapPanel ItemSpacing="12" LineSpacing="8" HorizontalAlignment="Right">
-                  <Button c:Look.FocusWhenShown="{Binding CanCancel}" Content="{Binding CancelText}" IsVisible="{Binding CanCancel}"
+                  <Button c:Look.FocusWhenShown="{Binding CanCancel}" Content="{Binding CancelText}" IsVisible="{Binding CanCancel}" IsEnabled="{Binding IsReady}"
                           Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CancelDialogCommand}" />
                   <Button c:Look.FocusWhenShown="{Binding !CanCancel}" Classes="primary" Classes.danger="{Binding IsDangerous}" Classes.delete="{Binding IsDelete}"
-                          Content="{Binding ConfirmText}"
+                          Content="{Binding ConfirmText}" IsEnabled="{Binding IsReady}"
                           Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConfirmDialogCommand}" />
                 </WrapPanel>
               </StackPanel>

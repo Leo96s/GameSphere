@@ -1,7 +1,9 @@
 using Avalonia.Headless.XUnit;
 using GameSphere_desktop.Localization;
+using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tests.Saves;
+using GameSphere_desktop.Tests.Stores;
 using GameSphere_desktop.Tests.Sync;
 using GameSphere_desktop.Tests.Tracking;
 using GameSphere_desktop.ViewModels;
@@ -17,6 +19,7 @@ public sealed class WholePathTests
     {
         using var data = new TemporaryData();
         var (log, keys, site, desktop) = (new MemoryLog(), new MemoryKeyStore(), new FakeLibrary(), new FakeDesktop());
+        using var heroic = new FakeHeroic();
         var finder = new FakeFinder { Games = { TestDesk.Game("Hades") } };
         site.Known("Hades", 1);
         var isUnlinked = false;
@@ -36,6 +39,8 @@ public sealed class WholePathTests
             State = state,
             Outbox = outbox,
             Programs = new FakePrograms(),
+            Heroic = new HeroicSession(heroic.Home, site.Clock, log),
+            Epic = new EpicPlayTimeClient(site.Handler, site.Clock),
             SaveFolders = new FakeSaveFolders(),
             Places = new FakePlaces(TestDesk.Home),
             Find = finder.FindAsync,

@@ -9,6 +9,8 @@ public static class HttpHandlers
 
     public static HttpMessageHandler ForCovers() => Create(useProxy: true);
 
+    public static HttpMessageHandler ForEpic() => Create(useProxy: true);
+
     private static SocketsHttpHandler Create(bool useProxy) => new()
     {
         AllowAutoRedirect = false,

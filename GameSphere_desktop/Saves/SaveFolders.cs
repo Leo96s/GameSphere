@@ -60,7 +60,14 @@ public sealed class SystemSaveFolders(IPlaces places, Func<IReadOnlyList<string>
             found.Add(new SaveFolder(install, true));
         }
 
-        AddShared(found, game, install);
+        var names = Names(game, install);
+        // Only on Linux does Heroic give each game a folder that stands for Windows.
+        if (game.Heroic is { } heroic && user.Home is not null)
+        {
+            AddPrefix(found, heroic, user.Home, names);
+        }
+
+        AddShared(found, names);
         // Exclusive ones come first, so they stay when a folder is found twice.
         return [.. found.DistinctBy(folder => folder.Path, RealPath.Comparer)];
     }
@@ -84,31 +91,82 @@ public sealed class SystemSaveFolders(IPlaces places, Func<IReadOnlyList<string>
         => folder == Path.GetPathRoot(folder)
             || user.Shared.Append(user.Home).OfType<string>().Any(own => Real(own) is { } real && RealPath.IsInside(real, folder));
 
-    private void AddShared(List<SaveFolder> found, LocalGame game, string? install)
-    {
-        var names = new[] { game.Title, install is null ? null : Path.GetFileName(install) }
+    /// <summary>The names that a folder of the game can have, simplified.</summary>
+    private static HashSet<string> Names(LocalGame game, string? install) =>
+        new[] { game.Title, install is null ? null : Path.GetFileName(install) }
             .OfType<string>()
             .Select(GameTitle.Simplify)
             .Where(name => name.Length >= ShortestName)
             .ToHashSet();
+
+    private void AddPrefix(List<SaveFolder> found, HeroicGame game, string home, HashSet<string> names)
+    {
+        if (new HeroicPrefixes(home, log).Of(game) is not { } prefix || HoldsFoldersOfPerson(prefix.Folder))
+        {
+            return;
+        }
+
+        foreach (var drive in new[] { Path.Combine(prefix.Folder, "pfx", "drive_c"), Path.Combine(prefix.Folder, "drive_c") })
+        {
+            var users = Path.Combine(drive, "users");
+            // Links are never followed, also the ones on the way there.
+            if (!IsItself(users))
+            {
+                continue;
+            }
+
+            foreach (var person in Folders(users).Where(path => !Path.GetFileName(path).Equals("Public", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (prefix.IsOwn)
+                {
+                    found.Add(new SaveFolder(person, true));
+                    continue;
+                }
+
+                var local = Path.Combine(person, "AppData", "Local");
+                string[] usual =
+                [
+                    Path.Combine(person, "Documents"), Path.Combine(person, "Documents", "My Games"), Path.Combine(person, "Saved Games"),
+                    local, Path.Combine(person, "AppData", "LocalLow"), Path.Combine(person, "AppData", "Roaming"),
+                ];
+                AddNamed(found, usual.Where(IsItself), names);
+            }
+        }
+    }
+
+    private bool IsItself(string folder) => Real(folder) is { } real && RealPath.Comparer.Equals(real, folder);
+
+    private void AddNamed(List<SaveFolder> found, IEnumerable<string> roots, HashSet<string> names)
+    {
         if (names.Count == 0)
         {
             return;
         }
 
-        bool IsNamed(string folder) => names.Contains(GameTitle.Simplify(Path.GetFileName(folder)));
-        foreach (var root in user.Shared.Select(Real).OfType<string>())
+        foreach (var root in roots)
         {
             foreach (var child in Folders(root))
             {
-                found.AddRange((IsNamed(child) ? [child] : Folders(child).Where(IsNamed)).Select(path => new SaveFolder(path, false)));
+                found.AddRange((IsNamed(child, names) ? [child] : Folders(child).Where(folder => IsNamed(folder, names)))
+                    .Select(path => new SaveFolder(path, false)));
             }
         }
+    }
 
+    private static bool IsNamed(string folder, HashSet<string> names) => names.Contains(GameTitle.Simplify(Path.GetFileName(folder)));
+
+    private void AddShared(List<SaveFolder> found, HashSet<string> names)
+    {
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        AddNamed(found, user.Shared.Select(Real).OfType<string>(), names);
         if (user.Home is not null && Real(user.Home) is { } home)
         {
             found.AddRange(Folders(home)
-                .Where(folder => Path.GetFileName(folder).StartsWith('.') && IsNamed(folder))
+                .Where(folder => Path.GetFileName(folder).StartsWith('.') && IsNamed(folder, names))
                 .Select(path => new SaveFolder(path, false)));
         }
     }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace GameSphere_desktop.Sync;
@@ -10,14 +11,29 @@ public enum SiteGameStatus { Playing, Finished, Paused, Backlog, Completed, Aban
 [JsonConverter(typeof(JsonStringEnumConverter<SiteCardColor>))]
 public enum SiteCardColor { Sea, Green, Red, Slate, Orange, Pink }
 
-[JsonConverter(typeof(JsonStringEnumConverter<SitePlayTimeSource>))]
-public enum SitePlayTimeSource { Manual, File, Steam, Pc }
+[JsonConverter(typeof(SitePlayTimeSourceConverter))]
+public enum SitePlayTimeSource { Manual, File, Steam, Pc, Epic, Other }
 
 [JsonConverter(typeof(JsonStringEnumConverter<AchievementDifficulty>))]
 public enum AchievementDifficulty { Easy, Medium, Hard, Epic, Legendary, Unique, GodGamer }
 
 [JsonConverter(typeof(JsonStringEnumConverter<AchievementState>))]
 public enum AchievementState { Locked, InProgress, Done }
+
+/// <summary>A source that a newer site sends does not stop the app from reading it.</summary>
+internal sealed class SitePlayTimeSourceConverter : JsonConverter<SitePlayTimeSource>
+{
+    public override SitePlayTimeSource Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var name = reader.GetString();
+        return Enum.GetValues<SitePlayTimeSource>().Where(source => source.ToString().Equals(name, StringComparison.OrdinalIgnoreCase))
+            .Append(SitePlayTimeSource.Other)
+            .First();
+    }
+
+    public override void Write(Utf8JsonWriter writer, SitePlayTimeSource value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
+}
 
 public sealed record SiteAccount(string FirstName, string? LastName);
 

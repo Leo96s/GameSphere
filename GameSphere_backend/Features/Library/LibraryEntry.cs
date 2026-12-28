@@ -1,4 +1,6 @@
 using GameSphere_backend.Features.Catalog;
+using GameSphere_backend.Features.PlaySessions;
+using GameSphere_backend.Features.StoreHours;
 using GameSphere_backend.Models.BackendModels;
 
 namespace GameSphere_backend.Features.Library;
@@ -75,6 +77,8 @@ public sealed class LibraryEntry
 
     public List<PlayTimeRecord> PlayTimes { get; set; } = [];
 
+    private bool HasTypedTime => PlayTimes.Any(record => record.Source is PlayTimeSource.Manual or PlayTimeSource.File);
+
     /// <summary>A game added by an import, with the details of the catalogue when it is known there.</summary>
     public static LibraryEntry FromCatalog(int userId, string title, CatalogGameDetails? known, int? steamAppId, DateTime now) => new()
     {
@@ -90,15 +94,127 @@ public sealed class LibraryEntry
         UpdatedAt = now,
     };
 
-    /// <summary>The hours of Steam, which the hours of the app follow when they count the same time.</summary>
+    /// <summary>
+    /// The hours of Steam, which the hours of the app follow when they count the same time. Without typed hours,
+    /// they also follow from the first time that Steam has more.
+    /// </summary>
     public void SetSteamTime(int minutes, DateTime now)
     {
         SetPlayTime(PlayTimeSource.Steam, minutes, now);
         // They only go up, and never past what a source can hold.
         var total = Math.Min(minutes, PlayTimeRecord.MaxMinutes);
-        if (PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Pc) is { FollowsSteam: true } app && app.Minutes < total)
+        if (Find(PlayTimeSource.Pc) is { } app && app.Minutes < total && (app.FollowsSteam || !HasTypedTime))
+        {
+            AnchorAppTime(total, now, now).FollowsSteam = true;
+        }
+
+        if (SelectedPlayTimeSource == PlayTimeSource.Epic && Find(PlayTimeSource.Steam)!.Minutes > (Find(PlayTimeSource.Epic)?.Minutes ?? 0))
+        {
+            SelectedPlayTimeSource = PlayTimeSource.Steam;
+        }
+    }
+
+    /// <summary>
+    /// The total that a store knows. It only raises the hours, is never added to them and does not replace
+    /// hours that the person typed.
+    /// </summary>
+    public void RaiseToStoreTime(HoursStore store, int minutes, DateTime now)
+    {
+        var total = Math.Min(minutes, PlayTimeRecord.MaxMinutes);
+        if (total == 0)
+        {
+            return;
+        }
+
+        var isEpic = store == HoursStore.Epic;
+        if (isEpic && (Find(PlayTimeSource.Epic)?.Minutes ?? -1) < total)
+        {
+            SetPlayTime(PlayTimeSource.Epic, total, now);
+        }
+
+        var isTyped = HasTypedTime;
+        if (!isTyped && Find(PlayTimeSource.Pc) is { } app && app.Minutes < total)
         {
             AnchorAppTime(total, now, now);
+            app.FollowsEpic |= isEpic;
+        }
+
+        if (SelectedPlayTimeSource is PlayTimeSource.Manual or PlayTimeSource.File
+            || (isTyped && SelectedPlayTimeSource == PlayTimeSource.Pc)
+            || (SelectedPlayTimeSource is { } selected && Find(selected)?.Minutes >= total))
+        {
+            return;
+        }
+
+        // With typed hours, a chosen platform only gives way to another platform.
+        if (!isTyped && Find(PlayTimeSource.Pc)?.Minutes >= total)
+        {
+            SelectedPlayTimeSource = PlayTimeSource.Pc;
+        }
+        else if (isEpic)
+        {
+            SelectedPlayTimeSource = PlayTimeSource.Epic;
+        }
+        else if (!isTyped)
+        {
+            AnchorAppTime(total, now, now);
+            SelectedPlayTimeSource = PlayTimeSource.Pc;
+        }
+    }
+
+    /// <summary>Removes the hours of Epic, and from the app those that came with them.</summary>
+    public void RemoveEpicTime(IReadOnlyList<PlaySession> sessions, DateTime now)
+    {
+        PlayTimes.RemoveAll(record => record.Source == PlayTimeSource.Epic);
+        if (PlayTimes.FirstOrDefault(record => record.FollowsEpic) is { } app)
+        {
+            app.FollowsEpic = false;
+            KeepOnlySessions(app, sessions, now);
+            FollowRemainingStore(app, PlayTimeSource.Steam, app.FollowsSteam, now);
+        }
+
+        SelectLatestIfGone();
+    }
+
+    /// <summary>The hours of the app that came from a store leave with it. What the sessions saw stays.</summary>
+    public void KeepOnlySessions(PlayTimeRecord app, IReadOnlyList<PlaySession> sessions, DateTime now)
+    {
+        if (sessions.Count == 0)
+        {
+            PlayTimes.Remove(app);
+            return;
+        }
+
+        // It goes on following Steam, so the hours come back if Steam is linked again.
+        AnchorAppTime(0, null, now);
+        SetPlayTime(PlayTimeSource.Pc, AppHours.Total(0, null, sessions), now);
+    }
+
+    /// <summary>
+    /// After a store left, the hours of the app count again with those of the other one, and follow it from then on.
+    /// With typed hours, only if they already followed it.
+    /// </summary>
+    public void FollowRemainingStore(PlayTimeRecord app, PlayTimeSource store, bool followed, DateTime now)
+    {
+        if (!PlayTimes.Contains(app) || Find(store) is not { } record || (!followed && HasTypedTime))
+        {
+            return;
+        }
+
+        app.FollowsSteam |= store == PlayTimeSource.Steam;
+        app.FollowsEpic |= store == PlayTimeSource.Epic;
+        if (app.Minutes < record.Minutes)
+        {
+            AnchorAppTime(record.Minutes, now, now);
+        }
+    }
+
+    /// <summary>After a source was removed, another one counts.</summary>
+    public void SelectLatestIfGone()
+    {
+        if (PlayTimes.All(record => record.Source != SelectedPlayTimeSource))
+        {
+            SelectedPlayTimeSource = PlayTimes.MaxBy(record => record.RecordedAt)?.Source;
         }
     }
 
@@ -111,19 +227,21 @@ public sealed class LibraryEntry
         return app;
     }
 
-    /// <summary>Hours that the person typed or chose are the new start of the app, if it has hours, and end its link to Steam.</summary>
+    /// <summary>Hours that the person typed or chose are the new start of the app, if it has hours, and end its link to the stores.</summary>
     public void FollowTypedTime(int minutes, DateTime now)
     {
         if (PlayTimes.Any(record => record.Source == PlayTimeSource.Pc))
         {
-            AnchorAppTime(minutes, now, now).FollowsSteam = false;
+            var app = AnchorAppTime(minutes, now, now);
+            app.FollowsSteam = false;
+            app.FollowsEpic = false;
         }
     }
 
     /// <summary>Replaces the hours of one source. Needs <see cref="PlayTimes"/> loaded.</summary>
     public PlayTimeRecord SetPlayTime(PlayTimeSource source, int minutes, DateTime now)
     {
-        var record = PlayTimes.FirstOrDefault(candidate => candidate.Source == source);
+        var record = Find(source);
         if (record is null)
         {
             record = new PlayTimeRecord { Source = source };
@@ -134,4 +252,6 @@ public sealed class LibraryEntry
         record.RecordedAt = now;
         return record;
     }
+
+    private PlayTimeRecord? Find(PlayTimeSource source) => PlayTimes.FirstOrDefault(record => record.Source == source);
 }

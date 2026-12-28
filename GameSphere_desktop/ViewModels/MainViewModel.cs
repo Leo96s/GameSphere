@@ -41,15 +41,23 @@ public sealed class MainViewModel : ObservableObject
         FirstImport = new FirstImportViewModel(session, texts, desktop, doubts, AfterStop, OpenLibrary, ShowValidate);
         Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog, ShowValidate);
         Preferences = new PreferencesViewModel(
-            session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false), ShowValidate);
+            session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false), ShowValidate, ShowEpicGames);
         Preferences.PropertyChanged += ShowUnlinkError;
         Account = new AccountViewModel(session, texts, Announcer, AskToUnlink);
         Achievements = new AchievementsViewModel(session, texts, OpenLibrary);
+        EpicGames = new EpicGamesViewModel(session, texts, Announcer, ShowPreferences, OpenLibrary);
         Validate = new ValidateViewModel(session, texts, desktop, Announcer, doubts, OpenLibrary);
         TogglePauseCommand = new Command(TogglePause);
         ChooseSavesCommand = new Command(ChooseSaves);
         ConfirmDialogCommand = new AsyncCommand(ConfirmDialogAsync);
-        CancelDialogCommand = new Command(() => Dialog = null);
+        CancelDialogCommand = new Command(() =>
+        {
+            // Not while it is being done: it would still happen.
+            if (Dialog is not { IsBusy: true })
+            {
+                Dialog = null;
+            }
+        });
         // Choosing the section that is already marked changes nothing by itself.
         ShowLibraryCommand = new Command(() =>
         {
@@ -90,6 +98,11 @@ public sealed class MainViewModel : ObservableObject
     public AchievementsViewModel Achievements { get; }
 
     public ValidateViewModel Validate { get; }
+
+    public EpicGamesViewModel EpicGames { get; }
+
+    /// <summary>What the question tried did not work, and it is still there.</summary>
+    public event Action? DialogFailed;
 
     public AsyncCommand ConfirmDialogCommand { get; }
 
@@ -162,7 +175,8 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    public bool ShowsTabs => Screen == Library || Screen == Achievements || Screen == Preferences || Screen == Validate;
+    public bool ShowsTabs =>
+        Screen == Library || Screen == Achievements || Screen == Preferences || Screen == Validate || Screen == EpicGames;
 
     public bool IsLibrary
     {
@@ -191,12 +205,13 @@ public sealed class MainViewModel : ObservableObject
 
     public bool IsPreferences
     {
-        get => Screen == Preferences;
+        // Choosing Epic games is part of the preferences.
+        get => Screen == Preferences || Screen == EpicGames;
         set
         {
-            if (value)
+            if (value && Screen != EpicGames)
             {
-                Screen = Preferences;
+                ShowPreferences();
             }
         }
     }
@@ -247,6 +262,18 @@ public sealed class MainViewModel : ObservableObject
     public void ComeBack() => _session.Library.RefreshIfOld();
 
     public void ShowValidate() => Screen = Validate;
+
+    public void ShowEpicGames()
+    {
+        Screen = EpicGames;
+        _ = EpicGames.OpenAsync();
+    }
+
+    private void ShowPreferences()
+    {
+        Screen = Preferences;
+        _ = _session.Stores.LookForSessionAsync();
+    }
 
     // From any screen. When it cannot be done, the reason shows in the preferences.
     private void AskToUnlink() => Preferences.UnlinkCommand.Execute(null);
@@ -369,10 +396,26 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task ConfirmDialogAsync()
     {
-        if (Dialog is { } dialog)
+        if (Dialog is not { IsBusy: false } dialog)
+        {
+            return;
+        }
+
+        if (dialog.Attempt is null)
         {
             Dialog = null;
             await dialog.RunAsync();
+        }
+        else if (await dialog.TryAsync())
+        {
+            if (Dialog == dialog)
+            {
+                Dialog = null;
+            }
+        }
+        else if (Dialog == dialog)
+        {
+            DialogFailed?.Invoke();
         }
     }
 
