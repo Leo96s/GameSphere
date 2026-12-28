@@ -156,6 +156,8 @@ internal static class BackgroundScreens
         Func<IReadOnlyList<LocalGame>, IReadOnlyList<LocalGame>>? change = null)
     {
         var desk = await BackgroundScene.OpenAsync(Texts.Shared, change);
+        // Until it is read, the page of a game of this PC does not know the way back to the game.
+        await TestDesk.Until(() => desk.Session.Library.Library is not null);
         if (then is not null)
         {
             await then(desk);
@@ -164,11 +166,10 @@ internal static class BackgroundScreens
         return desk;
     }
 
-    private static Task<TestDesk> SelectAsync(string title) => SceneAsync(async desk =>
+    private static Task<TestDesk> SelectAsync(string title) => SceneAsync(desk =>
     {
-        // Until it is read, the page does not know the way back to the game.
-        await TestDesk.Until(() => desk.Session.Library.Library is not null);
         desk.Select(title);
+        return Task.CompletedTask;
     });
 
     private static void Ask(TestDesk desk, string title)

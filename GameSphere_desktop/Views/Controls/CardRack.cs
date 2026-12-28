@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using GameSphere_desktop.ViewModels;
 
 namespace GameSphere_desktop.Views.Controls;
@@ -47,5 +50,30 @@ public sealed class CardRack : ItemsControl
         }
     }
 
-    private void MakeRows() => ItemsSource = (Cards ?? []).Chunk(_columns).Select(cards => new CardRow(cards, _columns)).ToList();
+    private void MakeRows()
+    {
+        // Known before, because the cards of now leave with their rows.
+        var card = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Button focused && this.IsVisualAncestorOf(focused)
+            ? focused.DataContext as LibraryCardViewModel
+            : null;
+        ItemsSource = (Cards ?? []).Chunk(_columns).Select(cards => new CardRow(cards, _columns)).ToList();
+        if (card is not null)
+        {
+            // The card is made again, so the keyboard goes to the new one, after the layout.
+            Dispatcher.UIThread.Post(() => GiveBack(card), DispatcherPriority.Loaded);
+        }
+    }
+
+    private void GiveBack(LibraryCardViewModel card)
+    {
+        // The person may have gone somewhere else meanwhile.
+        if (TopLevel.GetTopLevel(this)?.FocusManager is not { } manager
+            || manager.GetFocusedElement() is Visual { IsEffectivelyVisible: true } now && now.IsAttachedToVisualTree())
+        {
+            return;
+        }
+
+        var cards = this.GetVisualDescendants().OfType<Button>().Where(button => button.DataContext is LibraryCardViewModel).ToList();
+        (cards.FirstOrDefault(button => button.DataContext == card) ?? cards.FirstOrDefault())?.Focus(NavigationMethod.Tab);
+    }
 }

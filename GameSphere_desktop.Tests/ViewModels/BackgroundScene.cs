@@ -77,10 +77,14 @@ internal static class BackgroundScene
     public static async Task CloseGamesAsync(this TestDesk desk)
     {
         desk.Programs.Running = [];
-        for (var i = 0; i < 4; i++)
+        // The loop of the app can end a look that began before the game closed, which opens it again.
+        for (var tries = 0; tries == 0 || (tries < 5 && desk.Session.Background.Playing.Count > 0); tries++)
         {
-            desk.Clock.Advance(TimeSpan.FromSeconds(5));
-            await desk.Session.Background.TickAsync();
+            for (var i = 0; i < 4; i++)
+            {
+                desk.Clock.Advance(TimeSpan.FromSeconds(5));
+                await desk.Session.Background.TickAsync();
+            }
         }
 
         // The loop of the app looks too, and what it tells is posted to the window.
