@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.EpicGamesView" x:DataType="vm:EpicGamesViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Classes="foot" IsVisible="{Binding ShowsList}">
+      <DockPanel>
+        <WrapPanel Classes="footButtons">
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconPlus}" Content="{Binding JoinText}" Command="{Binding JoinCommand}"
+                  IsVisible="{Binding !HasError}" />
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconRefresh}" Content="{Binding JoinText}" Command="{Binding JoinCommand}"
+                  IsVisible="{Binding HasError}" />
+        </WrapPanel>
+        <Panel VerticalAlignment="Center" Margin="0,0,12,0">
+          <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" AutomationProperties.LiveSetting="Assertive" />
+          <TextBlock Classes="hint" Text="{Binding Status}" IsVisible="{Binding !HasError}" AutomationProperties.LiveSetting="Polite" />
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Classes="page" MaxWidth="900">
+        <Button Name="back" Classes="ghost" c:Look.Icon="{StaticResource IconLeft}" Content="{l:Text BackToPreferences}" Command="{Binding BackCommand}" />
+
+        <StackPanel Spacing="8" IsVisible="{Binding ShowsHead}">
+          <TextBlock Classes="h1" Text="{l:Text EpicGamesTitle}" />
+          <TextBlock Classes="body" Text="{l:Text EpicGamesBody}" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsLoading}">
+          <c:ReadingCells HorizontalAlignment="Left" />
+          <TextBlock Classes="hint" Text="{l:Text EpicGamesReading}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsEmpty}">
+          <TextBlock Classes="h1" Text="{l:Text EpicGamesEmptyTitle}" />
+          <TextBlock Classes="body" Text="{l:Text EpicGamesEmptyBody}" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding HasFailed}">
+          <TextBlock Classes="h1" Text="{Binding FailedTitle}" />
+          <TextBlock Classes="body" Text="{Binding FailedBody}" />
+          <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+        </StackPanel>
+
+        <Border Classes="note" IsVisible="{Binding HasNameless}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Data="{StaticResource IconInfo}" />
+            <TextBlock Text="{Binding NamelessText}" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
+
+        <Button Classes="sm" Content="{Binding PickAllText}" Command="{Binding PickAllCommand}" IsVisible="{Binding ShowsPickAll}" />
+
+        <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding ShowsList}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:EpicRow">
+              <Border Classes="line" Padding="0,8">
+                <StackPanel Spacing="8">
+                  <DockPanel HorizontalSpacing="12">
+                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" MinWidth="32" MinHeight="44"
+                              AutomationProperties.Name="{Binding PickName}" />
+                    <TextBlock DockPanel.Dock="Right" Classes="strong" Text="{Binding Time}" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Classes="strong" Text="{Binding Title}" />
+                      <TextBlock Classes="hint" Text="{Binding Reason}" IsVisible="{Binding HasReason}" />
+                    </StackPanel>
+                  </DockPanel>
+                  <v:DoubtOptionsView DataContext="{Binding Doubt}" IsVisible="{Binding $parent[StackPanel].((vm:EpicRow)DataContext).HasDoubt}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

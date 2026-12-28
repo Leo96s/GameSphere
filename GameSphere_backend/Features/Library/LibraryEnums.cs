@@ -34,6 +34,7 @@ public enum PlayTimeSource
     [JsonStringEnumMemberName("file")] File,
     [JsonStringEnumMemberName("steam")] Steam,
     [JsonStringEnumMemberName("pc")] Pc,
+    [JsonStringEnumMemberName("epic")] Epic,
 }
 
 public enum LibrarySort

@@ -102,6 +102,9 @@ public sealed class BackgroundWork : IDisposable
     /// <summary>The server accepted a session or a save.</summary>
     public event Action? Delivered;
 
+    /// <summary>A game was closed, after its session was queued.</summary>
+    public event Action<Guid>? Closed;
+
     public bool IsPaused => _isPaused;
 
     /// <summary>Ends when the files of the games that opened are noted.</summary>
@@ -290,6 +293,11 @@ public sealed class BackgroundWork : IDisposable
         if (isChanged)
         {
             Notify();
+        }
+
+        foreach (var session in result.Closed)
+        {
+            _onUi(() => Closed?.Invoke(session.Game));
         }
     }
 

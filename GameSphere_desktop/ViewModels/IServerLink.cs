@@ -13,6 +13,9 @@ public interface IServerLink : IDisposable
     /// <summary>What is read of the account, with the key of this PC.</summary>
     ILibrarySite Library { get; }
 
+    /// <summary>The hours of the stores, with the key of this PC.</summary>
+    IStoreSite Stores { get; }
+
     /// <exception cref="ApiException">The code could not be asked for.</exception>
     Task<PairingOutcome> PairAsync(string pcName, Action<PairingCode> show, CancellationToken cancellationToken);
 
@@ -56,6 +59,8 @@ public sealed class ServerLink : IServerLink
     }
 
     public ILibrarySite Library => _api;
+
+    public IStoreSite Stores => _api;
 
     public async Task<bool> LoadKeyAsync() => await _key.LoadAsync() is not null;
 

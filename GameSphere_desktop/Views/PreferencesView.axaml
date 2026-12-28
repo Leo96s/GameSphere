@@ -15,6 +15,42 @@
           </StackPanel>
 
           <StackPanel Spacing="8">
+            <TextBlock Classes="h3" Text="{l:Text StoresTitle}" />
+            <TextBlock Classes="hint" Text="{l:Text StoresHint}" />
+            <Border Classes="line" Padding="0,8">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="Steam" />
+                <DockPanel HorizontalSpacing="6">
+                  <c:Icon DockPanel.Dock="Left" Classes="tiny good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsSteamOk}" VerticalAlignment="Top" />
+                  <c:Icon DockPanel.Dock="Left" Classes="tiny warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsSteamWarn}" VerticalAlignment="Top" />
+                  <TextBlock Classes="hint" Text="{Binding SteamStatus}" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="line" Padding="0,8">
+              <DockPanel HorizontalSpacing="12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Button Classes="sm" Content="{l:Text ChooseGames}" Command="{Binding ChooseEpicGamesCommand}" IsVisible="{Binding ShowsChooseEpic}" />
+                  <Button Classes="sm" Content="{l:Text Disconnect}" Command="{Binding CutEpicCommand}" IsVisible="{Binding ShowsCutEpic}"
+                          AutomationProperties.Name="{l:Text UnlinkEpicName}" />
+                  <Button Classes="sm primary" Content="{l:Text LinkEpic}" Command="{Binding LinkEpicCommand}" IsVisible="{Binding ShowsLinkEpic}"
+                          IsEnabled="{Binding CanLinkEpic}" />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Epic" />
+                  <DockPanel HorizontalSpacing="6">
+                    <c:Icon DockPanel.Dock="Left" Classes="tiny good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsEpicOk}" VerticalAlignment="Top" />
+                    <c:Icon DockPanel.Dock="Left" Classes="tiny warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsEpicWarn}" VerticalAlignment="Top" />
+                    <TextBlock Classes="hint" Text="{Binding EpicStatus}" AutomationProperties.LiveSetting="Polite" />
+                  </DockPanel>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+            <TextBlock Classes="error" Text="{Binding CutError}" IsVisible="{Binding HasCutError}" AutomationProperties.LiveSetting="Assertive" />
+            <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{Binding UpdateHoursText}" Command="{Binding UpdateHoursCommand}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
             <TextBlock Classes="h3" Text="{l:Text NoticesTitle}" />
             <TextBlock Classes="hint" Text="{l:Text NoticesHint}" />
             <Border Classes="seg">

@@ -260,9 +260,37 @@ public sealed class GameSheetViewModel : ObservableObject
                 SitePlayTimeSource.Manual => TextKey.SourceManual,
                 SitePlayTimeSource.File => TextKey.SourceFile,
                 SitePlayTimeSource.Steam => TextKey.SourceSteam,
-                _ => TextKey.SourcePc,
+                SitePlayTimeSource.Pc => TextKey.SourcePc,
+                SitePlayTimeSource.Epic => TextKey.SourceEpic,
+                _ => TextKey.SourceOther,
             }],
-            SiteTexts.Hours(_texts, found.Minutes), found.Source == game.PlayTime.SelectedSource, _texts.Date(Local(found.RecordedAt))))];
+            SiteTexts.Hours(_texts, found.Minutes), found.Source == game.PlayTime.SelectedSource, Below(found)))];
+
+    private static SitePlayTimeRecord? EpicRecord(SiteGameHours hours) =>
+        hours.Sources.FirstOrDefault(record => record.Source == SitePlayTimeSource.Epic);
+
+    // Where the number comes from, when that is known, and otherwise when it was noted.
+    private string Below(SitePlayTimeRecord record)
+    {
+        if (record.Source == SitePlayTimeSource.Epic && _session.Stores.PartsOf(GameId) is { } parts)
+        {
+            return parts.Heroic > 0
+                ? _texts.With(TextKey.HoursFromBoth, _texts.Duration(parts.Account), _texts.Duration(parts.Heroic))
+                : _texts.With(TextKey.HoursFromAccount, _texts.Duration(parts.Account));
+        }
+
+        return _texts.Date(Local(record.RecordedAt));
+    }
+
+    public string HoursHint => _texts[Game is { } game && EpicRecord(game.PlayTime) is not null
+        ? TextKey.HoursFromStore
+        : TextKey.HoursNeverAdded];
+
+    public bool HasCaughtUp => _session.Stores.CaughtUp.ContainsKey(GameId);
+
+    public string CaughtUpText => _session.Stores.CaughtUp.TryGetValue(GameId, out var minutes)
+        ? _texts.With(TextKey.HoursCaughtUp, _texts.Duration(minutes))
+        : string.Empty;
 
     public bool HasHours => Game?.PlayTime.Sources.Count > 0;
 

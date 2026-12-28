@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Storage;
+using GameSphere_desktop.Stores;
 
 namespace GameSphere_desktop.Sync;
 
@@ -23,6 +24,7 @@ public sealed class LocalState
     private readonly string _path;
     private AppSettings _settings = AppSettings.Default;
     private IReadOnlyList<LocalGame> _games = [];
+    private StoreState? _stores;
 
     /// <summary>Reads the saved state. A corrupted one is set aside as <c>state.json.bad</c>.</summary>
     public LocalState(DataFolder folder, IErrorLog log)
@@ -37,13 +39,14 @@ public sealed class LocalState
         {
             var saved = JsonSerializer.Deserialize<StateFile>(File.ReadAllBytes(_path), Format);
             if (saved is not { Version: Version, Settings: { } settings, Games: { } games } || settings.Address is null || settings.Folders is null
-                || settings.Folders.Contains(null!) || games.Any(game => !IsWhole(game)))
+                || settings.Folders.Contains(null!) || games.Any(game => !IsWhole(game)) || saved.Stores?.IsWhole() == false)
             {
                 throw new JsonException("The state has missing values.");
             }
 
             _settings = settings;
             _games = [.. games.Select(game => game.Migrated())];
+            _stores = saved.Stores;
         }
         catch (JsonException exception)
         {
@@ -82,6 +85,37 @@ public sealed class LocalState
         }
     }
 
+    /// <summary>What is kept about the hours of the stores.</summary>
+    public StoreState Stores
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _stores ?? StoreState.None;
+            }
+        }
+    }
+
+    internal void UpdateStores(Func<StoreState, StoreState> change)
+    {
+        lock (_gate)
+        {
+            _stores = change(_stores ?? StoreState.None);
+        }
+    }
+
+    /// <returns>False when there was nothing to forget.</returns>
+    internal bool ForgetStores()
+    {
+        lock (_gate)
+        {
+            var had = _stores is not null;
+            _stores = null;
+            return had;
+        }
+    }
+
     public void Save()
     {
         lock (_saving)
@@ -89,7 +123,7 @@ public sealed class LocalState
             StateFile file;
             lock (_gate)
             {
-                file = new StateFile(Version, _settings, _games);
+                file = new StateFile(Version, _settings, _games, _stores);
             }
 
             AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(file, Format));
@@ -136,7 +170,8 @@ public sealed class LocalState
         game is { Title: not null, Path: not null, Candidates: not null } && game.Id != Guid.Empty
         && game.Candidates.All(candidate => candidate is { Title: not null })
         && game.SaveChoice is null or { Kind: SaveChoiceKind.None } or { Path: not null }
-        && (game.SaveQuestion?.All(candidate => candidate is { Path: not null }) ?? true);
+        && (game.SaveQuestion?.All(candidate => candidate is { Path: not null }) ?? true)
+        && game.Heroic is null or { AppName: not null };
 
-    private sealed record StateFile(int Version, AppSettings? Settings, IReadOnlyList<LocalGame>? Games);
+    private sealed record StateFile(int Version, AppSettings? Settings, IReadOnlyList<LocalGame>? Games, StoreState? Stores = null);
 }

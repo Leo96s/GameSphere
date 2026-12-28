@@ -1,0 +1,851 @@
+using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Storage;
+using GameSphere_desktop.Sync;
+
+namespace GameSphere_desktop.Stores;
+
+public enum EpicLinkResult
+{
+    Linked,
+    SessionMissing,
+    SessionExpired,
+    Unavailable,
+    /// <summary>The PC stopped being linked meanwhile.</summary>
+    Cancelled,
+}
+
+/// <summary>A game of the Epic account that can be brought to the library.</summary>
+/// <param name="Minutes">What the site would get for it.</param>
+/// <param name="IsInLibrary">Its hours are not for this list to change.</param>
+/// <param name="CountedFrom">Where the hours of the one in the library come from.</param>
+public sealed record EpicOffer(string AppName, string Title, int Minutes, bool IsInLibrary, SitePlayTimeSource? CountedFrom);
+
+/// <param name="Failure">Why there is no list.</param>
+/// <param name="Nameless">The games left out because nobody gave their name.</param>
+public sealed record EpicOffers(EpicFailure Failure, IReadOnlyList<EpicOffer> Games, int Nameless);
+
+/// <param name="IsDecided">The person said which game it is, or that only the name counts.</param>
+public sealed record EpicPick(string AppName, string Title, int Minutes, bool IsDecided = false, int? CatalogId = null);
+
+/// <summary>A name that can be more than one game of the catalogue.</summary>
+public sealed record EpicDoubt(string AppName, IReadOnlyList<CatalogMatch> Candidates);
+
+/// <param name="Added">How many went into the library.</param>
+public sealed record EpicBrought(int Added, IReadOnlyList<EpicDoubt> Doubts, ApiFailure? Failure = null)
+{
+    /// <summary>The games that this call added to the library.</summary>
+    public IReadOnlyList<string> Apps { get; init; } = [];
+
+    /// <summary>The picked games that were already there, or that are the same as another one.</summary>
+    public IReadOnlyList<string> AlreadyThere { get; init; } = [];
+}
+
+/// <summary>
+/// Catches up the hours of the stores: asks the site to read Steam, reads Epic when the person linked it, and sends the
+/// totals of the games. Used in the thread of the window, where <see cref="Changed"/> runs.
+/// </summary>
+public sealed class StoreHoursSync
+{
+    private const string Epic = "epic";
+    private const string Heroic = "heroic";
+    private const string GameNotFound = "game_not_found";
+    // The most that the server accepts.
+    private const int MaxMinutes = 6_000_000;
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(10);
+    private readonly Func<IStoreSite> _site;
+    private readonly HeroicSession _heroic;
+    private readonly EpicPlayTimeClient _epic;
+    private readonly LocalState _state;
+    private readonly TimeProvider _clock;
+    private readonly IErrorLog _log;
+    private readonly Action<CancellationToken> _refused;
+    private readonly Func<IReadOnlyList<SiteGame>?> _listed;
+    private readonly Func<IReadOnlySet<Guid>> _busyHere;
+    private readonly Action _siteChanged;
+    private readonly Action<Action> _onUi;
+    // One run, unlinking or bringing of games at a time, so that nothing sends what another just took out.
+    private readonly SemaphoreSlim _turn = new(1);
+    private readonly HashSet<Guid> _played = [];
+    // Since the app opened. The others go again, also when unchanged, because the site can have lost them.
+    private readonly HashSet<(int GameId, string Store)> _sentHere = [];
+    private readonly Dictionary<int, (int Account, int Heroic)> _parts = [];
+    private readonly Dictionary<int, int> _caughtUp = [];
+    // Sent to import when the site did not have them, with no sure answer yet: it may have added them.
+    private readonly HashSet<string> _unanswered = [];
+    private bool _hasFailed;
+    private CancellationToken _link = new(canceled: true);
+    // One timer for the reading that waits for its time.
+    private ITimer? _later;
+    private bool _isLater;
+    private bool _isAsked;
+    private int _runs;
+
+    internal StoreHoursSync(
+        Func<IStoreSite> site, HeroicSession heroic, EpicPlayTimeClient epic, LocalState state, TimeProvider clock, IErrorLog log,
+        Action<CancellationToken> refused, Func<IReadOnlyList<SiteGame>?> listed, Func<IReadOnlySet<Guid>> busyHere,
+        Action siteChanged, Action<Action> onUi)
+    {
+        (_site, _heroic, _epic, _state, _clock, _log) = (site, heroic, epic, state, clock, log);
+        (_refused, _listed, _busyHere, _siteChanged, _onUi) = (refused, listed, busyHere, siteChanged, onUi);
+    }
+
+    public event Action? Changed;
+
+    public StoreState State => _state.Stores;
+
+    public bool IsReading => _runs > 0;
+
+    /// <summary>There is a session of Heroic. Only the existence of its file was looked at.</summary>
+    public bool HasSession { get; private set; }
+
+    /// <summary>What a later reading found that was played without the app, by game. Only while the app runs.</summary>
+    public IReadOnlyDictionary<int, int> CaughtUp => _caughtUp;
+
+    /// <summary>The last reading did not get all it wanted.</summary>
+    public bool HasFailed => _hasFailed || State.EpicFailure != EpicFailure.None
+        || State.Steam is SteamReading.Private or SteamReading.Unavailable or SteamReading.Offline;
+
+    /// <summary>The Epic total and the time of Heroic in the last total of a game. Null when not read yet.</summary>
+    public (int Account, int Heroic)? PartsOf(int gameId) => _parts.TryGetValue(gameId, out var parts) ? parts : null;
+
+    /// <summary>The PC is linked until <paramref name="link"/> is cancelled.</summary>
+    internal void Activate(CancellationToken link)
+    {
+        _link = link;
+        _ = LookForSessionAsync();
+        Request();
+    }
+
+    /// <summary>Forgets the account. The state is cleared by who calls.</summary>
+    internal void Forget()
+    {
+        StopWaiting();
+        _isAsked = false;
+        _played.Clear();
+        _sentHere.Clear();
+        _parts.Clear();
+        _caughtUp.Clear();
+        _unanswered.Clear();
+        _hasFailed = false;
+    }
+
+    internal void Played(Guid game) => _played.Add(game);
+
+    public async Task LookForSessionAsync()
+    {
+        var found = await Task.Run(_heroic.Exists);
+        if (found != HasSession)
+        {
+            HasSession = found;
+            Notify();
+        }
+    }
+
+    /// <summary>Reads now, or when 10 minutes passed since the last reading.</summary>
+    public void Request() => _ = UpdateAsync();
+
+    /// <returns>False when it is too soon, and then it reads later.</returns>
+    public Task<bool> UpdateAsync()
+    {
+        var link = _link;
+        if (link.IsCancellationRequested)
+        {
+            return Task.FromResult(true);
+        }
+
+        if (IsReading)
+        {
+            _isAsked = true;
+            return Task.FromResult(true);
+        }
+
+        var now = _clock.GetUtcNow();
+        // A time still to come is of a clock that was put back.
+        if (State.AskedAt is { } asked && asked <= now && asked + Interval - now is var wait && wait > TimeSpan.Zero)
+        {
+            Later(wait);
+            return Task.FromResult(false);
+        }
+
+        return RunNowAsync(link, totals: null);
+    }
+
+    /// <summary>Only after the person confirmed: from here on the session is read.</summary>
+    public async Task<EpicLinkResult> LinkEpicAsync()
+    {
+        var link = _link;
+        if (link.IsCancellationRequested)
+        {
+            return EpicLinkResult.Cancelled;
+        }
+
+        var (totals, failure) = await ReadEpicAsync(link);
+        if (link.IsCancellationRequested)
+        {
+            return EpicLinkResult.Cancelled;
+        }
+
+        if (totals is null)
+        {
+            return failure switch
+            {
+                EpicFailure.SessionMissing => EpicLinkResult.SessionMissing,
+                EpicFailure.SessionExpired => EpicLinkResult.SessionExpired,
+                _ => EpicLinkResult.Unavailable,
+            };
+        }
+
+        _state.UpdateStores(state => state with { IsEpicLinked = true, EpicFailure = EpicFailure.None });
+        await SaveAsync();
+        // At once, whenever the last one was.
+        await RunNowAsync(link, totals);
+        return link.IsCancellationRequested ? EpicLinkResult.Cancelled : EpicLinkResult.Linked;
+    }
+
+    /// <returns>What stopped it, and then nothing changed. Null when it was done.</returns>
+    public async Task<ApiFailure?> UnlinkEpicAsync()
+    {
+        var link = _link;
+        try
+        {
+            await _turn.WaitAsync(link);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+
+        try
+        {
+            await Task.Run(() => _site().RemoveEpicHoursAsync(link), link);
+            if (link.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            // With all the totals forgotten, the reading below sends the Epic games with the time of Heroic.
+            _state.UpdateStores(state => state with
+            {
+                IsEpicLinked = false, EpicReadAt = null, EpicFailure = EpicFailure.None, Sent = [],
+            });
+            _sentHere.Clear();
+            _parts.Clear();
+            _caughtUp.Clear();
+            _unanswered.Clear();
+            await SaveAsync();
+            _siteChanged();
+            // At once and without waiting for it, so that no game stays without the time of Heroic. It starts after this turn.
+            _ = RunNowAsync(link, totals: null);
+            return null;
+        }
+        catch (OperationCanceledException) when (link.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (ApiException exception)
+        {
+            _log.Write("Stores.Unlink", exception);
+            if (exception.Kind == ApiFailure.Unauthorized)
+            {
+                _refused(link);
+            }
+
+            return exception.Kind;
+        }
+        finally
+        {
+            _turn.Release();
+            Notify();
+        }
+    }
+
+    /// <summary>The games of the Epic account with hours and a name, the longest first. Only with Epic linked.</summary>
+    public async Task<EpicOffers> OffersAsync()
+    {
+        var link = _link;
+        if (link.IsCancellationRequested || !State.IsEpicLinked)
+        {
+            return new EpicOffers(EpicFailure.Unavailable, [], 0);
+        }
+
+        var (totals, failure) = await ReadEpicAsync(link);
+        if (totals is null || link.IsCancellationRequested)
+        {
+            return new EpicOffers(failure, [], 0);
+        }
+
+        var (names, times) = await Task.Run(() => (_heroic.EpicNames(), _heroic.Times()));
+        var listed = _listed();
+        var byId = listed?.ToDictionary(game => game.Id);
+        var byTitle = new Dictionary<string, SiteGame>();
+        foreach (var game in listed ?? [])
+        {
+            if (GameTitle.Key(game.Title, isProgram: false) is { } key)
+            {
+                byTitle.TryAdd(key, game);
+            }
+        }
+
+        var known = Known().Where(game => game.Runner == HeroicRunner.Legendary && (byId is null || byId.ContainsKey(game.GameId)))
+            .GroupBy(game => game.App).ToDictionary(group => group.Key, group => group.First().GameId);
+        var localTitles = _state.Games.Where(game => game.Status == LocalGameStatus.InLibrary && byId is null)
+            .Select(game => GameTitle.Key(game.Title, game.IsProgram)).OfType<string>().ToHashSet();
+        var offers = new List<EpicOffer>();
+        var nameless = 0;
+        foreach (var (app, minutes) in totals)
+        {
+            if (minutes < 1 || names.Extras.Contains(app))
+            {
+                continue;
+            }
+
+            if (!names.Titles.TryGetValue(app, out var title))
+            {
+                nameless++;
+                continue;
+            }
+
+            var key = GameTitle.Key(title, isProgram: false);
+            var same = known.TryGetValue(app, out var id) ? byId?.GetValueOrDefault(id)
+                : key is null ? null : byTitle.GetValueOrDefault(key);
+            offers.Add(new EpicOffer(
+                app, title, Total(minutes, times.NotSentToEpic.GetValueOrDefault(app)),
+                known.ContainsKey(app) || same is not null || (key is not null && localTitles.Contains(key)),
+                same?.PlayTime.SelectedSource));
+        }
+
+        return new EpicOffers(
+            EpicFailure.None,
+            [.. offers.OrderByDescending(offer => offer.Minutes).ThenBy(offer => offer.Title, StringComparer.CurrentCultureIgnoreCase)],
+            nameless);
+    }
+
+    /// <summary>Adds the picked games to the library, without hours, and then sends their totals as the ones of Epic.</summary>
+    public async Task<EpicBrought> BringAsync(IReadOnlyList<EpicPick> picks)
+    {
+        var link = _link;
+        var apps = new List<string>();
+        var alreadyThere = new List<string>();
+        var doubts = new List<EpicDoubt>();
+        try
+        {
+            await _turn.WaitAsync(link);
+        }
+        catch (OperationCanceledException)
+        {
+            return new EpicBrought(0, []);
+        }
+
+        try
+        {
+            // Unlinking Epic can have had the turn before.
+            if (!State.IsEpicLinked)
+            {
+                return Result();
+            }
+
+            // With the answer that the site did not have it, when that is known.
+            var ready = picks.Where(pick => pick.IsDecided).Select(pick => (Pick: pick, IsAbsent: IsNotListed(pick))).ToList();
+            var found = new List<(EpicPick Pick, int GameId)>();
+            foreach (var group in picks.Where(pick => !pick.IsDecided).Chunk(GameSphereApi.MaxMatched))
+            {
+                var answers = await Task.Run(
+                    () => _site().MatchAsync([.. group.Select(pick => new GameToMatch(pick.Title, null))], link), link);
+                foreach (var (pick, answer) in group.Zip(answers))
+                {
+                    // One that the site already has is left as it is, with its hours, unless it was added from here.
+                    if (answer.GameId is { } id)
+                    {
+                        if (_unanswered.Contains(pick.AppName))
+                        {
+                            found.Add((pick, id));
+                        }
+                        else
+                        {
+                            alreadyThere.Add(pick.AppName);
+                        }
+                    }
+                    else if (answer.Match is null && answer.Candidates.Count > 0)
+                    {
+                        doubts.Add(new EpicDoubt(pick.AppName, answer.Candidates));
+                    }
+                    else
+                    {
+                        ready.Add((pick with { CatalogId = answer.Match?.CatalogId }, IsAbsent: true));
+                    }
+                }
+            }
+
+            await PairAsync(link, found, apps, alreadyThere);
+            foreach (var group in ready.Chunk(GameSphereApi.MaxImported))
+            {
+                if (!State.IsEpicLinked)
+                {
+                    break;
+                }
+
+                var earlier = group.Select(item => item.Pick.AppName).Where(_unanswered.Contains).ToHashSet();
+                var first = group.Where(item => item.IsAbsent && !earlier.Contains(item.Pick.AppName))
+                    .Select(item => item.Pick.AppName).ToList();
+                _unanswered.UnionWith(first);
+                IReadOnlyList<ImportedGame> answers;
+                try
+                {
+                    answers = await Task.Run(
+                        () => _site().ImportAsync(
+                            [.. group.Select(item => new GameToImport(item.Pick.Title, item.Pick.CatalogId, null, null))], link),
+                        link);
+                }
+                catch (ApiException exception)
+                    when (exception.Kind is ApiFailure.Rejected or ApiFailure.Limited or ApiFailure.Unauthorized)
+                {
+                    // The site did nothing this time.
+                    _unanswered.ExceptWith(first);
+                    throw;
+                }
+
+                link.ThrowIfCancellationRequested();
+                var added = new List<(EpicPick Pick, int GameId)>();
+                foreach (var (item, answer) in group.Zip(answers))
+                {
+                    // Not new after a try without an answer: that one had added it.
+                    var isLost = earlier.Contains(item.Pick.AppName);
+                    _unanswered.Remove(item.Pick.AppName);
+                    if (answer.IsNew || isLost)
+                    {
+                        added.Add((item.Pick, answer.GameId));
+                    }
+                    else
+                    {
+                        alreadyThere.Add(item.Pick.AppName);
+                    }
+                }
+
+                await PairAsync(link, added, apps, alreadyThere);
+            }
+
+            return Result();
+        }
+        catch (OperationCanceledException) when (link.IsCancellationRequested)
+        {
+            return Result();
+        }
+        catch (ApiException exception)
+        {
+            if (link.IsCancellationRequested)
+            {
+                return Result();
+            }
+
+            _log.Write("Stores.Bring", exception);
+            if (exception.Kind == ApiFailure.Unauthorized)
+            {
+                _refused(link);
+            }
+            else
+            {
+                _hasFailed = true;
+                Later(Interval);
+            }
+
+            return Result(exception.Kind);
+        }
+        finally
+        {
+            _turn.Release();
+            if (apps.Count > 0)
+            {
+                _siteChanged();
+            }
+
+            Notify();
+        }
+
+        EpicBrought Result(ApiFailure? failure = null) =>
+            new(apps.Count, doubts, failure) { Apps = apps, AlreadyThere = alreadyThere };
+    }
+
+    // A candidate picked in a doubt can be a game that the library already has.
+    private bool IsNotListed(EpicPick pick)
+    {
+        var key = GameTitle.Key(pick.Title, isProgram: false);
+        return _listed() is { } listed && !listed.Any(game =>
+            (pick.CatalogId is { } catalog && game.CatalogId == catalog) || GameTitle.Key(game.Title, isProgram: false) == key);
+    }
+
+    /// <summary>Notes which game of the site each pick became, and sends its hours.</summary>
+    private async Task PairAsync(
+        CancellationToken link, IReadOnlyList<(EpicPick Pick, int GameId)> added, List<string> apps, List<string> alreadyThere)
+    {
+        link.ThrowIfCancellationRequested();
+        var taken = State.Brought.Select(game => game.GameId).ToHashSet();
+        var brought = new List<(EpicPick Pick, BroughtGame Game)>();
+        foreach (var (pick, gameId) in added)
+        {
+            _unanswered.Remove(pick.AppName);
+            // Two games of the account can be one in the site.
+            if (taken.Add(gameId))
+            {
+                brought.Add((pick, new BroughtGame(pick.AppName, pick.Title, gameId)));
+                apps.Add(pick.AppName);
+            }
+            else
+            {
+                alreadyThere.Add(pick.AppName);
+            }
+        }
+
+        if (brought.Count == 0)
+        {
+            return;
+        }
+
+        // Before their hours, so that the next reading sends them if this one fails.
+        _state.UpdateStores(state => state with
+        {
+            Brought = [.. state.Brought.Where(old => brought.TrueForAll(item => item.Game.AppName != old.AppName)),
+                .. brought.Select(item => item.Game)],
+        });
+        await SaveAsync();
+        foreach (var (pick, game) in brought)
+        {
+            if (!State.IsEpicLinked)
+            {
+                return;
+            }
+
+            await Task.Run(() => _site().SendStoreHoursAsync(game.GameId, Epic, pick.Minutes, link), link);
+            Accept(link, new SentHours(game.GameId, Epic, pick.Minutes));
+        }
+
+        await SaveAsync();
+    }
+
+    private static int Total(int account, int heroic) => (int)Math.Min((long)account + heroic, MaxMinutes);
+
+    private void Later(TimeSpan wait)
+    {
+        if (_isLater)
+        {
+            return;
+        }
+
+        _later ??= _clock.CreateTimer(_ => _onUi(Due), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _isLater = true;
+        _later.Change(wait, Timeout.InfiniteTimeSpan);
+    }
+
+    private void Due()
+    {
+        if (_isLater)
+        {
+            _isLater = false;
+            Request();
+        }
+    }
+
+    private void StopWaiting()
+    {
+        _isLater = false;
+        _later?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task<bool> RunNowAsync(CancellationToken link, IReadOnlyDictionary<string, int>? totals)
+    {
+        // This run is also the one that was waiting for its time.
+        StopWaiting();
+        _runs++;
+        _hasFailed = false;
+        Notify();
+        var isFailed = false;
+        try
+        {
+            await _turn.WaitAsync(link);
+            try
+            {
+                isFailed = await RunAsync(link, totals);
+            }
+            finally
+            {
+                _turn.Release();
+            }
+        }
+        catch (OperationCanceledException) when (link.IsCancellationRequested)
+        {
+            // The app is closing or the PC was unlinked.
+        }
+        catch (Exception exception)
+        {
+            // A reading that fails stops nothing else.
+            _log.Write("Stores.Read", exception);
+            isFailed = true;
+        }
+
+        _runs--;
+        if (isFailed && !link.IsCancellationRequested)
+        {
+            _hasFailed = true;
+            Later(Interval);
+        }
+
+        Notify();
+        if (_isAsked)
+        {
+            _isAsked = false;
+            Request();
+        }
+
+        return true;
+    }
+
+    /// <returns>True when something that can work later did not now.</returns>
+    private async Task<bool> RunAsync(CancellationToken link, IReadOnlyDictionary<string, int>? totals)
+    {
+        link.ThrowIfCancellationRequested();
+        _state.UpdateStores(state => state with { AskedAt = _clock.GetUtcNow() });
+        await SaveAsync();
+        var (isChanged, isRefused) = await ReadSteamAsync(link);
+        if (isRefused)
+        {
+            _refused(link);
+            return false;
+        }
+
+        var isFailed = State.Steam is SteamReading.Unavailable or SteamReading.Offline;
+        var failure = EpicFailure.None;
+        var isLinked = State.IsEpicLinked;
+        if (isLinked && totals is null)
+        {
+            (totals, failure) = await ReadEpicAsync(link);
+        }
+
+        link.ThrowIfCancellationRequested();
+        var times = await Task.Run(_heroic.Times, link);
+        var isAnswered = false;
+        foreach (var hours in Wanted(isLinked, totals, times))
+        {
+            link.ThrowIfCancellationRequested();
+            try
+            {
+                var listed = _listed()?.FirstOrDefault(game => game.Id == hours.GameId)?.PlayTime.Minutes;
+                var isBusy = IsBusyHere(hours.GameId);
+                var before = State.Sent.FirstOrDefault(sent => sent.GameId == hours.GameId && sent.Store == hours.Store);
+                var answer = await Task.Run(
+                    () => _site().SendStoreHoursAsync(hours.GameId, hours.Store, hours.Minutes, link), link);
+                Accept(link, hours);
+                (isChanged, isAnswered) = (true, true);
+                // Only a total that grew says that something was played.
+                if (hours.Store == Epic && hours.Minutes > before?.Minutes && !isBusy && answer.Minutes - listed is { } more and > 0)
+                {
+                    _caughtUp[hours.GameId] = more;
+                }
+            }
+            catch (ApiException exception)
+            {
+                // Nothing of an account that was unlinked meanwhile is written.
+                link.ThrowIfCancellationRequested();
+                _log.Write("Stores.Send", exception);
+                if (exception.Kind == ApiFailure.Unauthorized)
+                {
+                    _refused(link);
+                    return false;
+                }
+
+                if (exception.Code == GameNotFound)
+                {
+                    ForgetGame(hours.GameId);
+                }
+                else
+                {
+                    isFailed = true;
+                    if (exception.Kind != ApiFailure.Rejected)
+                    {
+                        failure = exception.Kind == ApiFailure.Offline ? EpicFailure.Offline : EpicFailure.Unavailable;
+                        break;
+                    }
+                }
+            }
+        }
+
+        link.ThrowIfCancellationRequested();
+        if (isLinked)
+        {
+            // With nothing to send, the reading of Steam is what tells that the site is not there.
+            if (failure == EpicFailure.None && !isAnswered && State.Steam == SteamReading.Offline)
+            {
+                failure = EpicFailure.Offline;
+            }
+
+            var now = _clock.GetUtcNow();
+            _state.UpdateStores(state => state with
+            {
+                EpicFailure = failure, EpicReadAt = failure == EpicFailure.None ? now : state.EpicReadAt,
+            });
+        }
+
+        await SaveAsync();
+        if (isChanged)
+        {
+            _siteChanged();
+        }
+
+        // An expired session waits for the person.
+        return isFailed || failure is EpicFailure.Unavailable or EpicFailure.Offline;
+    }
+
+    private async Task<(bool IsChanged, bool IsRefused)> ReadSteamAsync(CancellationToken link)
+    {
+        var updated = 0;
+        SteamReading reading;
+        try
+        {
+            updated = await Task.Run(() => _site().SyncSteamAsync(link), link);
+            reading = SteamReading.Read;
+        }
+        catch (ApiException exception)
+        {
+            if (exception.Code != "steam_not_linked")
+            {
+                _log.Write("Stores.Steam", exception);
+            }
+
+            if (exception.Kind == ApiFailure.Unauthorized)
+            {
+                return (false, true);
+            }
+
+            reading = exception.Code switch
+            {
+                "steam_not_linked" => SteamReading.NotLinked,
+                "steam_private" => SteamReading.Private,
+                _ => exception.Kind == ApiFailure.Offline ? SteamReading.Offline : SteamReading.Unavailable,
+            };
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Nothing of Steam stops the other stores.
+            _log.Write("Stores.Steam", exception);
+            reading = SteamReading.Unavailable;
+        }
+
+        link.ThrowIfCancellationRequested();
+        var now = _clock.GetUtcNow();
+        _state.UpdateStores(state => state with
+        {
+            Steam = reading, SteamReadAt = reading == SteamReading.Read ? now : state.SteamReadAt,
+        });
+        Notify();
+        return (updated > 0, false);
+    }
+
+    private async Task<(IReadOnlyDictionary<string, int>? Totals, EpicFailure Failure)> ReadEpicAsync(CancellationToken link)
+    {
+        try
+        {
+            var read = await Task.Run(_heroic.Read, link);
+            if (read.Login is not { } login)
+            {
+                return (null, read.State == HeroicSessionState.Expired ? EpicFailure.SessionExpired : EpicFailure.SessionMissing);
+            }
+
+            return (await Task.Run(() => _epic.ReadAsync(login, link), link), EpicFailure.None);
+        }
+        catch (EpicException exception)
+        {
+            _log.Write("Stores.Epic", exception);
+            return (null, exception.IsExpired ? EpicFailure.SessionExpired : EpicFailure.Unavailable);
+        }
+        catch (OperationCanceledException) when (link.IsCancellationRequested)
+        {
+            return (null, EpicFailure.None);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Only the kind, so that nothing of the request can reach the log.
+            _log.Write($"Stores.Epic {exception.GetType().Name}", new EpicException(isExpired: false));
+            return (null, EpicFailure.Unavailable);
+        }
+    }
+
+    /// <summary>The games of the library of which Heroic knows the identity, installed here or brought from Epic.</summary>
+    private IEnumerable<(int GameId, HeroicRunner Runner, string App)> Known()
+    {
+        var stores = State;
+        return _state.Games
+            .Where(game => game is { Status: LocalGameStatus.InLibrary, GameId: not null, Heroic: not null })
+            .Select(game => (game.GameId!.Value, game.Heroic!.Runner, game.Heroic.AppName))
+            .Concat(stores.Brought.Select(game => (game.GameId, HeroicRunner.Legendary, game.AppName)))
+            .Where(game => !stores.Missing.Contains(game.Item1));
+    }
+
+    /// <summary>The totals that differ from what the site last accepted.</summary>
+    private List<SentHours> Wanted(bool isLinked, IReadOnlyDictionary<string, int>? totals, HeroicTimes times)
+    {
+        var wanted = new Dictionary<(int, string), int>();
+        foreach (var (gameId, runner, app) in Known())
+        {
+            var isEpic = isLinked && runner == HeroicRunner.Legendary;
+            // Without the total of Epic, nothing is sent of its games.
+            if (isEpic && totals is null)
+            {
+                continue;
+            }
+
+            if (isEpic && totals!.TryGetValue(app, out var account))
+            {
+                var heroic = times.NotSentToEpic.GetValueOrDefault(app);
+                _parts[gameId] = (account, heroic);
+                Keep(gameId, Epic, Total(account, heroic));
+            }
+            else
+            {
+                Keep(gameId, Heroic, Math.Min(times.All.GetValueOrDefault(app), MaxMinutes));
+            }
+        }
+
+        var accepted = State.Sent.ToHashSet();
+        return [.. wanted.Where(found => found.Value > 0)
+            .Select(found => new SentHours(found.Key.Item1, found.Key.Item2, found.Value))
+            .Where(hours => !accepted.Contains(hours) || !_sentHere.Contains((hours.GameId, hours.Store)))];
+
+        void Keep(int gameId, string store, int minutes) =>
+            wanted[(gameId, store)] = Math.Max(minutes, wanted.GetValueOrDefault((gameId, store)));
+    }
+
+    private bool IsBusyHere(int gameId)
+    {
+        var busy = _busyHere();
+        return _state.Games.Any(game => game.GameId == gameId && (busy.Contains(game.Id) || _played.Contains(game.Id)));
+    }
+
+    private void Accept(CancellationToken link, SentHours hours)
+    {
+        link.ThrowIfCancellationRequested();
+        _sentHere.Add((hours.GameId, hours.Store));
+        _state.UpdateStores(state => state with
+        {
+            Sent = [.. state.Sent.Where(old => old.GameId != hours.GameId || old.Store != hours.Store), hours],
+        });
+    }
+
+    private void ForgetGame(int gameId) => _state.UpdateStores(state => state with
+    {
+        Sent = [.. state.Sent.Where(sent => sent.GameId != gameId)],
+        Brought = [.. state.Brought.Where(game => game.GameId != gameId)],
+        Missing = [.. state.Missing, gameId],
+    });
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            await Task.Run(_state.Save);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _log.Write("Stores.Save", exception);
+        }
+    }
+
+    private void Notify() => _onUi(() => Changed?.Invoke());
+}

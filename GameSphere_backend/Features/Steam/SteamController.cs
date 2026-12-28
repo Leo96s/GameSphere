@@ -1,4 +1,5 @@
 using GameSphere_backend.Authorization;
+using GameSphere_backend.Features.Devices;
 using GameSphere_backend.Features.Shared;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -35,8 +36,10 @@ public sealed class SteamController(SteamService steam, SteamImporter importer) 
         ToNoContent(await steam.ConfirmLinkAsync(CurrentUserId, answer, cancellationToken));
 
     [HttpPost("sync")]
+    [AllowDevice]
     [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]
-    public async Task<IActionResult> Sync(CancellationToken cancellationToken) => ToActionResult(await steam.SyncAsync(CurrentUserId, cancellationToken));
+    public async Task<IActionResult> Sync(CancellationToken cancellationToken) => ToActionResult(await steam.SyncAsync(
+        CurrentUserId, asked: !User.HasClaim(claim => claim.Type == DeviceAuthentication.DeviceIdClaim), cancellationToken));
 
     [HttpGet("games")]
     [EnableRateLimiting(SteamServiceCollectionExtensions.RateLimit)]

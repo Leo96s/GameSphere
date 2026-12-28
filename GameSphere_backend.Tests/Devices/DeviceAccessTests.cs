@@ -38,6 +38,9 @@ public sealed class DeviceAccessTests(PostgreSqlFixture database) : DeviceTestBa
         "POST api/library/installed/match",
         "POST api/library/installed/import",
         "PUT api/library/{gameId:int}/sessions/{key:guid}",
+        "PUT api/library/{id:int}/store-hours",
+        "DELETE api/library/store-hours/epic",
+        "POST api/steam/sync",
         "GET api/devices/current",
         CurrentDevice,
     ];

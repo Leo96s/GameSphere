@@ -1,5 +1,6 @@
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Storage;
+using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tracking;
 
@@ -84,7 +85,20 @@ public sealed class AppSession : IDisposable
             () => [.. parts.State.Games.Where(game => game.Status == LocalGameStatus.InLibrary).Select(game => game.GameId).OfType<int>()],
             parts.OnUi);
         Background.Delivered += Library.Invalidate;
+        Stores = new StoreHoursSync(
+            () => _server.Stores, parts.Heroic, parts.Epic, parts.State, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
+            () => Library.Library?.Games,
+            () => Background.Playing.Select(game => game.Game).Concat(Background.Pending.Select(item => item.Game)).ToHashSet(),
+            Library.Invalidate, parts.OnUi);
+        Background.Closed += game =>
+        {
+            Stores.Played(game);
+            Stores.Request();
+        };
     }
+
+    /// <summary>The hours of Steam, Epic and Heroic.</summary>
+    public StoreHoursSync Stores { get; }
 
     /// <summary>The library, the achievements and the level of the account, also without a connection.</summary>
     public LibraryReader Library { get; }
@@ -237,6 +251,8 @@ public sealed class AppSession : IDisposable
             Work = SessionWork.Sending;
             Notify();
             await DeliverAsync(_server.ImportAsync);
+            // Also without new games: the search may have learnt how Heroic knows one.
+            Stores.Request();
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -515,6 +531,11 @@ public sealed class AppSession : IDisposable
                 Library.Invalidate();
             }
 
+            if (summary.New + summary.Existing > 0)
+            {
+                Stores.Request();
+            }
+
             switch (summary.Failure)
             {
                 case ApiFailure.Unauthorized:
@@ -635,6 +656,7 @@ public sealed class AppSession : IDisposable
         RunApart(Background.RunAsync);
         Library.Activate(_link.Token);
         RunApart(Library.RefreshAsync);
+        Stores.Activate(_link.Token);
     }
 
     // The site no longer takes the key with which something was read. A link made meanwhile has another.
@@ -673,6 +695,12 @@ public sealed class AppSession : IDisposable
         if (!(Library.Clear() & _parts.ClearImages()))
         {
             Report(SessionProblem.Storage);
+        }
+
+        Stores.Forget();
+        if (_parts.State.ForgetStores())
+        {
+            RunApart(SaveAsync);
         }
     }
 

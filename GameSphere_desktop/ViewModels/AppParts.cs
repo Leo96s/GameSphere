@@ -1,5 +1,6 @@
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
+using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tracking;
 
@@ -20,6 +21,11 @@ public sealed class AppParts
     public required Outbox Outbox { get; init; }
 
     public required IRunningPrograms Programs { get; init; }
+
+    /// <summary>What Heroic keeps in this PC.</summary>
+    public required HeroicSession Heroic { get; init; }
+
+    public required EpicPlayTimeClient Epic { get; init; }
 
     public required ISaveFolders SaveFolders { get; init; }
 

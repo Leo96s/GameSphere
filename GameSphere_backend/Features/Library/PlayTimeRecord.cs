@@ -18,6 +18,9 @@ public sealed class PlayTimeRecord
     /// <summary>Only for the hours of the app: they count the same time as Steam, so Steam raises them and they are never added.</summary>
     public bool FollowsSteam { get; set; }
 
+    /// <summary>Only for the hours of the app: they have the hours of Epic, so they leave with them.</summary>
+    public bool FollowsEpic { get; set; }
+
     /// <summary>Only for the hours of the app: the number that the time of the sessions is added to.</summary>
     public int AnchorMinutes { get; set; }
 

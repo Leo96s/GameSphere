@@ -11,6 +11,7 @@ using GameSphere_desktop.Localization;
 using GameSphere_desktop.Notices;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Storage;
+using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tracking;
 using GameSphere_desktop.ViewModels;
@@ -122,6 +123,8 @@ public partial class App : Application
             State = state,
             Outbox = outbox,
             Programs = new SystemPrograms(),
+            Heroic = new HeroicSession(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), clock, log),
+            Epic = new EpicPlayTimeClient(HttpHandlers.ForEpic(), clock),
             SaveFolders = new SystemSaveFolders(places, () => state.Settings.Folders, UserFolders.Current(), log),
             Places = places,
             Find = GameFinder.CreateDefault(log).FindAsync,

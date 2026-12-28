@@ -5,7 +5,8 @@ namespace GameSphere_desktop.Discovery;
 /// <summary>Games installed by the Heroic launcher, from Epic, GOG, Amazon and the ones added to it by hand.</summary>
 public sealed class HeroicSource(IErrorLog log) : GameSource(log)
 {
-    private static readonly string[] Installs =
+    /// <summary>Where Heroic keeps its files, from the home folder.</summary>
+    internal static readonly string[] Installs =
     [
         ".config/heroic",
         ".var/app/com.heroicgameslauncher.hgl/config/heroic",
@@ -32,7 +33,9 @@ public sealed class HeroicSource(IErrorLog log) : GameSource(log)
                 var title = entry.Title ?? titles.GetValueOrDefault(entry.Id)
                     ?? throw new InvalidDataException("Installed game without a title.");
                 var minutes = PlayTime.Parse(played?.Get(entry.Id)?.Text("totalPlayed"));
-                return Game(title, GameStore.Heroic, path, minutes: minutes, isProgram: entry.IsProgram);
+                return Game(title, GameStore.Heroic, path, minutes: minutes, isProgram: entry.IsProgram) is { } game
+                    ? game with { Heroic = entry.Id.Length > 0 ? new HeroicGame(entry.Runner, entry.Id) : null }
+                    : null;
             }));
     }
 
@@ -47,14 +50,14 @@ public sealed class HeroicSource(IErrorLog log) : GameSource(log)
         [
             .. epic is { ValueKind: JsonValueKind.Object } games
                 ? games.EnumerateObject().Select(game => new Entry(
-                    game.Name, game.Value.Text("title"), game.Value.Text("install_path"), game.Value.IsTrue("is_dlc")))
+                    HeroicRunner.Legendary, game.Name, game.Value.Text("title"), game.Value.Text("install_path"), game.Value.IsTrue("is_dlc")))
                 : [],
             .. (gog?.Get("installed")).Items().Select(game => new Entry(
-                game.Text("appName") ?? "", null, game.Text("install_path"), game.IsTrue("is_dlc"))),
+                HeroicRunner.Gog, game.Text("appName") ?? "", null, game.Text("install_path"), game.IsTrue("is_dlc"))),
             .. amazon.Items().Select(game => new Entry(
-                game.Text("id") ?? "", null, game.Text("path"), IsExtra: false)),
+                HeroicRunner.Nile, game.Text("id") ?? "", null, game.Text("path"), IsExtra: false)),
             .. (byHand?.Get("games")).Items().Select(game => new Entry(
-                game.Text("app_name") ?? "", game.Text("title"), game.Get("install")?.Text("executable"),
+                HeroicRunner.Sideload, game.Text("app_name") ?? "", game.Text("title"), game.Get("install")?.Text("executable"),
                 game.Get("install")?.IsTrue("is_dlc") ?? false, IsProgram: true)),
         ];
     }
@@ -91,5 +94,5 @@ public sealed class HeroicSource(IErrorLog log) : GameSource(log)
             ? Attempt(Path.GetFileName(path), scope, () => (JsonElement?)StoreFile.ReadJson(path))
             : null;
 
-    private sealed record Entry(string Id, string? Title, string? Path, bool IsExtra, bool IsProgram = false);
+    private sealed record Entry(HeroicRunner Runner, string Id, string? Title, string? Path, bool IsExtra, bool IsProgram = false);
 }

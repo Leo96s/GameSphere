@@ -42,7 +42,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 
 ### Horas
 
-8. O sistema deve aceitar horas por formulário, ficheiro JSON/CSV e conta Steam.
+8. O sistema deve aceitar horas por formulário, ficheiro JSON/CSV, conta Steam, sessões da app para PC e totais da Epic e do Heroic lidos por ela (critérios 126 a 138).
 9. Se duas fontes divergirem, então o sistema deve mostrar ambas e usar a que o utilizador escolher, sem as somar.
 
 ### Leitura do save
@@ -138,7 +138,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 87. As pessoas (`npcs`, `npc` ou `people` com `visited`, `met`, `found` ou `discovered`) são uma coleção nova. `seen` e `read` só contam com documentos, com o grau das formas novas (critério 79) para nunca anularem `foundNotes` ou `discoveredBooks`, e `cached` num nível acima recusa tudo o que está por baixo, em todos os formatos. Os saves já guardados são relidos e os conjuntos só ganham conquistas.
 88. Quando a app de um PC pede ligação, o sistema deve dar-lhe um código válido por 10 minutos, e o PC só deve ficar ligado depois de a pessoa, com sessão, o confirmar no site. A chave é entregue uma única vez.
 89. O perfil deve mostrar os PCs ligados e permitir desligar cada um. Um PC desligado, com 90 dias sem uso, de uma conta desativada ou anterior a uma mudança de palavra-passe deve ser recusado.
-90. A chave de um PC só deve dar acesso a ler a biblioteca, o progresso e o catálogo, juntar jogos, enviar sessões, saves e mensagens de contacto. Qualquer outro pedido deve ser recusado.
+90. A chave de um PC só deve dar acesso a ler a biblioteca, o progresso e o catálogo, juntar jogos, enviar sessões, saves e mensagens de contacto, enviar o total de horas das lojas num jogo da pessoa, retirar as horas da Epic e pedir ao site que volte a ler a Steam ligada. Qualquer outro pedido deve ser recusado.
 91. Quando recebe jogos instalados, o sistema deve dizer quais já estão na biblioteca e quais o catálogo reconhece sem dúvida (pelo número da Steam ou por um único título igual), sem juntar nada.
 92. Quando junta jogos instalados, o sistema não deve repetir os que já lá estão nem mudar horas que já contam, mesmo que o pedido seja repetido.
 93. Quando recebe uma sessão de jogo, o sistema deve somar o tempo a partir das horas que já contavam e atualizar as conquistas de horas, dizendo quais foram ganhas.
@@ -173,7 +173,20 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 122. A app deve procurar jogos fora das lojas: nas pastas da raiz de cada disco e nas que estão dentro delas, com um programa até 3 níveis. Nos Programas e na pasta pessoal só contam pastas com sinal de um motor de jogo. As pastas do sistema, das lojas e de outros utilizadores ficam de fora, e um jogo de loja não se repete.
 123. Um jogo encontrado fora das lojas deve ficar por validar. Até a pessoa confirmar, o nome não sai do PC, não contam horas e os saves não são seguidos. Os que já estavam na biblioteca ficam.
 124. A pessoa deve poder confirmar vários de uma vez, corrigindo o nome, ou dizer que não é um jogo. O recusado não volta a ser perguntado e pode ser recuperado na lista dos ignorados.
-125. A chave do PC só deve dar as leituras de que a app precisa (biblioteca, conquistas, gerais, medalhas, progresso e saves), além do que o critério 90 já permite. Nunca o email, a palavra-passe, as contas ligadas ou desativar a conta.
+125. A chave do PC só deve dar as leituras de que a app precisa (biblioteca, conquistas, gerais, medalhas, progresso e saves), além do que o critério 90 já permite. Nunca o email, a palavra-passe, os dados das contas ligadas, ligar ou desligar a Steam, ou desativar a conta.
+126. A app para PC só deve ler a sessão do Heroic e contactar a Epic depois de a pessoa confirmar que quer ligar a Epic. A leitura nunca altera os ficheiros do Heroic.
+127. Com a Epic ligada, um jogo da Epic deve mostrar o total da conta, somado ao do Heroic quando a versão dele é anterior à 3, na fonte "Epic". A app lê ao ligar, ao abrir, depois de fechar um jogo, depois de juntar jogos e a pedido, no máximo de 10 em 10 minutos.
+128. O mesmo tempo nunca deve contar duas vezes, com pedidos repetidos, fora de ordem, simultâneos ou de dois PCs, com a app reiniciada ou com o Heroic 3: o resultado é o do total mais alto enviado uma vez, e o total de uma loja nunca é somado ao que a app contou.
+129. Um total mais baixo, ou uma falha da Epic, nunca deve baixar as horas. Se falhar, ficam as últimas, com a data e o motivo, e com a sessão expirada a app pede para abrir o Heroic.
+130. Com a app aberta, a sessão é contada pela app, mesmo que o Heroic seja fechado a meio. Ao abrir, se o total de uma plataforma for maior, as horas sobem para esse total, também as da app que ainda não seguiam a Steam numa ficha sem horas escritas. O total do Heroic nos jogos de fora da Epic não tem fonte própria e só faz subir as horas da app.
+131. Horas escritas à mão ou de um ficheiro nunca devem ser substituídas por um total de loja, até a pessoa escolher outra fonte. Numa ficha com essas horas, nenhuma loja muda as que contam enquanto a fonte escolhida for a escrita, a do ficheiro ou a app; se a pessoa escolheu a Steam ou a Epic, a escolha só passa entre as duas.
+132. A app deve listar os jogos da conta da Epic com nome conhecido e tempo jogado, para juntar vários de uma vez, sem repetir os que já existem nem mudar as horas deles, e sem adivinhar um nome que sirva a mais do que um jogo do catálogo.
+133. A sessão da Epic nunca deve aparecer em registos, em ficheiros da app ou em pedidos ao GameSphere.
+134. Ao desligar a Epic, as horas que vieram dela devem sair, também da fonte da app, e ficam as sessões contadas pela app e, numa ficha sem horas escritas, as horas da Steam que ainda existam (e, ao desligar a Steam, as da Epic). A app deve enviar logo a seguir o tempo contado pelo Heroic, que é dele e fica. A ligação à Epic é de cada PC: se outro PC também a tiver ligada, é preciso desligá-la lá, senão as horas voltam.
+135. As conquistas de horas, o XP e o nível devem acompanhar o total que conta.
+136. Ao fechar um jogo do Heroic, o save que mudou deve ser procurado na pasta de Windows desse jogo, com Wine e com Proton, para jogos da Epic, GOG, Amazon e juntados à mão, com ou sem a Epic ligada.
+137. Numa pasta partilhada por vários jogos, a app só deve ver as pastas com o nome do jogo e perguntar sempre antes de enviar. O save de outro jogo nunca é enviado sozinho.
+138. Uma configuração do Heroic em falta, estragada ou a apontar para uma pasta que não existe não deve impedir as outras procuras.
 
 ## Regras aprovadas
 
@@ -269,3 +282,5 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 23/12/2026: aprovado pelo dono, no critério 101, que um jogo com o nome igual ao de outro já na biblioteca, mas com outra ficha no catálogo, entra como jogo novo (por exemplo "Prey (2017)"), em vez de ser juntado ao que lá estava.
 - 24/12/2026: aprovado pelo dono o segundo plano da app para PC (critérios 108 a 117): horas, save e conquistas ao fechar um jogo, com pergunta quando houver dúvida sobre o save. O site relê as conquistas oficiais da Steam do jogo. O Minecraft, que a app ainda não encontra, fica para o PR seguinte, com as cópias completas. Em Windows, enquanto não houver instalador, o aviso é uma janela pequena da app.
 - 24/12/2026: aprovado pelo dono o PR da biblioteca na app (critérios 118 a 125 e acerto do critério 99): biblioteca, ficha só para ver, conquistas gerais e medalhas, conta e nível, cópia para quando não há ligação, e jogos fora das lojas, que ficam por validar antes de qualquer nome sair do PC.
+- 26/12/2026: aprovado pelo dono o PR das horas da Epic e dos saves do Heroic (critérios 126 a 138, com ajustes aos critérios 8, 90 e 125). A app lê as horas com a sessão do Heroic, sem pedir palavra-passe. O total de uma plataforma só faz subir as horas. Ficam de fora a EA, a Ubisoft, o login na Epic sem o Heroic, as conquistas da Epic e escrever horas na Epic.
+- 28/12/2026: aprovado pelo dono que, ao desligar a Epic, a app envie logo o tempo contado pelo Heroic, em vez de esperar pela leitura seguinte (critério 134).

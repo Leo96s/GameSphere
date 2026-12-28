@@ -1,0 +1,25 @@
+namespace GameSphere_desktop.Sync;
+
+public sealed partial class GameSphereApi : IStoreSite
+{
+    public async Task<int> SyncSteamAsync(CancellationToken cancellationToken) =>
+        // The site asks Steam before it answers, which can take long.
+        (await SendAsync<SteamSynced>(HttpMethod.Post, "/api/steam/sync", () => null, UploadTimeLimit, CurrentKey(), Repeat.IfNeverSent,
+            answer => answer.Updated >= 0, cancellationToken)).Updated;
+
+    // A repeat that nobody sees would answer that the games were already there, and their hours would not follow.
+    async Task<IReadOnlyList<ImportedGame>> IStoreSite.ImportAsync(
+        IReadOnlyList<GameToImport> games, CancellationToken cancellationToken) =>
+        await SendAsync<List<ImportedGame>>(HttpMethod.Post, "/api/library/installed/import", new { games }, CurrentKey(),
+            Repeat.IfNeverSent, answer => answer.Count == games.Count && answer.All(game => game is { GameId: > 0 }),
+            cancellationToken);
+
+    public Task<SitePlayTime> SendStoreHoursAsync(int gameId, string store, int minutes, CancellationToken cancellationToken) =>
+        SendAsync<SitePlayTime>(HttpMethod.Put, $"/api/library/{gameId}/store-hours", new { store, minutes }, CurrentKey(), Repeat.Always,
+            answer => answer.Minutes is null or >= 0, cancellationToken);
+
+    public async Task RemoveEpicHoursAsync(CancellationToken cancellationToken) =>
+        await SendAsync(HttpMethod.Delete, "/api/library/store-hours/epic", null, CurrentKey(), Repeat.Always, cancellationToken);
+
+    private sealed record SteamSynced(int Updated);
+}

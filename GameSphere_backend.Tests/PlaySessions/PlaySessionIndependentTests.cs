@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.PlaySessions;
 using GameSphere_backend.Features.Steam;
+using GameSphere_backend.Features.StoreHours;
 using GameSphere_backend.Models.BackendModels;
 using GameSphere_backend.Tests.Devices;
 using GameSphere_backend.Tests.Infrastructure;
@@ -63,6 +64,16 @@ public sealed class PlaySessionIndependentTests(PostgreSqlFixture database) : De
     public async Task Model_late_reports_never_pass_the_truth(object delivery, bool steam, bool typed, bool unlinks) =>
         await RunModelAsync((Delivery)delivery, steam, typed, unlinks, exact: false);
 
+    [Theory]
+    [InlineData(Delivery.Online, false, false)]
+    [InlineData(Delivery.Online, true, false)]
+    [InlineData(Delivery.InOrder, false, false)]
+    [InlineData(Delivery.InOrder, true, false)]
+    [InlineData(Delivery.AnyOrder, false, false)]
+    [InlineData(Delivery.NewestTotal, false, true)]
+    public async Task Model_with_epic_totals_and_removals_never_passes_the_truth(object delivery, bool typed, bool steam) =>
+        await RunModelAsync((Delivery)delivery, steam, typed, unlinks: false, exact: false, epic: true);
+
     private sealed class Session
     {
         public required Guid Key;
@@ -70,12 +81,12 @@ public sealed class PlaySessionIndependentTests(PostgreSqlFixture database) : De
         public int Minutes;
     }
 
-    private async Task RunModelAsync(Delivery delivery, bool steam, bool typed, bool unlinks, bool exact)
+    private async Task RunModelAsync(Delivery delivery, bool steam, bool typed, bool unlinks, bool exact, bool epic = false)
     {
         var failures = new List<string>();
         for (var seed = 1; seed <= Seeds; seed++)
         {
-            if (await RunSeedAsync(seed, delivery, steam, typed, unlinks, exact) is { } failure)
+            if (await RunSeedAsync(seed, delivery, steam, typed, unlinks, exact, epic) is { } failure)
             {
                 failures.Add(failure);
             }
@@ -85,7 +96,7 @@ public sealed class PlaySessionIndependentTests(PostgreSqlFixture database) : De
         Assert.True(failures.Count == 0, $"{failures.Count} of {Seeds} seeds failed. Shortest:\n{failures.MinBy(text => text.Length)}");
     }
 
-    private async Task<string?> RunSeedAsync(int seed, Delivery delivery, bool steam, bool typed, bool unlinks, bool exact)
+    private async Task<string?> RunSeedAsync(int seed, Delivery delivery, bool steam, bool typed, bool unlinks, bool exact, bool epic)
     {
         var random = new Random(seed);
         var trace = new List<string> { $"seed {seed}" };
@@ -100,6 +111,7 @@ public sealed class PlaySessionIndependentTests(PostgreSqlFixture database) : De
         var typedBase = history;
         var playedAtTyping = 0;
         var queue = new List<(Session Session, int Minutes)>();
+        var hasTyped = false;
 
         async Task LinkAsync()
         {
@@ -113,18 +125,44 @@ public sealed class PlaySessionIndependentTests(PostgreSqlFixture database) : De
         {
             steamSaw = isComplete ? played : random.Next(steamSaw, played + 1);
             Steam.Games = [(AppId, "Celeste", history + steamSaw)];
-            var answer = await ServiceAsync<SteamService, bool>(async service => (await service.SyncAsync(owner.Id, Token)).Success);
-            Assert.True(answer);
+            await StoreAsync(async () =>
+                Assert.True(await ServiceAsync<SteamService, bool>(async service => (await service.SyncAsync(owner.Id, Token)).Success)));
             trace.Add($"steam reads {history + steamSaw} (truth {history + played})");
+        }
+
+        // In a game with typed hours, no total of a store changes the hours that count, unless a store was chosen.
+        async Task StoreAsync(Func<Task> read)
+        {
+            var before = await HoursAsync(game);
+            await read();
+            if (hasTyped && before.Selected is PlayTimeSource.Manual or PlayTimeSource.File or PlayTimeSource.Pc)
+            {
+                var after = await HoursAsync(game);
+                Assert.True(
+                    after.Selected == before.Selected && after.Sources[after.Selected!.Value] == before.Sources[before.Selected.Value],
+                    string.Join("\n  ", trace) + $"\n  => {Show(before)} became {Show(after)}");
+            }
         }
 
         async Task<string?> CheckAsync()
         {
             var (selected, sources) = await HoursAsync(game);
             var bound = typedBase + played - playedAtTyping;
-            if (selected == PlayTimeSource.Pc && sources.GetValueOrDefault(PlayTimeSource.Pc) > bound)
+            // Nobody chooses a store here, so typed hours are never left for one.
+            if (hasTyped && selected is PlayTimeSource.Steam or PlayTimeSource.Epic)
             {
-                return string.Join("\n  ", trace) + $"\n  => app hours {sources[PlayTimeSource.Pc]}, at most {bound}";
+                return string.Join("\n  ", trace) + $"\n  => {selected} is chosen over typed hours";
+            }
+
+            // The total of Epic is shown as it is, so what was really played is its limit.
+            if (selected == PlayTimeSource.Epic)
+            {
+                bound = history + played;
+            }
+
+            if (selected is PlayTimeSource.Pc or PlayTimeSource.Epic && sources.GetValueOrDefault(selected.Value) > bound)
+            {
+                return string.Join("\n  ", trace) + $"\n  => {selected} hours {sources[selected.Value]}, at most {bound}";
             }
 
             return null;
@@ -194,6 +232,25 @@ public sealed class PlaySessionIndependentTests(PostgreSqlFixture database) : De
                 trace.Add($"unlink -> {Show(await HoursAsync(game))}");
             }
 
+            if (epic && random.Next(3) == 0)
+            {
+                // Epic can be behind, and never has more than what was really played.
+                var total = history + random.Next(0, played + 1);
+                await StoreAsync(async () => Assert.True(await ServiceAsync<StoreHoursService, bool>(async service =>
+                    (await service.SetAsync(owner.Id, game, HoursStore.Epic, total, Token)).Success)));
+                trace.Add($"epic reads {total} (truth {history + played}) -> {Show(await HoursAsync(game))}");
+            }
+
+            if (epic && random.Next(10) == 0)
+            {
+                await ServiceAsync<StoreHoursService, bool>(async service =>
+                {
+                    await service.RemoveEpicAsync(owner.Id, Token);
+                    return true;
+                });
+                trace.Add($"epic removed -> {Show(await HoursAsync(game))}");
+            }
+
             if (typed && random.Next(6) == 0)
             {
                 var truth = history + played;
@@ -202,6 +259,7 @@ public sealed class PlaySessionIndependentTests(PostgreSqlFixture database) : De
                 Wait(1);
                 Assert.True(await ServiceAsync<PlayTimeService, bool>(async service =>
                     (await service.SetAsync(owner.Id, game, typedBase, Token)).Success));
+                hasTyped = true;
                 Wait(1);
                 trace.Add($"typed {typedBase} (truth {truth})");
             }

@@ -186,6 +186,20 @@ export const Hours: StoryObj = {
   },
 };
 
+export const HoursFromEpic: StoryObj = {
+  render: page({
+    ...loaded,
+    'get /library/5': { data: { ...game, playTime: { minutes: 9000, selectedSource: 'epic', sources: [
+      { source: 'pc', minutes: 120, recordedAt: '2026-12-01T10:00:00Z' }, { source: 'epic', minutes: 9000, recordedAt: '2026-12-02T10:00:00Z' },
+    ] } } },
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Hours' }));
+    expect(canvas.getByRole('radio', { name: /Epic/ })).toBeChecked();
+  },
+};
+
 const withSource = (selectedSource: string, minutes: number) => ({ ...game, progress: null, playTime: { ...game.playTime, minutes, selectedSource } });
 
 export const ChooseWhichHoursCount: StoryObj = {

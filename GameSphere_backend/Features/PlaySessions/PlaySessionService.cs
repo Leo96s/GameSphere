@@ -100,6 +100,7 @@ public sealed class PlaySessionService(
         var selected = entry.PlayTimes.FirstOrDefault(record => record.Source == entry.SelectedPlayTimeSource);
         var app = entry.AnchorAppTime(selected?.Minutes ?? 0, selected?.RecordedAt, now);
         app.FollowsSteam = selected is null ? entry.SteamAppId is not null : selected.Source == PlayTimeSource.Steam;
+        app.FollowsEpic = selected?.Source == PlayTimeSource.Epic;
         entry.SelectedPlayTimeSource = PlayTimeSource.Pc;
         return app;
     }
