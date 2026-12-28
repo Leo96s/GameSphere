@@ -272,7 +272,12 @@ public sealed class MainViewModel : ObservableObject
         switch (await _session.StartAsync())
         {
             case LinkState.Linked:
-                Screen = Library;
+                // The site can have refused this PC meanwhile, and that screen stays.
+                if (_session.IsLinked)
+                {
+                    Screen = Library;
+                }
+
                 break;
             case LinkState.KeyUnreadable:
                 Link.Restart(LinkStep.KeyUnreadable, wasLost: false);

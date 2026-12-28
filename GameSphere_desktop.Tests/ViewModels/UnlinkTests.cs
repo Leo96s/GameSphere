@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using Avalonia.Headless.XUnit;
 using GameSphere_desktop.Storage;
 using GameSphere_desktop.Sync;
@@ -73,6 +75,65 @@ public sealed class UnlinkTests
 
         AssertLost(desk);
         Assert.Single(desk.State.Games);
+    }
+
+    [AvaloniaFact]
+    public void Refused_before_the_first_screen_is_chosen_still_says_so()
+    {
+        using var desk = new TestDesk();
+        desk.Server.OnCheck = new ApiException(ApiFailure.Unauthorized);
+        var window = SynchronizationContext.Current;
+        var queue = new HeldBack();
+        try
+        {
+            queue.Enter();
+            var starting = desk.Main.StartAsync();
+            // The refusal is handled while the end of the start still waits.
+            queue.Run(until: () => desk.Server.ForgottenKeys == 1, alsoHeld: false);
+            Assert.False(starting.IsCompleted);
+            queue.Run(until: () => starting.IsCompleted, alsoHeld: true);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(window);
+        }
+
+        AssertLost(desk);
+    }
+
+    /// <summary>The queue of a window, where what the window itself leaves for later can wait for the answers of other threads.</summary>
+    private sealed class HeldBack
+    {
+        private readonly int _window = Environment.CurrentManagedThreadId;
+        private readonly ConcurrentQueue<Action> _answers = [];
+        private readonly ConcurrentQueue<Action> _held = [];
+
+        // Another one each time, as in the window, so that nothing continues at once.
+        public void Enter() => SynchronizationContext.SetSynchronizationContext(new Context(this));
+
+        public void Run(Func<bool> until, bool alsoHeld)
+        {
+            var watch = Stopwatch.StartNew();
+            while (!until())
+            {
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "It did not happen.");
+                if (_answers.TryDequeue(out var next) || (alsoHeld && _held.TryDequeue(out next)))
+                {
+                    Enter();
+                    next();
+                }
+                else
+                {
+                    Thread.Sleep(1);
+                }
+            }
+        }
+
+        private sealed class Context(HeldBack queue) : SynchronizationContext
+        {
+            public override void Post(SendOrPostCallback callback, object? state) =>
+                (Environment.CurrentManagedThreadId == queue._window ? queue._held : queue._answers).Enqueue(() => callback(state));
+        }
     }
 
     [AvaloniaTheory]

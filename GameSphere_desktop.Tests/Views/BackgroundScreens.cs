@@ -164,10 +164,11 @@ internal static class BackgroundScreens
         return desk;
     }
 
-    private static Task<TestDesk> SelectAsync(string title) => SceneAsync(desk =>
+    private static Task<TestDesk> SelectAsync(string title) => SceneAsync(async desk =>
     {
+        // Until it is read, the page does not know the way back to the game.
+        await TestDesk.Until(() => desk.Session.Library.Library is not null);
         desk.Select(title);
-        return Task.CompletedTask;
     });
 
     private static void Ask(TestDesk desk, string title)
