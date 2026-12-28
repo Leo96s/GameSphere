@@ -39,11 +39,17 @@ public sealed class MainViewModel : ObservableObject
         var doubts = new DoubtsViewModel(session, texts, Announcer);
         Link = new LinkViewModel(session, texts, desktop, Announcer, log, pcName, StartFirstImport, OpenWithoutSearching);
         FirstImport = new FirstImportViewModel(session, texts, desktop, doubts, AfterStop, OpenLibrary, ShowValidate);
-        Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog, ShowValidate);
+        Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog, ShowValidate, ShowAddGame, ShowSteamGameFor);
         Preferences = new PreferencesViewModel(
-            session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false), ShowValidate, ShowEpicGames);
+            session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false), ShowValidate, ShowEpicGames, ShowSteam, ShowPcs);
         Preferences.PropertyChanged += ShowUnlinkError;
-        Account = new AccountViewModel(session, texts, Announcer, AskToUnlink);
+        Account = new AccountViewModel(session, texts, Announcer, AskToUnlink, ShowContact);
+        AddGame = new AddGameViewModel(session, texts, Announcer, ReturnToLibrary, ShowAddedGame);
+        Steam = new SteamViewModel(session, texts, Announcer, ShowPreferences, () => ShowSteamGames());
+        SteamGames = new SteamGamesViewModel(
+            session, texts, Announcer, dialog => Dialog = dialog, LeaveSteamGames, ReturnToLibrary);
+        Contact = new ContactViewModel(session, texts, ReturnToLibrary);
+        Pcs = new PcsViewModel(session, texts, Announcer, ShowPreferences, AskToUnlink);
         Achievements = new AchievementsViewModel(session, texts, OpenLibrary);
         EpicGames = new EpicGamesViewModel(session, texts, Announcer, ShowPreferences, OpenLibrary);
         Validate = new ValidateViewModel(session, texts, desktop, Announcer, doubts, OpenLibrary);
@@ -100,6 +106,16 @@ public sealed class MainViewModel : ObservableObject
     public ValidateViewModel Validate { get; }
 
     public EpicGamesViewModel EpicGames { get; }
+
+    public AddGameViewModel AddGame { get; }
+
+    public SteamViewModel Steam { get; }
+
+    public SteamGamesViewModel SteamGames { get; }
+
+    public ContactViewModel Contact { get; }
+
+    public PcsViewModel Pcs { get; }
 
     /// <summary>What the question tried did not work, and it is still there.</summary>
     public event Action? DialogFailed;
@@ -165,8 +181,19 @@ public sealed class MainViewModel : ObservableObject
         get => _screen;
         private set
         {
+            var left = _screen;
             if (Set(ref _screen, value))
             {
+                // What these pages still wait for must not move the person.
+                if (left == AddGame)
+                {
+                    AddGame.Leave();
+                }
+                else if (left == SteamGames)
+                {
+                    SteamGames.Leave();
+                }
+
                 Raise(nameof(ShowsTabs));
                 Raise(nameof(IsLibrary));
                 Raise(nameof(IsAchievements));
@@ -175,16 +202,16 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    public bool ShowsTabs =>
-        Screen == Library || Screen == Achievements || Screen == Preferences || Screen == Validate || Screen == EpicGames;
+    public bool ShowsTabs => IsLibrary || IsAchievements || IsPreferences;
 
     public bool IsLibrary
     {
-        // Validating is part of the library.
-        get => Screen == Library || Screen == Validate;
+        // Validating, adding a game, the contact and choosing the Steam game of one are part of the library.
+        get => Screen == Library || Screen == Validate || Screen == AddGame || Screen == Contact
+            || (Screen == SteamGames && SteamGames.IsPicking);
         set
         {
-            if (value && Screen != Validate)
+            if (value && !IsLibrary)
             {
                 Screen = Library;
             }
@@ -205,11 +232,12 @@ public sealed class MainViewModel : ObservableObject
 
     public bool IsPreferences
     {
-        // Choosing Epic games is part of the preferences.
-        get => Screen == Preferences || Screen == EpicGames;
+        // Choosing games of the stores and the list of PCs are part of the preferences.
+        get => Screen == Preferences || Screen == EpicGames || Screen == Steam || Screen == Pcs
+            || (Screen == SteamGames && !SteamGames.IsPicking);
         set
         {
-            if (value && Screen != EpicGames)
+            if (value && !IsPreferences)
             {
                 ShowPreferences();
             }
@@ -259,7 +287,14 @@ public sealed class MainViewModel : ObservableObject
     public void ShowAchievements() => Screen = Achievements;
 
     /// <summary>The window is in front again. The person may have changed something on the site.</summary>
-    public void ComeBack() => _session.Library.RefreshIfOld();
+    public void ComeBack()
+    {
+        _session.Library.RefreshIfOld();
+        if (Screen == Steam)
+        {
+            _ = Steam.ReadQuietlyAsync();
+        }
+    }
 
     public void ShowValidate() => Screen = Validate;
 
@@ -267,6 +302,64 @@ public sealed class MainViewModel : ObservableObject
     {
         Screen = EpicGames;
         _ = EpicGames.OpenAsync();
+    }
+
+    public void ShowAddGame()
+    {
+        AddGame.Open();
+        Screen = AddGame;
+    }
+
+    public void ShowContact()
+    {
+        Contact.Open();
+        Screen = Contact;
+    }
+
+    public void ShowSteam()
+    {
+        _ = Steam.OpenAsync();
+        Screen = Steam;
+    }
+
+    /// <param name="gameId">The game of the library that one is being chosen for, or null to import.</param>
+    public void ShowSteamGames(int? gameId = null)
+    {
+        _ = SteamGames.OpenAsync(gameId);
+        Screen = SteamGames;
+    }
+
+    public void ShowPcs()
+    {
+        _ = Pcs.OpenAsync();
+        Screen = Pcs;
+    }
+
+    private void ShowSteamGameFor(int gameId) => ShowSteamGames(gameId);
+
+    // The page that asked for them: the one of the game, which is still open, or the one of Steam.
+    private void LeaveSteamGames(int? gameId)
+    {
+        if (gameId is null)
+        {
+            ShowSteam();
+        }
+        else
+        {
+            ReturnToLibrary();
+        }
+    }
+
+    private void ReturnToLibrary()
+    {
+        OpenLibrary();
+        Library.TakeFocusBack();
+    }
+
+    private void ShowAddedGame(int gameId)
+    {
+        OpenLibrary();
+        Library.ShowAdded(gameId);
     }
 
     private void ShowPreferences()
@@ -411,6 +504,11 @@ public sealed class MainViewModel : ObservableObject
             if (Dialog == dialog)
             {
                 Dialog = null;
+            }
+
+            if (dialog.Then is { } then)
+            {
+                await then();
             }
         }
         else if (Dialog == dialog)

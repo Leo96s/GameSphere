@@ -21,6 +21,9 @@ internal sealed class TestDesk : IDisposable
     public static readonly SearchPlace Disk = new("/pc/disk", PlaceKind.Disk);
     public static readonly SearchPlace NewDisk = new("/pc/new", PlaceKind.Disk);
     private readonly bool _ownsData;
+    // That of this test. Work that ends late and asks for the current one, while the next test makes its own, would tie it
+    // to the wrong thread.
+    private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
 
     public TestDesk(TemporaryData? data = null, Texts? texts = null, bool isLinked = true, Action<LocalState>? prepare = null)
     {
@@ -216,15 +219,15 @@ internal sealed class TestDesk : IDisposable
         }
     }
 
-    private static void OnUi(Action action)
+    private void OnUi(Action action)
     {
-        if (Dispatcher.UIThread.CheckAccess())
+        if (_dispatcher.CheckAccess())
         {
             action();
         }
         else
         {
-            Dispatcher.UIThread.Post(action);
+            _dispatcher.Post(action);
         }
     }
 }
@@ -240,6 +243,18 @@ internal sealed class FakeServer(LibraryImporter importer) : IServerLink
     public FakeSite Site { get; } = new();
 
     public ILibrarySite Library => Site;
+
+    private FakeEditSite? _edit;
+
+    public FakeEditSite Changes => _edit ??= new(Site);
+
+    public IEditSite Edit => Changes;
+
+    private FakeAccountSite? _account;
+
+    public FakeAccountSite Others => _account ??= new(Site);
+
+    public IAccountSite Account => Others;
 
     public FakeStoreSite Hours { get; } = new();
 
@@ -383,6 +398,16 @@ internal sealed class FakeDesktop : IDesktop
     public string? File { get; set; }
 
     public Task<string?> PickFileAsync(string title) => Task.FromResult(File);
+
+    public string? Destination { get; set; }
+
+    public List<string> Suggested { get; } = [];
+
+    public Task<string?> SaveFileAsync(string title, string suggestedName)
+    {
+        Suggested.Add(suggestedName);
+        return Task.FromResult(Destination);
+    }
 
     public void HideWindow() => Hidden++;
 

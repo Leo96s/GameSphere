@@ -41,6 +41,23 @@ public sealed class DeviceAccessTests(PostgreSqlFixture database) : DeviceTestBa
         "PUT api/library/{id:int}/store-hours",
         "DELETE api/library/store-hours/epic",
         "POST api/steam/sync",
+        "POST api/library",
+        "PUT api/library/{id:int}/status",
+        "PUT api/library/{id:int}/color",
+        "PUT api/library/{id:int}/review",
+        "DELETE api/library/{id:int}/review",
+        "PUT api/library/{id:int}/hours",
+        "PUT api/library/{id:int}/hours/source",
+        "POST api/library/{id:int}/hours/import",
+        "PUT api/library/{id:int}/cover",
+        "DELETE api/library/{gameId:int}",
+        "GET api/library/{gameId:int}/saves/{saveId:int}/content",
+        "DELETE api/library/{gameId:int}/saves/{saveId:int}",
+        "GET api/steam",
+        "GET api/steam/games",
+        "POST api/steam/import",
+        "PUT api/steam/games/{appId:int}/library/{gameId:int}",
+        "GET api/devices",
         "GET api/devices/current",
         CurrentDevice,
     ];
@@ -107,8 +124,8 @@ public sealed class DeviceAccessTests(PostgreSqlFixture database) : DeviceTestBa
         foreach (var (device, path, expected) in new[]
         {
             ("gsd_wrong", "/api/library", HttpStatusCode.Unauthorized),
-            (key, "/api/devices", HttpStatusCode.Forbidden),
-            ("gsd_wrong", "/api/devices", HttpStatusCode.Forbidden),
+            (key, "/api/devices/pairings/BBBB-BBBB", HttpStatusCode.Forbidden),
+            ("gsd_wrong", "/api/devices/pairings/BBBB-BBBB", HttpStatusCode.Forbidden),
         })
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, path);

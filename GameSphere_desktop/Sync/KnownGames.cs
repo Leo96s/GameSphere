@@ -10,10 +10,14 @@ internal sealed class KnownGames
     private readonly Dictionary<string, int> _byPath = new(RealPath.Comparer);
     private readonly Dictionary<int, int> _bySteam = [];
     private readonly Dictionary<string, int> _byTitle = [];
+    // Only of what the person removed, which must not come back under another path and title.
+    private readonly Dictionary<HeroicGame, int> _removed = [];
     private readonly HashSet<int> _found = [];
+    private readonly IReadOnlyList<SameGames> _gone;
 
-    public KnownGames(IEnumerable<LocalGame> games)
+    public KnownGames(IEnumerable<LocalGame> games, IReadOnlyList<RemovedGame> removed)
     {
+        _gone = [.. removed.Select(game => game.Same())];
         foreach (var game in games)
         {
             _games.Add(game);
@@ -30,7 +34,8 @@ internal sealed class KnownGames
         else
         {
             index = _games.Count;
-            _games.Add(LocalGame.From(found));
+            var game = LocalGame.From(found);
+            _games.Add(_gone.Any(gone => gone.Has(game)) ? game.Removed() : game);
         }
 
         _found.Add(index);
@@ -44,6 +49,7 @@ internal sealed class KnownGames
         var index = 0;
         return (!found.IsProgram && _byPath.TryGetValue(PathKey(found.Path), out index))
             || (found.SteamAppId is { } appId && _bySteam.TryGetValue(appId, out index))
+            || (found.Heroic is { } heroic && _removed.TryGetValue(heroic, out index))
             || (GameTitle.Key(found.Title, found.IsProgram) is { } title && _byTitle.TryGetValue(title, out index))
                 ? index
                 : null;
@@ -54,6 +60,11 @@ internal sealed class KnownGames
         if (!game.IsProgram)
         {
             _byPath.TryAdd(PathKey(game.Path), index);
+        }
+
+        if (game is { IsRemoved: true, Heroic: { } heroic })
+        {
+            _removed.TryAdd(heroic, index);
         }
 
         if (game.SteamAppId is { } appId)

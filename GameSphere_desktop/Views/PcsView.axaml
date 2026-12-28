@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.PcsView" x:DataType="vm:PcsViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Classes="page" MaxWidth="900">
+      <Button Name="back" Classes="ghost" c:Look.Icon="{StaticResource IconLeft}" c:Look.FocusWhenShown="True" Content="{l:Text BackToPreferences}"
+              Command="{Binding BackCommand}" />
+      <TextBlock Classes="h1" Text="{l:Text YourPcs}" />
+
+      <StackPanel Spacing="8" IsVisible="{Binding IsLoading}">
+        <c:ReadingCells HorizontalAlignment="Left" />
+        <TextBlock Classes="hint" Text="{l:Text Loading}" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+
+      <StackPanel Spacing="8" IsVisible="{Binding HasFailed}">
+        <TextBlock Classes="body" Text="{Binding FailedBody}" AutomationProperties.LiveSetting="Assertive" />
+        <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+      </StackPanel>
+
+      <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding ShowsList}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PcRow">
+            <Border Classes="line" Padding="0,8">
+              <DockPanel HorizontalSpacing="12">
+                <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text Disconnect}" AutomationProperties.Name="{l:Text Unlink}" VerticalAlignment="Center"
+                        IsVisible="{Binding IsThis}" Command="{Binding $parent[ItemsControl].((vm:PcsViewModel)DataContext).UnlinkCommand}" />
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Classes="strong" Text="{Binding Name}" />
+                  <TextBlock Classes="hint" Text="{Binding Detail}" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock Classes="hint" Text="{l:Text PcsOnlyThis}" IsVisible="{Binding IsOnlyThis}" />
+      <StackPanel Spacing="8" IsVisible="{Binding HasOthers}">
+        <Button c:Look.Icon="{StaticResource IconLink}" Content="{l:Text PcsUnlinkOther}" Command="{Binding SiteCommand}" />
+        <TextBlock Classes="hint" Text="{l:Text PcsOnlyItself}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

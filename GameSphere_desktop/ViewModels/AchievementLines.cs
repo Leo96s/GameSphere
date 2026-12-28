@@ -64,6 +64,6 @@ public sealed record AchievementRow : AchievementLine
 
 public sealed record SaveRow(string Version, string Date, string FileName, string Size, string Reader, bool IsNewest);
 
-public sealed record HoursRow(string Name, string Hours, bool Counts, string Date);
+public sealed record HoursRow(string Name, string Hours, bool Counts, string Date, SitePlayTimeSource Source);
 
 public sealed record AddOnRow(string Name, string Hours);

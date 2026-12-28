@@ -132,9 +132,13 @@
   <StreamGeometry x:Key="IconLock">M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3</StreamGeometry>
   <StreamGeometry x:Key="IconPlay">M8 5.500v13l10 -6.500z</StreamGeometry>
   <StreamGeometry x:Key="IconPause">M9 6v12M15 6v12</StreamGeometry>
+  <StreamGeometry x:Key="IconUpload">M12 16V5M7.500 9.500L12 5l4.500 4.500M5 19h14</StreamGeometry>
+  <StreamGeometry x:Key="IconDownload">M12 5v11M7.500 11.500L12 16l4.500 -4.500M5 19h14</StreamGeometry>
+  <StreamGeometry x:Key="IconFile">M7 4h7l3 3v13H7zM14 4v3h3</StreamGeometry>
   <StreamGeometry x:Key="IconTrash">M5 7h14M10 7V4h4v3M7 7l1 13h8l1 -13M10.500 11v5M13.500 11v5</StreamGeometry>
   <StreamGeometry x:Key="IconGear">M18.694 9.953L21.060 10.402L21.060 13.598L18.694 14.047L18.181 15.286L19.536 17.277L17.277 19.536L15.286 18.181L14.047 18.694L13.598 21.060L10.402 21.060L9.953 18.694L8.714 18.181L6.723 19.536L4.464 17.277L5.819 15.286L5.306 14.047L2.940 13.598L2.940 10.402L5.306 9.953L5.819 8.714L4.464 6.723L6.723 4.464L8.714 5.819L9.953 5.306L10.402 2.940L13.598 2.940L14.047 5.306L15.286 5.819L17.277 4.464L19.536 6.723L18.181 8.714zM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0</StreamGeometry>
   <StreamGeometry x:Key="IconUser">M8 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M5 20a7 7 0 0 1 14 0</StreamGeometry>
   <StreamGeometry x:Key="IconLogout">M10 5H5v14h5M14 8l4 4l-4 4M18 12H9</StreamGeometry>
+  <StreamGeometry x:Key="IconSend">M4 12L20 5l-5 15l-3.500 -6.500z</StreamGeometry>
   <StreamGeometry x:Key="IconTrophy">M8 4h8v5a4 4 0 0 1 -8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1 -3 3M12 13v4M8.500 20h7M10 17h4</StreamGeometry>
 </ResourceDictionary>

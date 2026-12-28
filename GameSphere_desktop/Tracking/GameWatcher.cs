@@ -50,6 +50,9 @@ public sealed class GameWatcher(TimeProvider clock)
         return new WatchResult(opened, [.. _open.Values.Select(open => open.Session)], closed);
     }
 
+    /// <summary>Forgets an open game, without saying that it closed.</summary>
+    public void Drop(Guid game) => _open.Remove(game);
+
     public IReadOnlyList<WatchedSession> CloseAll()
     {
         WatchedSession[] closed = [.. _open.Values.Select(open => open.Session)];

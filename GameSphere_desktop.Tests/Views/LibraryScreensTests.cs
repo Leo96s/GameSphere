@@ -66,7 +66,7 @@ public sealed class LibraryScreensTests
         Assert.Contains("Rita Test", texts);
         Assert.Contains("10 / 50 XP", texts);
         var buttons = content.GetVisualDescendants().OfType<Button>().ToList();
-        Assert.Equal(["Ver perfil no site", "Desligar este PC"], buttons.Select(ShownWindow.NameOf));
+        Assert.Equal(["Ver perfil no site", "Contacto", "Desligar este PC"], buttons.Select(ShownWindow.NameOf));
 
         shown.Desk.Main.Account.ProfileCommand.Execute(null);
         await TestDesk.Until(() => shown.Desk.Desktop.Opened.Count > 0);
@@ -135,7 +135,7 @@ public sealed class LibraryScreensTests
         var buttons = shown.Visible<Button>().Select(ShownWindow.NameOf).ToList();
         Assert.DoesNotContain(shown.Visible<Button>(), button => button.Classes.Contains("gear"));
         Assert.Contains("Este jogo não está instalado neste PC.", shown.Visible<TextBlock>().Select(text => text.Text));
-        Assert.Single(buttons, "Mudar no site");
+        Assert.Single(buttons, "Enviar save");
         Assert.Empty(shown.Visible<TextBox>());
     }
 

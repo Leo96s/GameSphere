@@ -37,6 +37,8 @@
           </Border>
           <Button Classes="menu" c:Look.Icon="{StaticResource IconUser}" Content="{l:Text SeeProfile}" Command="{Binding ProfileCommand}"
                   Click="OnChosen" />
+          <Button Classes="menu" c:Look.Icon="{StaticResource IconSend}" Content="{l:Text Contact}" Command="{Binding ContactCommand}"
+                  Click="OnChosen" />
           <Button Classes="menu" c:Look.Icon="{StaticResource IconLogout}" Content="{l:Text Unlink}" Command="{Binding UnlinkCommand}"
                   Click="OnChosen" />
         </StackPanel>

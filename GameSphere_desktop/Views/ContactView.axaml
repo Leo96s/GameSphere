@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.ContactView" x:DataType="vm:ContactViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Classes="page" MaxWidth="700">
+      <Button Name="back" Classes="ghost" c:Look.Icon="{StaticResource IconLeft}" c:Look.FocusWhenShown="True" Content="{l:Text BackToLibrary}"
+              Command="{Binding BackCommand}" />
+      <StackPanel Spacing="8">
+        <TextBlock Classes="h1" Text="{l:Text Contact}" />
+        <TextBlock Classes="body" Text="{l:Text ContactLede}" IsVisible="{Binding ShowsForm}" />
+      </StackPanel>
+
+      <StackPanel Spacing="12" IsVisible="{Binding IsSent}">
+        <TextBlock Classes="body strong" Text="{l:Text ContactSent}" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding IsSent}" />
+        <Button Name="another" Content="{l:Text ContactAnother}" Command="{Binding AnotherCommand}" />
+      </StackPanel>
+
+      <StackPanel Spacing="16" IsVisible="{Binding ShowsForm}">
+        <WrapPanel ItemSpacing="12" LineSpacing="8" IsEnabled="{Binding IsIdle}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="label" Text="{l:Text ContactSubjectLabel}" />
+            <ComboBox Width="260" ItemsSource="{Binding Subjects}" SelectedItem="{Binding Subject}" DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}"
+                      AutomationProperties.Name="{l:Text ContactSubjectLabel}" />
+          </StackPanel>
+          <StackPanel Spacing="4" IsVisible="{Binding IsAboutSave}">
+            <TextBlock Classes="label" Text="{l:Text ContactGame}" />
+            <ComboBox Width="260" ItemsSource="{Binding Games}" SelectedItem="{Binding Game}" DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}"
+                      AutomationProperties.Name="{l:Text ContactGame}" />
+          </StackPanel>
+          <StackPanel Spacing="4" IsVisible="{Binding ShowsVersions}">
+            <TextBlock Classes="label" Text="{l:Text ContactVersion}" />
+            <ComboBox Width="260" ItemsSource="{Binding Versions}" SelectedItem="{Binding Version}" DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}"
+                      AutomationProperties.Name="{l:Text ContactVersion}" />
+          </StackPanel>
+        </WrapPanel>
+        <TextBlock Classes="error" Text="{Binding GameError}" IsVisible="{Binding HasGameError}" AutomationProperties.LiveSetting="Assertive" />
+        <StackPanel Spacing="8" IsVisible="{Binding HaveSavesFailed}">
+          <TextBlock Classes="error" Text="{l:Text ContactSavesFailed}" AutomationProperties.LiveSetting="Polite" />
+          <Button Classes="sm" Content="{l:Text TryAgain}" Command="{Binding RetrySavesCommand}" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="{l:Text ContactMessage}" />
+          <TextBox Classes="long" Text="{Binding Message}" MaxLength="{Binding Limit}" Classes.wrong="{Binding HasMessageError}" IsEnabled="{Binding IsIdle}"
+                   AutomationProperties.Name="{l:Text ContactMessage}" />
+          <TextBlock Classes="hint" Text="{l:Text ContactMessageHint}" />
+          <TextBlock Classes="error" Text="{Binding MessageError}" IsVisible="{Binding HasMessageError}" AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding ShowsAttach}">
+          <CheckBox IsChecked="{Binding IncludeSave}" IsEnabled="{Binding IsIdle}" MinHeight="44" AutomationProperties.Name="{l:Text ContactAttach}">
+            <TextBlock Text="{l:Text ContactAttach}" MaxWidth="340" TextWrapping="Wrap" />
+          </CheckBox>
+          <TextBlock Classes="hint" Text="{l:Text ContactAttachHint}" />
+        </StackPanel>
+
+        <TextBlock Classes="hint" Text="{l:Text ContactPrivacy}" />
+        <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" AutomationProperties.LiveSetting="Assertive" />
+        <Button Content="{l:Text ContactSendWithout}" Command="{Binding SendWithoutCommand}" IsVisible="{Binding IsTooLarge}" />
+        <TextBlock Classes="error" Text="{l:Text ContactOffline}" IsVisible="{Binding IsOffline}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="primary" c:Look.Icon="{StaticResource IconSend}" Content="{Binding SendText}" Command="{Binding SendCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

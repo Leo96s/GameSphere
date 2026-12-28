@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.SteamGamesView" x:DataType="vm:SteamGamesViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Classes="foot" IsVisible="{Binding ShowsFoot}">
+      <DockPanel>
+        <WrapPanel Classes="footButtons" IsVisible="{Binding IsImportMode}">
+          <Button Classes="primary" c:Look.Icon="{StaticResource IconPlus}" Content="{Binding ImportText}" Command="{Binding ImportCommand}" />
+        </WrapPanel>
+        <Panel VerticalAlignment="Center" Margin="0,0,12,0">
+          <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" AutomationProperties.LiveSetting="Assertive" />
+          <TextBlock Classes="hint" Text="{Binding Status}" IsVisible="{Binding !HasError}" AutomationProperties.LiveSetting="Polite" />
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Classes="page" MaxWidth="900">
+        <Button Name="back" Classes="ghost" c:Look.Icon="{StaticResource IconLeft}" c:Look.FocusWhenShown="True" Content="{Binding BackText}"
+                Command="{Binding BackCommand}" />
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h1" Text="{Binding Heading}" />
+          <TextBlock Classes="body" Text="{l:Text SteamGamesLede}" IsVisible="{Binding ShowsLede}" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsLoading}">
+          <c:ReadingCells HorizontalAlignment="Left" />
+          <TextBlock Classes="hint" Text="{l:Text SteamReadingGames}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding HasFailed}">
+          <TextBlock Classes="body" Text="{Binding FailedBody}" AutomationProperties.LiveSetting="Assertive" />
+          <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+        </StackPanel>
+
+        <TextBlock Classes="body" Text="{Binding EmptyBody}" IsVisible="{Binding IsEmpty}" />
+
+        <StackPanel Spacing="4" Width="300" HorizontalAlignment="Left" IsVisible="{Binding ShowsList}">
+          <TextBlock Classes="label" Text="{l:Text SteamGamesSearch}" />
+          <TextBox Text="{Binding Search}" MaxLength="200" AutomationProperties.Name="{l:Text SteamGamesSearch}" />
+        </StackPanel>
+        <TextBlock Classes="body" Text="{l:Text SteamNoMatch}" IsVisible="{Binding HasNoMatch}" AutomationProperties.LiveSetting="Polite" />
+
+        <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding ShowsList}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <VirtualizingStackPanel CacheLength="1" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SteamRow">
+              <Border Classes="line" Padding="0,8">
+                <DockPanel HorizontalSpacing="12">
+                  <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsPicked}" MinWidth="32" MinHeight="44" AutomationProperties.Name="{Binding PickName}"
+                            IsVisible="{Binding $parent[ItemsControl].((vm:SteamGamesViewModel)DataContext).IsImportMode}" />
+                  <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text UseSteamGame}" Command="{Binding UseCommand}"
+                          AutomationProperties.Name="{Binding UseName}" VerticalAlignment="Center"
+                          IsVisible="{Binding $parent[ItemsControl].((vm:SteamGamesViewModel)DataContext).IsPicking}" />
+                  <TextBlock DockPanel.Dock="Right" Classes="strong" Text="{Binding Time}" VerticalAlignment="Center" />
+                  <TextBlock Classes="strong" Text="{Binding Name}" VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -1,3 +1,5 @@
+using GameSphere_desktop.Saves;
+
 namespace GameSphere_desktop.Sync;
 
 public sealed partial class GameSphereApi : ILibrarySite
@@ -58,5 +60,6 @@ public sealed partial class GameSphereApi : ILibrarySite
         path.StartsWith("/api/library?", StringComparison.Ordinal) ? MaxPageBytes
         : path.Contains("/cover/", StringComparison.Ordinal) ? MaxCoverBytes
         : path.EndsWith("/achievements", StringComparison.Ordinal) ? MaxAchievementsBytes
+        : path.EndsWith("/content", StringComparison.Ordinal) ? (int)SaveRules.MaxBytes
         : MaxAnswerBytes;
 }

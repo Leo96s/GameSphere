@@ -64,7 +64,11 @@ public sealed class MainWindowTests
         Assert.All(shown.Visible<TextBox>(), box =>
         {
             Assert.Equal(default, box.PasswordChar);
-            Assert.Contains(ShownWindow.NameOf(box), new[] { "Nome deste PC", "Endereço do GameSphere", "Procurar jogo" });
+            Assert.Contains(ShownWindow.NameOf(box), new[]
+                {
+                    "Nome deste PC", "Endereço do GameSphere", "Procurar jogo", "Horas", "Minutos", "O que achaste", "Título do jogo",
+                    "Título", "Data de lançamento (opcional)", "Procurar nos teus jogos da Steam", "Mensagem",
+                });
         });
         Assert.All(shown.Visible<TextBlock>().Select(text => text.Text ?? "").Where(text => text.Contains("palavra-passe")),
             text => Assert.Contains("nunca vê a tua palavra-passe", text));

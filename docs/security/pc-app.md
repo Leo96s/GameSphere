@@ -1,8 +1,8 @@
 # Modelação de ameaças: app para PC
 
 - Data: 23/12/2026
-- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 138
-- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3), os C da biblioteca na app (PR 4) e os D das horas das lojas e saves do Heroic.
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 146
+- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3), os C da biblioteca na app (PR 4), os D das horas das lojas e saves do Heroic e os E das funções do site na app (PR 5).
 
 ## O que estamos a construir
 
@@ -30,7 +30,7 @@ Ativos: chave de cada PC, biblioteca, horas, saves, lista de jogos instalados.
 | P1 | Código | S | Alguém convence a pessoa a confirmar o PC de outro | Mitigar | A página mostra nome, sistema e código, avisa quando confirmar e nunca confirma sozinha; o código dura 10 minutos; os PCs ligados veem-se e desligam-se no perfil | Testes da página. Resta o risco de a pessoa ignorar o aviso |
 | P2 | Código | S | Adivinhar um código ativo | Mitigar | 20^8 combinações, 10 minutos, exige sessão, 10 tentativas por minuto; quem adivinha só liga um PC alheio à sua própria conta | Teste do limite |
 | P3 | Chave | I | A base de dados ou os registos revelam chaves | Mitigar | Só SHA-256 de valores aleatórios de 32 bytes; código no fragmento do endereço; nada registado | Teste da base de dados e dos registos |
-| P4 | Chave | E | Uma chave roubada muda a conta ou apaga dados | Mitigar | Recusada por omissão fora dos endpoints marcados; só retira as horas da Epic, que um PC com a Epic ligada volta a enviar, e só pede a releitura da Steam, sem a ligar nem desligar; sem descarregar saves e sem a conta; expira sem uso; desligada no site ou ao mudar a palavra-passe | Teste sobre todos os endpoints |
+| P4 | Chave | E | Uma chave roubada muda a conta, ou muda e apaga a biblioteca e descarrega os saves | Mitigar em parte | Recusada por omissão fora dos endpoints marcados; sem a conta, o email, a palavra-passe, a ligação da Steam e os outros PCs. Dentro da biblioteca do dono, pode mudar e apagar jogos e saves e descarregar saves, como o dono: não há como recuperar o que apagar. Há limites de 30 remoções e 30 descargas por minuto, que atrasam mas não impedem; a chave é guardada pelo sistema, expira sem uso e deixa de valer ao desligar o PC no site ou ao mudar a palavra-passe | Teste sobre todos os endpoints e testes dos limites |
 | P5 | Chave | S | A chave é entregue duas vezes | Mitigar | Entrega única, com o pedido consumido na mesma transação | Teste com pedidos simultâneos |
 | P6 | API | I, T | Ver ou mudar dados de outra pessoa | Mitigar | Tudo filtrado pelo dono da chave; jogos e PCs alheios respondem 404 | Testes com dois utilizadores |
 | P7 | Sessões | T | Tempo repetido ou inventado dá XP | Mitigar em parte | Sessão com chave única, limitada ao tempo que passou; a dúvida conta a menos. Inventar horas já é possível à mão e só muda o que a própria pessoa vê; rever com os perfis públicos | Testes de reenvio, ordem e simultâneos |
@@ -76,7 +76,7 @@ Atrás do Nginx, os limites por endereço são partilhados por todas as pessoas,
 | C2 | Respostas do site e cópia | T, D | Resposta ou ficheiro malformado ou enorme | Mitigar | Tamanho máximo por pedido, limites por lista, textos limpos, endereços só `https`; ficheiro estragado posto de lado | Testes com respostas inválidas |
 | C3 | Pastas fora das lojas | I | Nomes de pastas privadas saem do PC | Mitigar | Nada é enviado antes de a pessoa confirmar cada jogo; sistema, lojas e outros utilizadores fora | Testes de que nada é pedido ao site |
 | C4 | Procura | D | Um disco grande prende a procura | Mitigar | Profundidade e número de pastas limitados; ligações para fora ignoradas; um erro não para a procura | Testes dos limites |
-| C5 | Conta | I, E | A chave do PC lê mais do que a app precisa | Mitigar | Só o nome, sem email nem imagem; a releitura da Steam responde apenas com o número de jogos atualizados e os envios de horas com as horas do próprio jogo | Teste sobre todos os endpoints |
+| C5 | Conta | I, E | A chave do PC lê ou faz mais do que a app precisa | Mitigar em parte | Só o nome, sem email nem imagem da conta nem número da Steam. A chave lê a biblioteca, os saves, os jogos da conta Steam ligada e os nomes dos PCs ligados, e muda o que o critério 90 diz | Teste sobre todos os endpoints e das respostas |
 
 ### Horas das lojas e saves do Heroic
 
@@ -91,6 +91,16 @@ Fronteiras de confiança novas: os ficheiros do Heroic, que outro programa escre
 | D5 | Saves | I | Uma pasta partilhada leva a app a enviar o save de outro jogo | Mitigar | Pasta exclusiva só com um prefixo que não é o padrão e que mais nenhum jogo usa; na dúvida, só pastas com o nome do jogo e pergunta sempre | Testes com pastas partilhadas |
 | D6 | Configuração do Heroic | T, I | A configuração aponta para qualquer sítio do disco | Mitigar | Prefixo em falta, raiz ou que contenha as pastas da pessoa é ignorado; ligações nunca são seguidas; limites de tamanho e de procura | Testes com configurações estragadas |
 
+### Funções do site na app (PR 5)
+
+Fronteiras de confiança novas: o ficheiro onde a app guarda um save descarregado e os ficheiros que a pessoa escolhe para enviar.
+
+| ID | Componente | STRIDE | Ameaça | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|
+| E1 | Descarga de saves | T | Um save descarregado escreve por cima do save do jogo ou de outro ficheiro, ou fica a meio | Mitigar | A pessoa escolhe o sítio; o nome sugerido é limpo; nunca por cima do save seguido nem dentro da pasta dele ou do jogo; limite de 50 MB e de tempo; escrito num ficheiro temporário ao lado e só depois movido | Testes dos caminhos e de descargas falhadas |
+| E2 | Remoção | T | Um jogo é apagado sem querer, ou a app volta a juntá-lo | Mitigar | Confirmação com o que se perde; lista dos jogos removidos guardada no PC, que impede juntá-los sozinhos também quando são instalados depois; limite de remoções por pessoa | Testes da confirmação, da marca e do limite |
+| E3 | Imagem | I, D | A imagem escolhida é outro tipo de ficheiro, grande demais ou leva dados escondidos, como o local de uma fotografia | Mitigar em parte | A app confirma o tipo e os 5 MB antes de enviar e o servidor volta a confirmar; só o dono a vê. Os dados dentro da imagem ficam, como no site e como diz a política | Testes dos tipos e tamanhos |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |
@@ -99,6 +109,8 @@ Fronteiras de confiança novas: os ficheiros do Heroic, que outro programa escre
 | Títulos, números da Steam e horas guardadas no PC dos jogos instalados | Juntá-los à biblioteca | Contrato, a pedido da pessoa | Só o dono; os que não são juntos não ficam guardados | Com o jogo | Título e número da Steam ao IGDB, sem identificar a pessoa |
 | Nome da conta, biblioteca, conquistas, medalhas e nível, e fichas abertas | Mostrar na app, também sem ligação | Contrato | Só quem usa a conta desse PC | No PC até desligar ou mudar de conta | Não; o PC pede as capas ao IGDB |
 | Nomes e caminhos de jogos fora das lojas | Perguntar se são jogos | Contrato | Só a pessoa; ficam no PC até confirmar | No PC | Não |
+| Saves descarregados, estado da Steam, jogos da conta Steam e lista de PCs | Fazer na app o que se faz no site | Contrato, a pedido da pessoa | Só quem usa a conta desse PC | O save fica onde a pessoa o guardar; o resto enquanto a app o mostra | Não |
+| Mensagem de contacto escrita na app, com o save se autorizado | Corrigir o problema ou avaliar a ideia | Os mesmos do contacto no site | O projeto, por email | Como no site | Serviço de email |
 | Início e duração de cada sessão | Contar horas sem repetir | Contrato | Só o servidor | Com o jogo | Não |
 | Horas da conta da Epic e do Heroic nos jogos da biblioteca | Mostrar as horas jogadas fora da app | Contrato, a pedido da pessoa | Só o dono | Até desligar a Epic em todos os PCs que a tenham ligada (as da Epic), ou com o jogo | A app pede as horas à Epic Games a partir do PC |
 | Sessão da Epic guardada pelo Heroic | Ler as horas | Consentimento, ao ligar a Epic | Só a app, no PC, enquanto lê | Não é guardada pela app | Só para a Epic Games, que a emitiu; nunca para o GameSphere |

@@ -446,6 +446,26 @@ public sealed class BackgroundWork : IDisposable
         Notify();
     }
 
+    /// <summary>A game that left the library: its open session ends and nothing of it stays in the queue.</summary>
+    public void Forget(Guid game)
+    {
+        lock (_gate)
+        {
+            _watcher.Drop(game);
+            _open = [.. _open.Where(session => session.Game != game)];
+            if (_before.Remove(game, out var before))
+            {
+                before.Registration.Stop.Cancel();
+                before.Settling?.Cancel();
+            }
+
+            _sendOnClose.Remove(game);
+            _outbox.DropGame(game);
+        }
+
+        Notify();
+    }
+
     /// <summary>The person unlinked this PC: the queue and the copies are deleted.</summary>
     public void Clear()
     {

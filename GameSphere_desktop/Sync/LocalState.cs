@@ -11,6 +11,8 @@ namespace GameSphere_desktop.Sync;
 public sealed class LocalState
 {
     private const int Version = 1;
+    // The oldest ones are left out after this many.
+    private const int MaxRemoved = 500;
     private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
@@ -25,6 +27,7 @@ public sealed class LocalState
     private AppSettings _settings = AppSettings.Default;
     private IReadOnlyList<LocalGame> _games = [];
     private StoreState? _stores;
+    private IReadOnlyList<RemovedGame> _removed = [];
 
     /// <summary>Reads the saved state. A corrupted one is set aside as <c>state.json.bad</c>.</summary>
     public LocalState(DataFolder folder, IErrorLog log)
@@ -47,6 +50,7 @@ public sealed class LocalState
             _settings = settings;
             _games = [.. games.Select(game => game.Migrated())];
             _stores = saved.Stores;
+            _removed = ReadRemoved(saved.Removed, log);
         }
         catch (JsonException exception)
         {
@@ -123,7 +127,7 @@ public sealed class LocalState
             StateFile file;
             lock (_gate)
             {
-                file = new StateFile(Version, _settings, _games, _stores);
+                file = new StateFile(Version, _settings, _games, _stores, JsonSerializer.SerializeToElement(_removed, Format));
             }
 
             AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(file, Format));
@@ -135,13 +139,43 @@ public sealed class LocalState
     {
         lock (_gate)
         {
-            var games = new KnownGames(_games);
+            var games = new KnownGames(_games, _removed);
             foreach (var game in found)
             {
                 games.Add(game);
             }
 
             _games = games.ToList();
+        }
+    }
+
+    /// <summary>Kept for every account, as the mark of an entry is.</summary>
+    internal void Remember(RemovedGame removed)
+    {
+        lock (_gate)
+        {
+            _removed = [.. _removed.Append(removed).TakeLast(MaxRemoved)];
+        }
+    }
+
+    /// <summary>The entry is of a game that the person removed.</summary>
+    internal bool IsRemoved(LocalGame game)
+    {
+        lock (_gate)
+        {
+            return _removed.Any(removed => removed.Same().Has(game));
+        }
+    }
+
+    /// <summary>The person wants these again.</summary>
+    /// <returns>Those that were forgotten.</returns>
+    internal IReadOnlyList<RemovedGame> Forget(Func<RemovedGame, bool> isWanted)
+    {
+        lock (_gate)
+        {
+            var wanted = _removed.Where(isWanted).ToList();
+            _removed = [.. _removed.Except(wanted, ReferenceEqualityComparer.Instance).Cast<RemovedGame>()];
+            return wanted;
         }
     }
 
@@ -165,6 +199,43 @@ public sealed class LocalState
         }
     }
 
+    // One entry at a time, so that a damaged one does not lose the rest.
+    private static IReadOnlyList<RemovedGame> ReadRemoved(JsonElement? saved, IErrorLog log)
+    {
+        if (saved is not { ValueKind: not JsonValueKind.Null } list)
+        {
+            return [];
+        }
+
+        if (list.ValueKind != JsonValueKind.Array)
+        {
+            log.Write("LocalState", new JsonException("The removed games are not a list."));
+            return [];
+        }
+
+        var removed = new List<RemovedGame>();
+        foreach (var item in list.EnumerateArray())
+        {
+            try
+            {
+                if (item.Deserialize<RemovedGame>(Format) is { } game && game.IsWhole())
+                {
+                    removed.Add(game);
+                }
+                else
+                {
+                    log.Write("LocalState", new JsonException("A removed game has missing values."));
+                }
+            }
+            catch (JsonException exception)
+            {
+                log.Write("LocalState", exception);
+            }
+        }
+
+        return [.. removed.TakeLast(MaxRemoved)];
+    }
+
     // A file edited by hand can have nulls where the types say there are none.
     private static bool IsWhole(LocalGame? game) =>
         game is { Title: not null, Path: not null, Candidates: not null } && game.Id != Guid.Empty
@@ -173,5 +244,6 @@ public sealed class LocalState
         && (game.SaveQuestion?.All(candidate => candidate is { Path: not null }) ?? true)
         && game.Heroic is null or { AppName: not null };
 
-    private sealed record StateFile(int Version, AppSettings? Settings, IReadOnlyList<LocalGame>? Games, StoreState? Stores = null);
+    private sealed record StateFile(
+        int Version, AppSettings? Settings, IReadOnlyList<LocalGame>? Games, StoreState? Stores = null, JsonElement? Removed = null);
 }

@@ -27,6 +27,9 @@ public sealed class DialogViewModel(Func<string> title, Func<string> body, Func<
     /// </summary>
     public Func<Task<Func<string>?>>? Attempt { get; init; }
 
+    /// <summary>Runs after an <see cref="Attempt"/> that was done, with the question already gone.</summary>
+    public Func<Task>? Then { get; init; }
+
     public Func<string>? BusyText { get; init; }
 
     public Func<string>? RetryText { get; init; }

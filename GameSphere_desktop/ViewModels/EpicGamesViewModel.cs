@@ -251,6 +251,14 @@ public sealed class EpicGamesViewModel : ObservableObject
 
         var result = await _session.Stores.BringAsync(picks);
         _isJoining = false;
+        // The person ticked them, so the ones that had been removed count again.
+        var same = new SameGames();
+        foreach (var pick in picks.Where(pick => result.Apps.Contains(pick.AppName) || result.AlreadyThere.Contains(pick.AppName)))
+        {
+            same.Add(pick.Title, heroic: new HeroicGame(HeroicRunner.Legendary, pick.AppName), catalogId: pick.CatalogId);
+        }
+
+        await _session.RestoreRemovedAsync(same);
         if (opening != _opening)
         {
             return;

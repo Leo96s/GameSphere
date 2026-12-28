@@ -34,6 +34,7 @@ public sealed class WholePathTests
         };
         var state = new LocalState(data.Folder, log);
         var outbox = new Outbox(data.Folder, log);
+        var dispatcher = Avalonia.Threading.Dispatcher.UIThread;
         using var session = new AppSession(new AppParts
         {
             State = state,
@@ -52,7 +53,7 @@ public sealed class WholePathTests
             Cache = new LibraryCache(data.Folder, log),
             Clock = new ManualClock { SkipsWaits = false },
             Log = log,
-            OnUi = action => Avalonia.Threading.Dispatcher.UIThread.Post(action),
+            OnUi = action => dispatcher.Post(action),
         });
         var main = new MainViewModel(
             session, new Texts(Language.Portuguese), desktop, new ManualClock { SkipsWaits = false }, log, action => action(), "Sala");

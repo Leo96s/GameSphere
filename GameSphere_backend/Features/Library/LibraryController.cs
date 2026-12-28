@@ -29,6 +29,7 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
 
     // It can ask the catalogue for the chosen game, so it shares its limit.
     [HttpPost]
+    [AllowDevice]
     [EnableRateLimiting(CatalogServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Create([FromBody] LibraryEntryRequest request, CancellationToken cancellationToken)
     {
@@ -39,30 +40,37 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
     }
 
     [HttpPut("{id:int}/status")]
+    [AllowDevice]
     public async Task<IActionResult> SetStatus(int id, [FromBody] SetStatusRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await library.SetStatusAsync(CurrentUserId, id, request.Status!.Value, cancellationToken));
 
     [HttpPut("{id:int}/color")]
+    [AllowDevice]
     public async Task<IActionResult> SetColor(int id, [FromBody] SetColorRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await library.SetColorAsync(CurrentUserId, id, request.Color!.Value, cancellationToken));
 
     [HttpPut("{id:int}/review")]
+    [AllowDevice]
     public async Task<IActionResult> SetReview(int id, [FromBody] ReviewRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await library.SetReviewAsync(CurrentUserId, id, request.Score!.Value, request.Text, cancellationToken));
 
     [HttpDelete("{id:int}/review")]
+    [AllowDevice]
     public async Task<IActionResult> DeleteReview(int id, CancellationToken cancellationToken) =>
         ToActionResult(await library.DeleteReviewAsync(CurrentUserId, id, cancellationToken));
 
     [HttpPut("{id:int}/hours")]
+    [AllowDevice]
     public async Task<IActionResult> SetHours(int id, [FromBody] SetPlayTimeRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await playTime.SetAsync(CurrentUserId, id, request.Minutes!.Value, cancellationToken));
 
     [HttpPut("{id:int}/hours/source")]
+    [AllowDevice]
     public async Task<IActionResult> SelectHours(int id, [FromBody] SelectPlayTimeRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await playTime.SelectAsync(CurrentUserId, id, request.Source!.Value, cancellationToken));
 
     [HttpPost("{id:int}/hours/import")]
+    [AllowDevice]
     [RequestSizeLimit(ImportRequestLimit)]
     public async Task<IActionResult> ImportHours(int id, IFormFile file, CancellationToken cancellationToken) =>
         ToActionResult(await playTime.ImportAsync(CurrentUserId, id, file, cancellationToken));

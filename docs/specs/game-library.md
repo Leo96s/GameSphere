@@ -138,7 +138,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 87. As pessoas (`npcs`, `npc` ou `people` com `visited`, `met`, `found` ou `discovered`) são uma coleção nova. `seen` e `read` só contam com documentos, com o grau das formas novas (critério 79) para nunca anularem `foundNotes` ou `discoveredBooks`, e `cached` num nível acima recusa tudo o que está por baixo, em todos os formatos. Os saves já guardados são relidos e os conjuntos só ganham conquistas.
 88. Quando a app de um PC pede ligação, o sistema deve dar-lhe um código válido por 10 minutos, e o PC só deve ficar ligado depois de a pessoa, com sessão, o confirmar no site. A chave é entregue uma única vez.
 89. O perfil deve mostrar os PCs ligados e permitir desligar cada um. Um PC desligado, com 90 dias sem uso, de uma conta desativada ou anterior a uma mudança de palavra-passe deve ser recusado.
-90. A chave de um PC só deve dar acesso a ler a biblioteca, o progresso e o catálogo, juntar jogos, enviar sessões, saves e mensagens de contacto, enviar o total de horas das lojas num jogo da pessoa, retirar as horas da Epic e pedir ao site que volte a ler a Steam ligada. Qualquer outro pedido deve ser recusado.
+90. A chave de um PC só deve dar acesso à biblioteca da própria pessoa e ao que a app precisa: ler a biblioteca, o progresso, o catálogo e o espaço usado; juntar, mudar e remover jogos (estado, cor, imagem, review, horas e fonte das horas); enviar, descarregar e apagar saves; enviar sessões, mensagens de contacto e o total de horas das lojas, e retirar as horas da Epic; ver a ligação à Steam, pedir a releitura, listar e importar os jogos de lá e escolher o jogo da Steam de uma ficha; e ver os PCs ligados e desligar-se a si próprio. Qualquer outro pedido deve ser recusado.
 91. Quando recebe jogos instalados, o sistema deve dizer quais já estão na biblioteca e quais o catálogo reconhece sem dúvida (pelo número da Steam ou por um único título igual), sem juntar nada.
 92. Quando junta jogos instalados, o sistema não deve repetir os que já lá estão nem mudar horas que já contam, mesmo que o pedido seja repetido.
 93. Quando recebe uma sessão de jogo, o sistema deve somar o tempo a partir das horas que já contavam e atualizar as conquistas de horas, dizendo quais foram ganhas.
@@ -166,14 +166,14 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 115. Depois de fechar um jogo, a app deve mostrar um só aviso com as conquistas ganhas, que se pode desligar. Nunca deve mostrar nada com um jogo aberto.
 116. A app só deve ver que programas estão abertos e onde estão. Nunca deve ler a memória deles, nem escrever nas pastas dos jogos.
 117. Quando chega tempo novo de um jogo da Steam, com a conta ligada, o site deve voltar a ler as conquistas oficiais desse jogo, no máximo de 10 em 10 minutos. As ganhas no fim da sessão não devem esperar pela releitura seguinte da conta.
-118. A app deve mostrar a biblioteca da conta com os mesmos cartões, dados, pesquisa, filtros e ordem do site. Cada jogo abre uma ficha com as conquistas, os saves, as horas e os detalhes, só para ver, com uma ligação para mudar no site. O que mudar no site aparece ao voltar à janela da app, e um jogo removido lá sai também dos cartões. Os textos que o site esconde de uma conquista secreta da Steam também ficam escondidos.
+118. A app deve mostrar a biblioteca da conta com os mesmos cartões, dados, pesquisa, filtros e ordem do site. Cada jogo abre uma ficha com as conquistas, os saves, as horas e os detalhes, onde se muda o mesmo que no site (critérios 139 a 141). O que mudar no site aparece ao voltar à janela da app, e um jogo removido lá sai também dos cartões. Os textos que o site esconde de uma conquista secreta da Steam também ficam escondidos.
 119. Só os jogos deste PC devem ter, na capa, o acesso às opções da app (como o save e o jogo aberto).
-120. A app deve mostrar as conquistas gerais e as medalhas como o site, e o nome da conta, o nível e a barra de XP, com o perfil a abrir no navegador e a opção de desligar o PC. A primeira página deve ficar ao centro em qualquer largura de janela.
+120. A app deve mostrar as conquistas gerais e as medalhas como o site, e o nome da conta, o nível e a barra de XP, com o perfil a abrir no navegador e as opções de abrir o contacto e de desligar o PC. A primeira página deve ficar ao centro em qualquer largura de janela.
 121. Sem ligação, a app deve mostrar a biblioteca, as conquistas e o nível lidos da última vez, com a data, e as fichas já abertas. Essa cópia só pode ser lida pela pessoa e deve ser apagada ao desligar o PC ou ao mudar de conta.
 122. A app deve procurar jogos fora das lojas: nas pastas da raiz de cada disco e nas que estão dentro delas, com um programa até 3 níveis. Nos Programas e na pasta pessoal só contam pastas com sinal de um motor de jogo. As pastas do sistema, das lojas e de outros utilizadores ficam de fora, e um jogo de loja não se repete.
 123. Um jogo encontrado fora das lojas deve ficar por validar. Até a pessoa confirmar, o nome não sai do PC, não contam horas e os saves não são seguidos. Os que já estavam na biblioteca ficam.
 124. A pessoa deve poder confirmar vários de uma vez, corrigindo o nome, ou dizer que não é um jogo. O recusado não volta a ser perguntado e pode ser recuperado na lista dos ignorados.
-125. A chave do PC só deve dar as leituras de que a app precisa (biblioteca, conquistas, gerais, medalhas, progresso e saves), além do que o critério 90 já permite. Nunca o email, a palavra-passe, os dados das contas ligadas, ligar ou desligar a Steam, ou desativar a conta.
+125. A chave do PC só deve dar o acesso do critério 90. Nunca o email, a palavra-passe, o número da conta da Steam, as contas Google ou GitHub, ligar ou desligar a Steam, ligar ou desligar outro PC, ou desativar a conta.
 126. A app para PC só deve ler a sessão do Heroic e contactar a Epic depois de a pessoa confirmar que quer ligar a Epic. A leitura nunca altera os ficheiros do Heroic.
 127. Com a Epic ligada, um jogo da Epic deve mostrar o total da conta, somado ao do Heroic quando a versão dele é anterior à 3, na fonte "Epic". A app lê ao ligar, ao abrir, depois de fechar um jogo, depois de juntar jogos e a pedido, no máximo de 10 em 10 minutos.
 128. O mesmo tempo nunca deve contar duas vezes, com pedidos repetidos, fora de ordem, simultâneos ou de dois PCs, com a app reiniciada ou com o Heroic 3: o resultado é o do total mais alto enviado uma vez, e o total de uma loja nunca é somado ao que a app contou.
@@ -187,6 +187,42 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 136. Ao fechar um jogo do Heroic, o save que mudou deve ser procurado na pasta de Windows desse jogo, com Wine e com Proton, para jogos da Epic, GOG, Amazon e juntados à mão, com ou sem a Epic ligada.
 137. Numa pasta partilhada por vários jogos, a app só deve ver as pastas com o nome do jogo e perguntar sempre antes de enviar. O save de outro jogo nunca é enviado sozinho.
 138. Uma configuração do Heroic em falta, estragada ou a apontar para uma pasta que não existe não deve impedir as outras procuras.
+
+139. Quando a pessoa muda na app o estado, a cor, a imagem, a review, as horas, a fonte das horas ou o jogo da Steam de uma ficha, a app deve guardar no site e mostrar logo a resposta. Sem ligação, não deixa mudar e diz porquê. Se falhar, então volta ao anterior, diz o motivo e mantém o que foi escrito. Quando a resposta do site se perde, não diz que nada mudou nem que ficou feito: volta a ler o site e, se não conseguir saber, di-lo.
+140. A app deve pedir confirmação antes de remover um jogo. Um jogo removido na app não volta a ser juntado sozinho, mesmo que esteja instalado ou só seja instalado depois, também noutra loja; se estiver neste PC, aparece nos ignorados, com "Juntar de novo". Juntá-lo à mão, pela Steam ou pela lista da Epic volta a contá-lo.
+141. A app deve mostrar o espaço usado, enviar um save escolhido pela pessoa (até 50 MB), com o progresso, descarregar uma versão para um ficheiro que a pessoa escolhe, nunca por cima do save do jogo nem dentro das pastas dele, e apagar uma versão depois de confirmar.
+142. O sistema deve aceitar no máximo 30 remoções por minuto (jogos e versões de saves, juntos) e 30 descargas de saves por minuto de cada pessoa, contando o site e os PCs, e responder 429 ao que passar.
+143. A app deve juntar um jogo procurado no catálogo, com os mesmos dados do site, ou escrito à mão quando não o encontra, e dizer quando já está na biblioteca.
+144. Com a Steam ligada, a app deve atualizar as horas, listar os jogos da conta e juntar os escolhidos, até 100 por pedido. Ligar, trocar ou desligar a conta só se faz no site.
+145. A app deve enviar mensagens de contacto com as regras do site (critérios 69 a 75): a autorização do save começa desligada e o texto fica quando o envio falha.
+146. A app deve listar os PCs ligados e deixar desligar só o próprio; os outros desligam-se no site.
+
+## Funções do site e da app
+
+| Função do site | Na app |
+|---|---|
+| Criar conta, entrar (também com Google ou GitHub), recuperar a palavra-passe ou a conta desativada | abre o site |
+| Aprovar a ligação de um PC | abre o site |
+| Biblioteca, pesquisa, filtros e ordem | na app |
+| Juntar um jogo do catálogo ou à mão | na app |
+| Identificar o jogo a partir de um save, ao adicionar | abre o site |
+| Ficha: conquistas e detalhes do jogo | na app |
+| Estado, cor, imagem e review | na app |
+| Horas: fonte, horas escritas, ficheiro e jogo da Steam | na app |
+| Saves: enviar, descarregar, apagar e espaço usado | na app |
+| Remover um jogo | na app |
+| Conquistas gerais, medalhas, nível e XP | na app |
+| Perfil: conquistas recentes, melhores medalhas e jogos que ocupam mais espaço | abre o site |
+| Steam: ver a ligação, atualizar e importar jogos | na app |
+| Steam: ligar, trocar ou desligar a conta | abre o site |
+| Contacto, também para um save que não funciona | na app |
+| PCs ligados: ver e desligar o próprio | na app |
+| PCs ligados: desligar outro | abre o site |
+| Perfil: dados pessoais, email, palavra-passe e contas Google ou GitHub | abre o site |
+| Desativar a conta | abre o site |
+| Política de privacidade | abre o site |
+
+O site não tem um botão para exportar os dados; a cópia pede-se como diz a política de privacidade.
 
 ## Regras aprovadas
 
@@ -284,3 +320,4 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 - 24/12/2026: aprovado pelo dono o PR da biblioteca na app (critérios 118 a 125 e acerto do critério 99): biblioteca, ficha só para ver, conquistas gerais e medalhas, conta e nível, cópia para quando não há ligação, e jogos fora das lojas, que ficam por validar antes de qualquer nome sair do PC.
 - 26/12/2026: aprovado pelo dono o PR das horas da Epic e dos saves do Heroic (critérios 126 a 138, com ajustes aos critérios 8, 90 e 125). A app lê as horas com a sessão do Heroic, sem pedir palavra-passe. O total de uma plataforma só faz subir as horas. Ficam de fora a EA, a Ubisoft, o login na Epic sem o Heroic, as conquistas da Epic e escrever horas na Epic.
 - 28/12/2026: aprovado pelo dono que, ao desligar a Epic, a app envie logo o tempo contado pelo Heroic, em vez de esperar pela leitura seguinte (critério 134).
+- 28/12/2026: aprovado pelo dono o PR da app com as funções do site (critérios 139 a 146, com ajustes aos critérios 90, 118, 120 e 125): mudar e remover jogos, saves, juntar jogos, Steam, contacto e PCs. Uma chave de PC passa a poder mudar e apagar a biblioteca e descarregar saves, com os limites do critério 142. Um jogo removido na app não volta a ser juntado sozinho; ligar ou desligar a Steam e desligar outros PCs só se faz no site. Uma mudança cuja resposta se perdeu é dita como não confirmada.

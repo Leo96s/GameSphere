@@ -37,9 +37,11 @@ public sealed class LibraryViewModel : ObservableObject
 
     /// <param name="ask">Shows a question over the window.</param>
     /// <param name="validate">Shows the folders that wait to be validated.</param>
+    /// <param name="addGame">Shows the page to add a game by hand.</param>
+    /// <param name="chooseSteamGame">Shows the Steam games, to choose the one of a game.</param>
     public LibraryViewModel(
         AppSession session, Texts texts, IDesktop desktop, Announcer announcer, DoubtsViewModel doubts, Action<DialogViewModel> ask,
-        Action validate)
+        Action validate, Action addGame, Action<int> chooseSteamGame)
     {
         (_session, _texts, _desktop, _announcer, Doubts, _ask, _validate) = (session, texts, desktop, announcer, doubts, ask, validate);
         Statuses =
@@ -58,7 +60,9 @@ public sealed class LibraryViewModel : ObservableObject
             new("title", () => texts[TextKey.SortName]),
         ];
         (_status, _genre, _sort) = (Statuses[0], Genres[0], Sorts[0]);
-        Sheet = new GameSheetViewModel(session, texts, announcer, ChangeSaveOfPage, ShowPcOfPage);
+        Sheet = new GameSheetViewModel(
+            session, texts, announcer, ChangeSaveOfPage, ShowPcOfPage, desktop, ask, ShowCards, chooseSteamGame);
+        AddGameCommand = new Command(addGame);
         ValidateCommand = new Command(validate);
         RefreshSiteCommand = new AsyncCommand(session.Library.RefreshAsync);
         ClearFiltersCommand = new Command(ClearFilters);
@@ -130,6 +134,24 @@ public sealed class LibraryViewModel : ObservableObject
     public IReadOnlyList<LibraryCardViewModel> Others { get; private set; } = [];
 
     public Command ValidateCommand { get; }
+
+    public Command AddGameCommand { get; }
+
+    /// <summary>Nothing is added without a connection.</summary>
+    public bool CanAddGame => _session.Library.Failure != ApiFailure.Offline;
+
+    /// <summary>The person came back from a page over this one, and the keyboard was on that page.</summary>
+    public event Action? FocusWanted;
+
+    public void TakeFocusBack() => FocusWanted?.Invoke();
+
+    /// <summary>Opens the page of a game that was just added.</summary>
+    public void ShowAdded(int gameId)
+    {
+        CloseOver();
+        ShowGame(gameId);
+        TakeFocusBack();
+    }
 
     public AsyncCommand RefreshSiteCommand { get; }
 
@@ -258,6 +280,9 @@ public sealed class LibraryViewModel : ObservableObject
     public bool HasNoMatch => _all.Count > 0 && Cards.Count == 0;
 
     public bool HasSummary => _session.Library.Library is not null && !IsEmpty;
+
+    /// <summary>Also with an empty library, but not before it is known.</summary>
+    public bool ShowsAddGame => HasSummary || IsEmpty;
 
     public string Summary => _session.Library.Library is { } library
         ? $"{_texts.Games(_all.Count(card => !card.IsDoubt))}, "

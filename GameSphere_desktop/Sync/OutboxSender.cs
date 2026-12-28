@@ -179,7 +179,7 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
     }
 
     // What a header can carry, and what the server would keep.
-    private static string NameToSend(string name)
+    internal static string NameToSend(string name)
     {
         var clean = string.Concat(name.Select(letter => char.IsControl(letter) || letter is '"' or '\\' ? '_' : letter)).Trim();
         return clean.Trim('.').Length == 0 ? "save" : clean.Length <= 200 ? clean : clean[^200..].Trim();

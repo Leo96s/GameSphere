@@ -39,15 +39,21 @@ public partial class LibraryView : UserControl
         if (_model is not null)
         {
             _model.PropertyChanged -= OnChanged;
+            _model.FocusWanted -= GiveBack;
         }
 
         _model = DataContext as LibraryViewModel;
         if (_model is not null)
         {
             _model.PropertyChanged += OnChanged;
+            _model.FocusWanted += GiveBack;
             (_shown, _page) = (Sub(), _model.Page);
         }
     }
+
+    // Back from a page over the library, which is shown again with no focus.
+    private void GiveBack() => Dispatcher.UIThread.Post(
+        () => (Sub() ?? Before())?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
 
     private Control? Sub() => _model is { IsAsking: true } ? asking : _model is { ShowsHeld: true } ? held : null;
 
@@ -82,7 +88,9 @@ public partial class LibraryView : UserControl
     // The way back of a page, or the card that was opened.
     private Control? First(LibraryPage page) => page switch
     {
-        LibraryPage.Cards => Shown(cards).FirstOrDefault(button => button.DataContext == _lastCard && button.Classes.Contains("gameCard")),
+        LibraryPage.Cards => Shown(cards).FirstOrDefault(button => button.DataContext == _lastCard && button.Classes.Contains("gameCard"))
+            // The game of that card can have been removed.
+            ?? Shown(cards).FirstOrDefault(button => button.Classes.Contains("gameCard")),
         LibraryPage.Game => Shown(sheet).FirstOrDefault(button => button.Name is "back" or "backBlocked"),
         _ => Shown(pc).FirstOrDefault(button => button.Name is "back" or "backToLibrary"),
     };

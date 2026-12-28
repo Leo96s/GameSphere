@@ -69,6 +69,8 @@ public sealed class AppSession : IDisposable
     private readonly HashSet<string> _knownDisks = new(RealPath.Comparer);
     private bool _isWatching;
     private bool _hasNewLink;
+    // The library of the link that ended, only for a removal that the site had already answered.
+    private IReadOnlyList<SiteGame>? _lastListed;
     private bool _searchesAgain;
     private int _sending;
 
@@ -85,6 +87,12 @@ public sealed class AppSession : IDisposable
             () => [.. parts.State.Games.Where(game => game.Status == LocalGameStatus.InLibrary).Select(game => game.GameId).OfType<int>()],
             parts.OnUi);
         Background.Delivered += Library.Invalidate;
+        Changes = new GameChanges(
+            () => _server.Edit, () => IsLinked ? _link.Token : new CancellationToken(canceled: true),
+            link => RunApart(() => RefuseKeyAsync(link)), parts.Log);
+        Account = new AccountCalls(
+            () => _server.Account, () => IsLinked ? _link.Token : new CancellationToken(canceled: true),
+            link => RunApart(() => RefuseKeyAsync(link)), parts.Log);
         Stores = new StoreHoursSync(
             () => _server.Stores, parts.Heroic, parts.Epic, parts.State, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
             () => Library.Library?.Games,
@@ -96,6 +104,12 @@ public sealed class AppSession : IDisposable
             Stores.Request();
         };
     }
+
+    /// <summary>What the person changes in the library.</summary>
+    public GameChanges Changes { get; }
+
+    /// <summary>What the person asks of the catalogue, Steam, the contact and the PCs.</summary>
+    public AccountCalls Account { get; }
 
     /// <summary>The hours of Steam, Epic and Heroic.</summary>
     public StoreHoursSync Stores { get; }
@@ -328,9 +342,19 @@ public sealed class AppSession : IDisposable
 
         foreach (var (id, name) in names)
         {
-            _parts.State.Update(id, game => game.Status != LocalGameStatus.ToValidate ? game : game with
+            _parts.State.Update(id, game =>
             {
-                Title = name!, Status = LocalGameStatus.Waiting, IsValidated = true, NeedsConfirmation = false,
+                if (game.Status != LocalGameStatus.ToValidate)
+                {
+                    return game;
+                }
+
+                var validated = game with
+                {
+                    Title = name!, Status = LocalGameStatus.Waiting, IsValidated = true, NeedsConfirmation = false,
+                };
+                // With the name of a game that was removed, it waits for the person in the preferences.
+                return _parts.State.IsRemoved(validated) ? validated.Removed() : validated;
             });
         }
 
@@ -350,15 +374,146 @@ public sealed class AppSession : IDisposable
         await SaveAsync();
     }
 
-    /// <summary>Lets the person choose again about a game that was not wanted.</summary>
+    /// <summary>Lets the person choose again about a game that was not wanted, or adds again one that was removed.</summary>
     public async Task AskAgainAsync(Guid id)
     {
+        var isRemoved = Games.Any(game => game.Id == id && game.IsRemoved);
+        if (Games.FirstOrDefault(game => game.Id == id && game.IsRemoved) is { } wanted)
+        {
+            _parts.State.Forget(removed => removed.Same().Has(wanted));
+        }
+
         _parts.State.Update(id, game => game.Status != LocalGameStatus.Skipped ? game : game with
         {
-            Status = game is { Store: GameStore.Folder, IsValidated: false, IsDecided: false }
-                ? LocalGameStatus.ToValidate
+            IsRemoved = false,
+            // A folder that was never validated still waits for that.
+            Status = game is { IsRemoved: true, Store: GameStore.Folder, IsValidated: false } ? LocalGameStatus.ToValidate
+                : game.IsRemoved ? LocalGameStatus.Waiting
+                : game is { Store: GameStore.Folder, IsValidated: false, IsDecided: false } ? LocalGameStatus.ToValidate
                 : LocalGameStatus.ToConfirm,
         });
+        await SaveAsync();
+        if (isRemoved)
+        {
+            // Not awaited: without a connection it waits for the next try.
+            RunApart(SendAsync);
+        }
+    }
+
+    /// <summary>
+    /// The site removed a game at the request of the person: this PC stops counting it, and nothing adds it again by itself.
+    /// </summary>
+    public async Task ForgetGameAsync(int gameId)
+    {
+        var same = new SameGames { SteamTellsApart = true };
+        // The link can have ended between the answer of the site and this.
+        var listed = (Library.Library?.Games ?? _lastListed)?.FirstOrDefault(game => game.Id == gameId);
+        if (listed is not null)
+        {
+            same.Add(listed.Title, catalogId: listed.CatalogId);
+        }
+
+        var entries = Games.Where(game => game.GameId == gameId).ToList();
+        foreach (var game in entries)
+        {
+            same.Add(game.Title, game.IsProgram, game.SteamAppId, game.Heroic);
+        }
+
+        // One brought from Epic is only known by the hours of the stores.
+        var brought = _parts.State.Stores.Brought.Where(game => game.GameId == gameId).ToList();
+        foreach (var game in brought)
+        {
+            same.Add(game.Title, heroic: new HeroicGame(HeroicRunner.Legendary, game.AppName));
+        }
+
+        // What still waits to be sent has no game of the library yet, and would bring it back.
+        var removed = Games.Where(game => game.GameId == gameId
+            || (game is { GameId: null, Status: LocalGameStatus.Waiting or LocalGameStatus.ToConfirm or LocalGameStatus.ToValidate }
+                && same.Has(game)));
+        var gone = removed.ToList();
+        // Also what is only installed later, or in another store, is known by this.
+        _parts.State.Remember(new RemovedGame(
+            [.. gone.Select(game => game.Title).Concat(brought.Select(game => game.Title))
+                .Prepend(listed?.Title).OfType<string>().Distinct()],
+            listed?.CatalogId ?? gone.Select(game => game.CatalogId).FirstOrDefault(id => id is not null),
+            [.. gone.Select(game => game.SteamAppId).OfType<int>().Distinct()],
+            [.. gone.Select(game => game.Heroic).OfType<HeroicGame>()
+                .Concat(brought.Select(game => new HeroicGame(HeroicRunner.Legendary, game.AppName))).Distinct()]));
+        foreach (var id in gone.Select(game => game.Id))
+        {
+            // Marked first, so that nothing puts it back in the queue.
+            _parts.State.Update(id, game => game.Removed());
+            await Task.Run(() => Background.Forget(id));
+        }
+
+        // What is kept of the stores is forgotten with the account.
+        if (IsLinked)
+        {
+            Stores.Removed(gameId);
+        }
+
+        Library.Remove(gameId);
+        await SaveAsync();
+        Library.Invalidate();
+    }
+
+    /// <summary>
+    /// The person put these games in the library again: their entries of this PC that were marked as removed are no
+    /// longer, and count again.
+    /// </summary>
+    /// <param name="added">
+    /// The game that was added, when it is known: the entries become of it. Otherwise they are sent, and the site says
+    /// which one each is.
+    /// </param>
+    internal async Task RestoreRemovedAsync(SameGames same, SiteGame? added = null)
+    {
+        var forgotten = _parts.State.Forget(same.Has);
+        foreach (var removed in forgotten)
+        {
+            // The entries of the stores can have other titles than the one that was added.
+            same.Add(removed);
+        }
+
+        var restored = Games.Where(game => game.IsRemoved && same.Has(game)).Select(game => game.Id).ToList();
+        if (restored.Count == 0)
+        {
+            if (forgotten.Count > 0)
+            {
+                await SaveAsync();
+            }
+
+            return;
+        }
+
+        foreach (var id in restored)
+        {
+            _parts.State.Update(id, game => !game.IsRemoved ? game : game with
+            {
+                IsRemoved = false,
+                // A folder that was never validated still waits for that.
+                Status = game is { Store: GameStore.Folder, IsValidated: false } ? LocalGameStatus.ToValidate
+                    : added is null ? LocalGameStatus.Waiting
+                    : LocalGameStatus.InLibrary,
+                GameId = game is { Store: GameStore.Folder, IsValidated: false } ? null : added?.Id,
+                IsNew = added is null || game is { Store: GameStore.Folder, IsValidated: false } ? null : true,
+            });
+        }
+
+        await SaveAsync();
+        // Not awaited: without a connection it waits for the next try.
+        RunApart(added is null ? SendAsync : Background.SendAsync);
+        Stores.Request();
+    }
+
+    /// <summary>A save that the person sent by hand: the background does not send the same content again.</summary>
+    public async Task NoteSaveSentAsync(int gameId, string hash)
+    {
+        foreach (var id in Games.Where(game => game.GameId == gameId).Select(game => game.Id).ToList())
+        {
+            _parts.State.Update(id, game => game with { SaveHash = hash, SaveSentAt = Clock.GetUtcNow(), SaveRefusal = null });
+            await Task.Run(() => _parts.Outbox.DropSent(id, hash));
+        }
+
         await SaveAsync();
     }
 
@@ -681,6 +836,7 @@ public sealed class AppSession : IDisposable
 
     private void EndLink()
     {
+        _lastListed = Library.Library?.Games;
         IsLinked = false;
         Failure = null;
         _delay.Reset();

@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.GameSavesEditView" x:DataType="vm:GameEditViewModel">
+  <StackPanel Spacing="12">
+    <Button Classes="primary" c:Look.Icon="{StaticResource IconUpload}" Content="{l:Text ChooseSave}" Command="{Binding SendSaveCommand}"
+            IsEnabled="{Binding CanSend}" />
+    <StackPanel Spacing="4" IsVisible="{Binding HasStorage}" MaxWidth="420" HorizontalAlignment="Left">
+      <WrapPanel ItemSpacing="8">
+        <TextBlock Classes="strong" Text="{l:Text SpaceUsedLabel}" />
+        <TextBlock Text="{Binding SpaceUsed}" />
+      </WrapPanel>
+      <c:BlockBar Ratio="{Binding SpaceRatio}" Height="14" Width="240" HorizontalAlignment="Left" />
+    </StackPanel>
+    <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding IsSending}">
+      <c:BlockBar Ratio="{Binding SendingRatio}" Height="14" Width="120" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding SendingText}" VerticalAlignment="Center" />
+    </WrapPanel>
+    <Border Classes="note" IsVisible="{Binding HasSendError}">
+      <DockPanel HorizontalSpacing="12">
+        <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+        <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text TryAgain}" Command="{Binding RetrySendCommand}" IsVisible="{Binding CanRetrySend}" />
+        <TextBlock Text="{Binding SendError}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
+      </DockPanel>
+    </Border>
+    <Border Classes="note" IsVisible="{Binding IsFull}">
+      <DockPanel HorizontalSpacing="12">
+        <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+        <TextBlock Text="{l:Text SpaceFull}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+      </DockPanel>
+    </Border>
+    <Border Classes="note" IsVisible="{Binding HasDownloadError}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding DownloadError}" AutomationProperties.LiveSetting="Assertive" />
+        <Button Classes="sm" Content="{l:Text ChooseAnotherFolder}" Command="{Binding DownloadAgainCommand}" IsVisible="{Binding CanDownloadAgain}" />
+      </StackPanel>
+    </Border>
+    <ItemsControl ItemsSource="{Binding Versions}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:VersionRow">
+          <Border Classes="line" Padding="0,8">
+            <DockPanel HorizontalSpacing="12">
+              <TextBlock DockPanel.Dock="Left" Classes="h3" Text="{Binding Version}" VerticalAlignment="Top" />
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top"
+                          IsEnabled="{Binding $parent[UserControl].((vm:GameEditViewModel)DataContext).CanChange}">
+                <Button Classes="ghost sm only" c:Look.Icon="{StaticResource IconDownload}" Command="{Binding DownloadCommand}"
+                        AutomationProperties.Name="{Binding DownloadName}" ToolTip.Tip="{Binding DownloadName}" />
+                <Button Classes="ghost sm only" c:Look.Icon="{StaticResource IconTrash}" Command="{Binding DeleteCommand}"
+                        AutomationProperties.Name="{Binding DeleteName}" ToolTip.Tip="{Binding DeleteName}" />
+              </StackPanel>
+              <StackPanel>
+                <WrapPanel ItemSpacing="8">
+                  <TextBlock Classes="strong" Text="{Binding Date}" />
+                  <TextBlock Classes="muted" Text="{l:Text NewestVersion}" IsVisible="{Binding IsNewest}" />
+                </WrapPanel>
+                <TextBlock Classes="hint" Text="{Binding FileName}" />
+                <TextBlock Classes="hint" Text="{Binding Size}" />
+                <TextBlock Classes="hint" Text="{Binding Reader}" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="hint" Text="{l:Text VersionsChangeHint}" IsVisible="{Binding Versions.Count}" />
+  </StackPanel>
+</UserControl>

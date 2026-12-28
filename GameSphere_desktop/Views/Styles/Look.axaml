@@ -332,6 +332,41 @@
   <Style Selector="TextBox.wrong /template/ Border#border">
     <Setter Property="BorderBrush" Value="{DynamicResource Bad}" />
   </Style>
+  <!-- Several lines of text -->
+  <Style Selector="TextBox.long">
+    <Setter Property="AcceptsReturn" Value="True" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MinHeight" Value="112" />
+    <Setter Property="MaxHeight" Value="240" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+
+  <!-- A colour to choose -->
+  <Style Selector="RadioButton.swatch">
+    <Setter Property="Width" Value="{StaticResource Hit}" />
+    <Setter Property="Height" Value="{StaticResource Hit}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="ring" BorderThickness="3" BorderBrush="Transparent" CornerRadius="{StaticResource RadiusMd}" Padding="2">
+          <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusSm}">
+            <c:Icon Name="tick" Data="{StaticResource IconCheck}" Foreground="{StaticResource OnAction}" IsVisible="False"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.swatch:checked /template/ Border#ring">
+    <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="RadioButton.swatch:checked /template/ c|Icon#tick">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="RadioButton.swatch:disabled">
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
+
   <Style Selector="Border.path">
     <Setter Property="Background" Value="{DynamicResource Sunken}" />
     <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
