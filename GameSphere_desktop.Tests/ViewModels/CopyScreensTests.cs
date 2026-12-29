@@ -146,7 +146,7 @@ public sealed class CopyScreensTests
         using var desk = await CopyScene.OpenAsync();
         await desk.ShowBigAsync(2);
         var game = desk.Kept(CopyScene.Big);
-        var other = desk.Data.Folder.FilePath("slot9/other.sav");
+        var other = desk.Data.Folder.FilePath(Path.Combine("slot9", "other.sav"));
         Directory.CreateDirectory(Path.GetDirectoryName(other)!);
         await File.WriteAllTextAsync(other, "other", TestContext.Current.CancellationToken);
         desk.Clock.Advance(TimeSpan.FromMinutes(1));

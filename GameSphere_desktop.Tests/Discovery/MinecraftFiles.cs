@@ -19,7 +19,8 @@ internal sealed class MinecraftFiles : IDisposable
 
     public MinecraftFolders Folders => new(Home, Path.Combine(Home, "AppData", "Roaming"), isWindows: false, Log);
 
-    public string At(string relative) => Path.Combine(Home, relative);
+    // With the separators of the system, as the app gives them.
+    public string At(string relative) => Path.GetFullPath(Path.Combine(Home, relative));
 
     public string Write(string relative, string content)
     {
@@ -43,7 +44,7 @@ internal sealed class MinecraftFiles : IDisposable
     /// <summary>Statistics of one player in a world.</summary>
     public string Stats(string world, string player, DateTime? writtenAt = null, int ticks = 72_000, string folder = "stats")
     {
-        var path = Path.Combine(world, folder, player + ".json");
+        var path = Path.GetFullPath(Path.Combine(world, folder, player + ".json"));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var content = """{"DataVersion":4000,"stats":{"minecraft:custom":{"minecraft:play_time":TICKS}},"world":LENGTH}""";
         File.WriteAllText(path, content.Replace("TICKS", ticks.ToString()).Replace("LENGTH", world.Length.ToString()));
