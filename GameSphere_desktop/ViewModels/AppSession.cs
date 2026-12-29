@@ -96,7 +96,8 @@ public sealed class AppSession : IDisposable
             () => _server.Account, () => IsLinked ? _link.Token : new CancellationToken(canceled: true),
             link => RunApart(() => RefuseKeyAsync(link)), parts.Log);
         Stores = new StoreHoursSync(
-            () => _server.Stores, parts.Heroic, parts.Epic, parts.State, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
+            () => _server.Stores, parts.Heroic, parts.Epic,
+            new SteamShortcutHours(parts.Places, () => parts.State.Settings.Folders, parts.Log), parts.State, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
             () => Library.Library?.Games,
             () => Background.Playing.Select(game => game.Game).Concat(Background.Pending.Select(item => item.Game)).ToHashSet(),
             Library.Invalidate, parts.OnUi);
@@ -259,8 +260,10 @@ public sealed class AppSession : IDisposable
             Notify();
 
             var result = await _parts.Find(places, new Progress(this, stop), stop.Token);
-            await Task.Run(() => _parts.State.Merge(result.Games), stop.Token);
-            Found = result.Games;
+            // Read here, in the thread of the window, where these lists change.
+            var busy = Background.Playing.Select(game => game.Game).Concat(Background.Pending.Select(item => item.Game)).ToHashSet();
+            await Task.Run(() => _parts.State.Merge(result.Games, busy), stop.Token);
+            Found = AsKept(result.Games);
             LeftOut = result.LeftOut;
             if (!Settings.HasSearched)
             {
@@ -708,10 +711,32 @@ public sealed class AppSession : IDisposable
     private void Follow(SearchProgress progress)
     {
         Places = [.. Places.Select(place => place.Place == progress.Place
-            ? place with { Status = progress.Done ? PlaceStatus.Done : PlaceStatus.Searching, Games = progress.Games }
+            ? place with { Status = progress.Done ? PlaceStatus.Done : PlaceStatus.Searching, Games = AsKept(progress.Games) }
             : place)];
-        Found = progress.All;
+        Found = AsKept(progress.All);
         Notify();
+    }
+
+    /// <summary>
+    /// The search does not know which folders the person refused, so a shortcut that it joined to one of them by the folder
+    /// is shown apart, as it is kept. One with the title of the folder stays, as that is the same game.
+    /// </summary>
+    private IReadOnlyList<FoundGame> AsKept(IReadOnlyList<FoundGame> found)
+    {
+        var refused = Games.Where(game => game is { Status: LocalGameStatus.Skipped, IsRemoved: false, IsProgram: false })
+            .Select(game => game.Path)
+            .ToHashSet(RealPath.Comparer);
+        return [.. found.SelectMany(IEnumerable<FoundGame> (game) =>
+        {
+            if (game.IsProgram || game.Shortcuts.Count == 0 || !refused.Contains(game.Path))
+            {
+                return [game];
+            }
+
+            var title = GameTitle.Key(game.Title, isProgram: false);
+            var apart = game.Shortcuts.Where(shortcut => GameTitle.Key(shortcut.Title, isProgram: true) != title).ToList();
+            return apart.Count == 0 ? [game] : [game with { Shortcut = null, Shortcuts = [] }, .. apart];
+        })];
     }
 
     private async Task DeliverAsync(Func<CancellationToken, Task<ImportSummary>> send)

@@ -24,14 +24,21 @@ public sealed class LocalState
     // Apart from the other, so that writing to a slow disk does not stop who only reads.
     private readonly Lock _saving = new();
     private readonly string _path;
+    private readonly Func<string, string> _realPath;
+    private readonly IErrorLog _log;
     private AppSettings _settings = AppSettings.Default;
     private IReadOnlyList<LocalGame> _games = [];
     private StoreState? _stores;
     private IReadOnlyList<RemovedGame> _removed = [];
 
     /// <summary>Reads the saved state. A corrupted one is set aside as <c>state.json.bad</c>.</summary>
-    public LocalState(DataFolder folder, IErrorLog log)
+    /// <param name="folder">Where the state is kept.</param>
+    /// <param name="log">Where the failures are noted.</param>
+    /// <param name="realPath">Follows the links of a path, when it is not the usual way.</param>
+    public LocalState(DataFolder folder, IErrorLog log, Func<string, string>? realPath = null)
     {
+        _realPath = realPath ?? RealPath.Of;
+        _log = log;
         _path = folder.FilePath("state.json");
         if (!File.Exists(_path))
         {
@@ -134,18 +141,51 @@ public sealed class LocalState
         }
     }
 
-    /// <summary>Adds what a search found. A game that was not found stays.</summary>
-    public void Merge(IReadOnlyList<FoundGame> found)
+    /// <summary>
+    /// Adds what a search found. A game that was not found stays, except the entry of a shortcut that turns out to be of
+    /// another game and was never more than found.
+    /// </summary>
+    /// <param name="found">What was found.</param>
+    /// <param name="busy">The games with a session or a save that is still to be sent, which stay.</param>
+    public void Merge(IReadOnlyList<FoundGame> found, IReadOnlySet<Guid>? busy = null)
     {
-        lock (_gate)
+        // Links are followed out of the lock, because a slow disk must not stop who only reads.
+        var real = new Dictionary<string, string>(StringComparer.Ordinal);
+        List<string> unknown =
+            [.. found.SelectMany(game => game.Shortcuts.Prepend(game)).Select(game => game.Path), .. Games.Select(game => game.Path)];
+        while (true)
         {
-            var games = new KnownGames(_games, _removed);
-            foreach (var game in found)
+            foreach (var path in unknown.Where(path => !real.ContainsKey(path)).Distinct().ToList())
             {
-                games.Add(game);
+                real.Add(path, RealOrSame(path));
             }
 
-            _games = games.ToList();
+            lock (_gate)
+            {
+                // Another thread may have added games meanwhile.
+                unknown = [.. _games.Select(game => game.Path).Where(path => !real.ContainsKey(path))];
+                if (unknown.Count == 0)
+                {
+                    var games = new KnownGames(_games, _removed, busy ?? new HashSet<Guid>(), path => real[path]);
+                    games.Add(found);
+                    _games = games.ToList();
+                    return;
+                }
+            }
+        }
+    }
+
+    private string RealOrSame(string path)
+    {
+        try
+        {
+            return _realPath(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // Compared as written: nothing is taken for another game that way.
+            _log.Write("LocalState path", error);
+            return path;
         }
     }
 
@@ -243,6 +283,7 @@ public sealed class LocalState
         && game.SaveChoice is null or { Kind: SaveChoiceKind.None } or { Path: not null }
         && (game.SaveQuestion?.All(candidate => candidate is { Path: not null }) ?? true)
         && game.Heroic is null or { AppName: not null }
+        && game.Shortcut is null or { Program: not null }
         && (game.WorldHashes?.Values.All(hash => hash is not null) ?? true)
         && (game.Players?.All(player => player is not null) ?? true)
         && (game.PlayerQuestions?.All(question => question is { World: not null, Name: not null, Candidates: not null }

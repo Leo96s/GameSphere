@@ -22,6 +22,23 @@ internal static class Executables
             || name.StartsWith("crashpad", StringComparison.Ordinal);
     }
 
+    /// <summary>A program that only opens games, or shows the pages of a store.</summary>
+    public static bool IsLauncher(string file)
+    {
+        var name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        return name.StartsWith("launcher", StringComparison.Ordinal) || name.EndsWith("launcher", StringComparison.Ordinal)
+            || name == "epicwebhelper" || name.EndsWith("webhelper", StringComparison.Ordinal);
+    }
+
+    /// <summary>A program that runs other things, so it does not tell which game it is.</summary>
+    public static bool IsShared(string file)
+    {
+        var name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        return name is "flatpak" or "proton" or "sh" or "bash" or "steam" or "heroic" or "lutris" or "cmd" or "explorer"
+            || name.StartsWith("wine", StringComparison.Ordinal) || name.StartsWith("python", StringComparison.Ordinal)
+            || name.StartsWith("java", StringComparison.Ordinal);
+    }
+
     internal static bool IsExecutable(string path, IErrorLog log)
     {
         var extension = Path.GetExtension(path);

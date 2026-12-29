@@ -1,3 +1,4 @@
+using System.Globalization;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Sync;
 
@@ -50,7 +51,14 @@ public sealed class SystemSaveFolders(IPlaces places, Func<IReadOnlyList<string>
         var found = new List<SaveFolder>();
         if (game.SteamAppId is { } appId)
         {
-            AddSteam(found, appId);
+            AddSteam(found, appId.ToString(CultureInfo.InvariantCulture), withCloud: true);
+        }
+
+        // On Windows the saves of a program added to Steam are in the folders of the person, which are searched already.
+        if (game.Shortcut is { } shortcut && user.Home is not null
+            && !Executables.IsShared(shortcut.Program) && !Executables.IsLauncher(shortcut.Program))
+        {
+            AddSteam(found, shortcut.Id.ToString(CultureInfo.InvariantCulture), withCloud: false);
         }
 
         // The folder of a shortcut can be one with many other things.
@@ -72,12 +80,13 @@ public sealed class SystemSaveFolders(IPlaces places, Func<IReadOnlyList<string>
         return [.. found.DistinctBy(folder => folder.Path, RealPath.Comparer)];
     }
 
-    private void AddSteam(List<SaveFolder> found, int appId)
+    /// <summary>The prefix that Proton gives to a number of Steam and, for its games, the folder of Steam Cloud.</summary>
+    private void AddSteam(List<SaveFolder> found, string number, bool withCloud)
     {
         SearchPlace[] all = [.. places.Current(), .. chosenFolders().Select(folder => new SearchPlace(folder, PlaceKind.Folder))];
         var (libraries, accounts) = new SteamSource(log).SaveRoots(all, CancellationToken.None);
-        var folders = libraries.Select(library => library.Folder($"steamapps/compatdata/{appId}/pfx/drive_c/users/steamuser"))
-            .Concat(accounts.Select(account => account.Folder($"{appId}/remote")));
+        var folders = libraries.Select(library => library.Folder($"steamapps/compatdata/{number}/pfx/drive_c/users/steamuser"))
+            .Concat(withCloud ? accounts.Select(account => account.Folder($"{number}/remote")) : []);
         foreach (var folder in folders.OfType<DiskFolder>())
         {
             if (Real(folder.Path) is { } real)

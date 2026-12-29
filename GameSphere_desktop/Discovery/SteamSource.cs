@@ -188,16 +188,32 @@ public sealed class SteamSource(IErrorLog log) : GameSource(log)
         var minutes = new Dictionary<int, int>();
         foreach (var file in installs.Select(install => AccountFile(install, "localconfig.vdf", scope)).OfType<string>())
         {
-            var apps = Attempt("localconfig.vdf", scope, () => VdfText.Read(file)
-                .At("UserLocalConfigStore", "Software", "Valve", "Steam", "apps")
-                .SelectMany(list => list.Children)
-                .ToList()) ?? [];
-            foreach (var (name, app) in apps)
+            foreach (var (key, played) in ReadAppTimes(file, scope))
             {
-                if (int.TryParse(name, out var id) && PlayTime.Parse(app.Text("Playtime")) is { } played)
+                if (key is >= int.MinValue and <= int.MaxValue)
                 {
-                    minutes[id] = Math.Max(played, minutes.GetValueOrDefault(id));
+                    minutes[(int)key] = Math.Max(played, minutes.GetValueOrDefault((int)key));
                 }
+            }
+        }
+
+        return minutes;
+    }
+
+    /// <summary>The minutes of each app of one account, by the number Steam writes, which for a shortcut may have a sign.</summary>
+    private Dictionary<long, int> ReadAppTimes(string file, SearchScope scope)
+    {
+        var minutes = new Dictionary<long, int>();
+        var apps = Attempt("localconfig.vdf", scope, () => VdfText.Read(file)
+            .At("UserLocalConfigStore", "Software", "Valve", "Steam", "apps")
+            .SelectMany(list => list.Children)
+            .ToList()) ?? [];
+        foreach (var (name, app) in apps)
+        {
+            if (long.TryParse(name, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var key)
+                && PlayTime.Parse(app.Text("Playtime")) is { } played)
+            {
+                minutes[key] = Math.Max(played, minutes.GetValueOrDefault(key));
             }
         }
 
@@ -211,14 +227,88 @@ public sealed class SteamSource(IErrorLog log) : GameSource(log)
             return [];
         }
 
-        var shortcuts = Attempt("shortcuts.vdf", scope, () => VdfBinary.Read(StoreFile.ReadBytes(file))
+        var shortcuts = ReadShortcutList(file, scope);
+        var times = shortcuts.Count > 0 && AccountFile(install, "localconfig.vdf", scope) is { } config
+            ? ReadAppTimes(config, scope)
+            : [];
+        return shortcuts.Select(shortcut => Attempt("shortcut", scope, () => ReadShortcut(shortcut, times, scope)));
+    }
+
+    private List<VdfNode> ReadShortcutList(string file, SearchScope scope)
+        => Attempt("shortcuts.vdf", scope, () => VdfBinary.Read(StoreFile.ReadBytes(file))
             .At("shortcuts")
             .SelectMany(list => list.Children)
+            .Select(entry => entry.Node)
             .ToList()) ?? [];
-        return shortcuts.Select(shortcut => Attempt("shortcut", scope, () =>
-            scope.ResolveFile(ProgramPath(shortcut.Node.Text("Exe"))) is { } program
-                ? Game(shortcut.Node.Text("AppName"), GameStore.Steam, program, needsConfirmation: true, isProgram: true)
-                : null));
+
+    private static FoundGame? ReadShortcut(VdfNode shortcut, Dictionary<long, int> times, SearchScope scope)
+    {
+        if (scope.ResolveFile(ProgramPath(shortcut.Text("Exe"))) is not { } program
+            || Game(shortcut.Text("AppName"), GameStore.Steam, program, needsConfirmation: true, isProgram: true) is not { } game)
+        {
+            return null;
+        }
+
+        return ShortcutId(shortcut) is { } id
+            ? game with { Minutes = OwnTime(times, id), Shortcut = new SteamShortcut(id, RealPath.Of(program)) }
+            : game;
+    }
+
+    // Steam writes it with a sign. Without it, or with 0, there is nothing to find the shortcut by.
+    private static uint? ShortcutId(VdfNode shortcut)
+        => int.TryParse(shortcut.Text("appid"), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var signed) && signed != 0
+            ? unchecked((uint)signed)
+            : null;
+
+    /// <summary>The most that Steam counted under the number of the shortcut, written with or without sign.</summary>
+    private static int? OwnTime(IReadOnlyDictionary<long, int> times, uint id)
+    {
+        var most = Math.Max(times.GetValueOrDefault(id), times.GetValueOrDefault(unchecked((int)id)));
+        return most > 0 ? most : null;
+    }
+
+    /// <summary>What the account in use of every install says about its shortcuts and the time of its apps.</summary>
+    internal IReadOnlyList<SteamAccountTimes> AccountTimes(IReadOnlyList<SearchPlace> places, CancellationToken cancellationToken)
+    {
+        var (scopes, installs) = FindAllInstalls(places, cancellationToken);
+        var accounts = new List<SteamAccountTimes>();
+        foreach (var install in installs)
+        {
+            // Paths in the files of Windows are read from the disk they are on.
+            var scope = scopes.First(found => found.Place == install.Place);
+            if (AccountFile(install, "shortcuts.vdf", scope) is not { } file
+                || AccountFile(install, "localconfig.vdf", scope) is not { } config)
+            {
+                continue;
+            }
+
+            var shortcuts = ReadShortcutList(file, scope)
+                .Select(shortcut => Attempt("shortcut", scope, () =>
+                    ShortcutId(shortcut) is { } id && scope.ResolveFile(ProgramPath(shortcut.Text("Exe"))) is { } program
+                        ? new SteamShortcut(id, RealPath.Of(program))
+                        : null))
+                .OfType<SteamShortcut>()
+                .ToList();
+            if (shortcuts.Count > 0)
+            {
+                accounts.Add(new SteamAccountTimes(shortcuts, ReadAppTimes(config, scope)));
+            }
+        }
+
+        return accounts;
+    }
+
+    private (List<SearchScope> Scopes, List<Install> Installs) FindAllInstalls(
+        IReadOnlyList<SearchPlace> places, CancellationToken cancellationToken)
+    {
+        var scopes = places
+            .Select(place => DiskFolder.Open(place.Root, Log) is { } root ? new SearchScope(place, root, places, Log, cancellationToken) : null)
+            .OfType<SearchScope>()
+            .ToList();
+        var installs = scopes.SelectMany(scope => FindInstalls(scope.Place, scope))
+            .DistinctBy(install => install.RealPath, RealPath.Comparer)
+            .ToList();
+        return (scopes, installs);
     }
 
     /// <summary>The program without its quotes and without what comes after them.</summary>
@@ -231,13 +321,7 @@ public sealed class SteamSource(IErrorLog log) : GameSource(log)
     internal (IReadOnlyList<DiskFolder> Libraries, IReadOnlyList<DiskFolder> Accounts) SaveRoots(
         IReadOnlyList<SearchPlace> places, CancellationToken cancellationToken)
     {
-        var scopes = places
-            .Select(place => DiskFolder.Open(place.Root, Log) is { } root ? new SearchScope(place, root, places, Log, cancellationToken) : null)
-            .OfType<SearchScope>()
-            .ToList();
-        var installs = scopes.SelectMany(scope => FindInstalls(scope.Place, scope))
-            .DistinctBy(install => install.RealPath, RealPath.Comparer)
-            .ToList();
+        var (scopes, installs) = FindAllInstalls(places, cancellationToken);
         return installs.Count == 0
             ? ([], [])
             : ([.. FindLibraries(installs, scopes[0]).Select(library => library.Folder)],
@@ -270,6 +354,13 @@ public sealed class SteamSource(IErrorLog log) : GameSource(log)
             // The folders in userdata are named after the low half of the number used here.
             .Select(user => (((uint)ulong.Parse(user.Name)).ToString(), user.Node.Text("MostRecent") == "1"))
             .ToList();
+
+    /// <param name="Shortcuts">The shortcuts that the account has now.</param>
+    /// <param name="Minutes">By the number of each app, as written.</param>
+    internal sealed record SteamAccountTimes(IReadOnlyList<SteamShortcut> Shortcuts, IReadOnlyDictionary<long, int> Minutes)
+    {
+        public int OwnTime(uint id) => SteamSource.OwnTime(Minutes, id) ?? 0;
+    }
 
     private sealed record Install(DiskFolder Folder, string RealPath, SearchPlace Place);
 

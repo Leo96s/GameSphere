@@ -17,7 +17,8 @@ public sealed class StoreHoursController(StoreHoursService storeHours) : Feature
     [AllowDevice]
     [EnableRateLimiting(StoreHoursServiceCollectionExtensions.RateLimit)]
     public async Task<IActionResult> Set(int id, [FromBody] StoreHoursRequest request, CancellationToken cancellationToken) =>
-        ToActionResult(await storeHours.SetAsync(CurrentUserId, id, request.Store!.Value, request.Minutes!.Value, cancellationToken));
+        ToActionResult(await storeHours.SetAsync(
+            CurrentUserId, id, request.Store!.Value, request.Minutes!.Value, request.SteamAppId, cancellationToken));
 
     [HttpDelete("store-hours/epic")]
     [AllowDevice]

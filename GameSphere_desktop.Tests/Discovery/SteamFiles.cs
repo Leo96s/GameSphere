@@ -31,7 +31,16 @@ internal static class SteamFiles
             + string.Concat(apps.Select(app => $"\"{app.Id}\" {{ \"LastPlayed\" \"1700000000\" \"Playtime\" \"{app.Playtime}\" }}\n"))
             + "} } } } }\n";
 
+    /// <summary>As <see cref="LocalConfig"/>, with each number written as given: Steam may write it with a sign.</summary>
+    public static string AppTimes(params (long Key, int Minutes)[] apps)
+        => "\"UserLocalConfigStore\" { \"Software\" { \"Valve\" { \"Steam\" { \"apps\" {\n"
+            + string.Concat(apps.Select(app => $"\"{app.Key}\" {{ \"Playtime\" \"{app.Minutes}\" }}\n"))
+            + "} } } } }\n";
+
     public static byte[] Shortcuts(params (string Name, string Program)[] shortcuts)
+        => ShortcutsWithIds([.. shortcuts.Select((shortcut, i) => ((int?)(-123456 - i), shortcut.Name, shortcut.Program))]);
+
+    public static byte[] ShortcutsWithIds(params (int? Id, string Name, string Program)[] shortcuts)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -41,9 +50,13 @@ internal static class SteamFiles
         {
             writer.Write((byte)0);
             Text(writer, i.ToString());
-            writer.Write((byte)2);
-            Text(writer, "appid");
-            writer.Write(-123456 - i);
+            if (shortcuts[i].Id is { } id)
+            {
+                writer.Write((byte)2);
+                Text(writer, "appid");
+                writer.Write(id);
+            }
+
             writer.Write((byte)1);
             Text(writer, "AppName");
             Text(writer, shortcuts[i].Name);

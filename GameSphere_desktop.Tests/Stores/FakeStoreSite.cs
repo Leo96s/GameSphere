@@ -39,6 +39,14 @@ internal sealed class FakeStoreSite : IStoreSite
         return new SitePlayTime(Hours.Where(hours => hours.Key.Game == gameId).Max(hours => hours.Value));
     }
 
+    public async Task<SitePlayTime> SendOfficialSteamHoursAsync(
+        int gameId, int steamAppId, int minutes, CancellationToken cancellationToken)
+    {
+        await AskAsync($"put {gameId} steam-official {minutes} of {steamAppId}");
+        Hours.AddOrUpdate((gameId, "steam-official"), minutes, (_, old) => Math.Max(old, minutes));
+        return new SitePlayTime(Hours.Where(hours => hours.Key.Game == gameId).Max(hours => hours.Value));
+    }
+
     public async Task RemoveEpicHoursAsync(CancellationToken cancellationToken)
     {
         await AskAsync("delete epic");
