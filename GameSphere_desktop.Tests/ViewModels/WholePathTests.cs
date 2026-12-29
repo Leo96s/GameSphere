@@ -1,3 +1,5 @@
+using GameSphere_desktop.Copies;
+using GameSphere_desktop.Discovery;
 using Avalonia.Headless.XUnit;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Stores;
@@ -43,6 +45,7 @@ public sealed class WholePathTests
             Heroic = new HeroicSession(heroic.Home, site.Clock, log),
             Epic = new EpicPlayTimeClient(site.Handler, site.Clock),
             SaveFolders = new FakeSaveFolders(),
+            Copies = new CopyService(data.Folder, state, new MinecraftFolders(data.Folder.Path, data.Folder.Path, false, log), site.Clock, log, action => dispatcher.Post(action)),
             Places = new FakePlaces(TestDesk.Home),
             Find = finder.FindAsync,
             Connect = (address, open) => new ServerLink(address, site.Handler, keys, state, outbox, open, site.Clock, log),

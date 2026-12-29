@@ -119,7 +119,8 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
         var name = NameToSend(save.FileName);
         try
         {
-            if (save.MayHaveArrived && await HasArrivedAsync(gameId, name, content.Length, save.TakenAt, cancellationToken))
+            if (save.MayHaveArrived
+                && await HasArrivedAsync(gameId, name, content.Length, save.TakenAt, save.World is not null, cancellationToken))
             {
                 Accepted(save, []);
                 return;
@@ -165,17 +166,27 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
         }
     }
 
-    private async Task<bool> HasArrivedAsync(int gameId, string name, long size, DateTimeOffset takenAt, CancellationToken cancellationToken)
+    private async Task<bool> HasArrivedAsync(
+        int gameId, string name, long size, DateTimeOffset takenAt, bool isOfWorld, CancellationToken cancellationToken)
     {
-        var latest = (await api.SavesAsync(gameId, cancellationToken)).MaxBy(version => version.Version);
-        return latest is not null && latest.FileName == name && latest.SizeBytes == size && latest.UploadedAt > takenAt;
+        var versions = await api.SavesAsync(gameId, cancellationToken);
+        // The worlds of a game share its versions, so that of one can be anywhere.
+        return (isOfWorld ? versions : versions.OrderByDescending(version => version.Version).Take(1))
+            .Any(version => version.FileName == name && version.SizeBytes == size && version.UploadedAt > takenAt);
     }
 
     private void Accepted(PendingSave save, IReadOnlyList<UnlockedAchievement> unlocked)
     {
         _delivered = true;
         outbox.Delivered(save.Id, unlocked);
-        Note(save.Game, game => game with { SaveHash = save.Hash, SaveSentAt = save.TakenAt, SaveRefusal = null });
+        Note(save.Game, game => save.World is not { } world
+            ? game with { SaveHash = save.Hash, SaveSentAt = save.TakenAt, SaveRefusal = null }
+            : game with
+            {
+                WorldHashes = new Dictionary<string, string>(game.WorldHashes ?? new Dictionary<string, string>()) { [world] = save.Hash },
+                SaveSentAt = save.TakenAt,
+                SaveRefusal = null,
+            });
     }
 
     // What a header can carry, and what the server would keep.

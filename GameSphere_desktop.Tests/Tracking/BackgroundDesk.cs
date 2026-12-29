@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Sync;
@@ -58,6 +59,8 @@ internal sealed class BackgroundDesk : IDisposable
 
     public BackgroundWork Work { get; private set; } = null!;
 
+    public CopyService Copies { get; private set; } = null!;
+
     /// <summary>Used from the next <see cref="Start"/>.</summary>
     public Action<string, byte[]>? WriteCopy { get; set; }
 
@@ -83,6 +86,13 @@ internal sealed class BackgroundDesk : IDisposable
 
     public void WriteSave(string name, string content) => File.WriteAllText(SavePath(name), content);
 
+    /// <summary>Makes a save bigger than the site takes, without writing its bytes.</summary>
+    public void Enlarge(string name)
+    {
+        using var file = new FileStream(SavePath(name), FileMode.OpenOrCreate, FileAccess.Write);
+        file.SetLength(SaveRules.MaxBytes + 1);
+    }
+
     /// <summary>As when the app starts: reads what was left and begins to follow.</summary>
     public void Start()
     {
@@ -96,8 +106,11 @@ internal sealed class BackgroundDesk : IDisposable
         var key = Library.DeviceKey!;
         var sender = new OutboxSender(
             new GameSphereApi(Library.Handler, address, () => key.Current, Library.Clock), State, Outbox, key, Log);
+        var minecraft = new MinecraftFolders(RealFolder, RealFolder, isWindows: false, Log);
+        Copies = new CopyService(
+            Data.Folder, State, minecraft, Clock, Log, action => action(), _ => long.MaxValue, Data.Folder.FilePath("temporary"));
         Work = new BackgroundWork(
-            Programs, Folders, Outbox, State, Clock, Log, action => action(), sender.RunAsync, () => Lost++);
+            Programs, Folders, Outbox, State, Clock, Log, action => action(), sender.RunAsync, () => Lost++, copies: Copies);
         Work.SessionSent += Summaries.Add;
         Work.QuestionAsked += Asked.Add;
         Work.Activate(_linked.Token);
@@ -136,7 +149,7 @@ internal sealed class BackgroundDesk : IDisposable
     public async Task IdleAsync()
     {
         var watch = Stopwatch.StartNew();
-        while (Work.IsBusy)
+        while (Work.IsBusy || !Copies.Idle.IsCompleted)
         {
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), "The work did not end.");
             Clock.Advance(TimeSpan.FromSeconds(1));

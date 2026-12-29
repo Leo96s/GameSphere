@@ -39,7 +39,8 @@ public sealed class MainViewModel : ObservableObject
         var doubts = new DoubtsViewModel(session, texts, Announcer);
         Link = new LinkViewModel(session, texts, desktop, Announcer, log, pcName, StartFirstImport, OpenWithoutSearching);
         FirstImport = new FirstImportViewModel(session, texts, desktop, doubts, AfterStop, OpenLibrary, ShowValidate);
-        Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog, ShowValidate, ShowAddGame, ShowSteamGameFor);
+        Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog, ShowValidate, ShowAddGame, ShowSteamGameFor,
+            ShowPreferences);
         Preferences = new PreferencesViewModel(
             session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false), ShowValidate, ShowEpicGames, ShowSteam, ShowPcs);
         Preferences.PropertyChanged += ShowUnlinkError;
@@ -153,9 +154,9 @@ public sealed class MainViewModel : ObservableObject
             if (_session.IsLinked)
             {
                 entries.Add(new(TrayAction.Status, Followed()));
-                if (Library.AskCount is > 0 and var asks)
+                if (Library.AskCount > 0)
                 {
-                    entries.Add(new(TrayAction.ChooseSaves, _texts.Count(asks, TextKey.TrayAskOne, TextKey.TrayAskMany)));
+                    entries.Add(new(TrayAction.ChooseSaves, Library.TrayAsk));
                 }
 
                 entries.Add(separator);
@@ -370,6 +371,7 @@ public sealed class MainViewModel : ObservableObject
     private void ShowPreferences()
     {
         Screen = Preferences;
+        Preferences.Copies.Refresh();
         _ = _session.Stores.LookForSessionAsync();
     }
 

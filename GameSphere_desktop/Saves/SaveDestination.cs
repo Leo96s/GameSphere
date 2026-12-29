@@ -18,6 +18,12 @@ internal static class SaveDestination
             var folder = Path.GetDirectoryName(full);
             var real = folder is null ? full : Path.Combine(RealPath.Of(folder), Path.GetFileName(full));
             string[] written = [real, RealPath.Of(full)];
+            // Also a world that the app never saw.
+            if (written.Any(MinecraftWorlds.IsInsideWorld))
+            {
+                return true;
+            }
+
             var followed = games.Select(game => game.SaveChoice?.Path).OfType<string>().Select(RealPath.Of);
             if (followed.Any(save => written.Contains(save, RealPath.Comparer)))
             {

@@ -204,6 +204,28 @@ public sealed class AchievementTests : UserAccountTestBase, IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task Two_worlds_sent_one_after_the_other_keep_the_best_of_each_measure()
+    {
+        var (user, _) = await StartAsync();
+        var game = await CreateGameAsync(user, "Minecraft: Java Edition");
+        static byte[] World(int jumps, int deaths) => Json(
+            """{"stats":{"minecraft:custom":{"minecraft:jump":JUMPS,"minecraft:deaths":DEATHS}},"DataVersion":4790}"""
+                .Replace("JUMPS", jumps.ToString()).Replace("DEATHS", deaths.ToString()));
+
+        await UploadAsync(user, game, World(jumps: 5000, deaths: 1));
+        await UploadAsync(user, game, World(jumps: 7, deaths: 40));
+
+        var items = Items(await AchievementsAsync(user, game));
+        foreach (var (metric, best) in new[] { ("jumps", 5000L), ("deaths", 40L) })
+        {
+            var found = items.Where(item => Text(item, "metric") == metric).ToList();
+            Assert.NotEmpty(found);
+            Assert.All(found, item => Assert.Equal(
+                Math.Min(best, item.GetProperty("target").GetInt64()), item.GetProperty("progress").GetInt64()));
+        }
+    }
+
+    [Fact]
     public async Task Save_of_another_game_is_refused()
     {
         var (user, _) = await StartAsync();

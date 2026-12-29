@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.CopyLineView" x:DataType="vm:CopyLine">
+  <DockPanel HorizontalSpacing="6">
+    <c:Icon DockPanel.Dock="Left" Classes="tiny good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsOk}" VerticalAlignment="Top" />
+    <c:Icon DockPanel.Dock="Left" Classes="tiny warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsWarn}" VerticalAlignment="Top" />
+    <TextBlock Classes="hint" Text="{Binding Text}" />
+  </DockPanel>
+</UserControl>

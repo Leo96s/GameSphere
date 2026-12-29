@@ -13,6 +13,8 @@ public sealed class GameFinder(IReadOnlyList<IGameSource> sources, IErrorLog log
         var registry = StoreRegistry.ForThisPc(log);
         return new GameFinder(
         [
+            // First, so that it is what counts when a store has a game with the same name.
+            new MinecraftSource(MinecraftFolders.ForThisPc(log)),
             new SteamSource(log),
             new EpicSource(log),
             new HeroicSource(log),

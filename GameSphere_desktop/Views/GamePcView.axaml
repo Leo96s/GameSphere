@@ -76,6 +76,26 @@
                            IsVisible="{Binding Detail.Sent, Converter={x:Static ObjectConverters.IsNotNull}}" />
               </StackPanel>
 
+              <Border Classes="note" IsVisible="{Binding Detail.BigNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <DockPanel HorizontalSpacing="12">
+                  <c:Icon DockPanel.Dock="Left" Classes="link" Data="{StaticResource IconInfo}" VerticalAlignment="Top" />
+                  <TextBlock Text="{Binding Detail.BigNote}" />
+                </DockPanel>
+              </Border>
+              <StackPanel Spacing="8" IsVisible="{Binding Detail.ShowsCopies}">
+                <TextBlock Classes="label" Text="{l:Text FullCopies}" />
+                <Border Classes="line" Padding="0,8">
+                  <DockPanel HorizontalSpacing="12">
+                    <Button Name="seeCopies" DockPanel.Dock="Right" Classes="sm" Content="{l:Text SeeCopies}"
+                            Command="{Binding Detail.SeeCopiesCommand}" IsVisible="{Binding Detail.HasCopies}" />
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Classes="strong" Text="{Binding Detail.CopiesTitle}" />
+                      <v:CopyLineView DataContext="{Binding Detail.CopiesStatus}" />
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+              </StackPanel>
+
               <WrapPanel ItemSpacing="32" LineSpacing="16">
                 <StackPanel Spacing="4" IsVisible="{Binding Detail.ShowsLastSession}">
                   <TextBlock Classes="label" Text="{l:Text LastSessionLabel}" />

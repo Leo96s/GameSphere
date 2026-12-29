@@ -28,7 +28,7 @@ internal static class LooseRules
 
     /// <summary>Hidden folders, such as .git or the recycle bin, and the ones of stores, which their sources know.</summary>
     public static bool IsLeftOut(DiskFolder folder) => folder.Name.StartsWith('.') || folder.Name.StartsWith('$')
-        || StoreNames.Contains(folder.Name) || IsLibrary(folder) || IsLink(folder)
+        || StoreNames.Contains(folder.Name) || IsLibrary(folder) || IsLink(folder) || MinecraftFolders.IsOfLauncher(folder)
         || GogSource.IsGame(folder) || XboxSource.IsGame(folder) || EaSource.IsGame(folder);
 
     /// <summary>A library of a store. Some old games have the folders of a Steam library with nothing in them.</summary>

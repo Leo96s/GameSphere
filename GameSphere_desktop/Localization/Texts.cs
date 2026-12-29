@@ -74,7 +74,8 @@ public sealed class Texts(Language language) : INotifyPropertyChanged
         var mb = bytes / 1048576.0;
         return mb < 1 ? (mb * 1024).ToString("N0", Culture) + " KB"
             : mb < 10 ? mb.ToString("#,0.#", Culture) + " MB"
-            : mb.ToString("N0", Culture) + " MB";
+            : mb <= 1024 ? mb.ToString("N0", Culture) + " MB"
+            : (mb / 1024).ToString("#,0.##", Culture) + " GB";
     }
 
     public string Date(DateTimeOffset time) => time.ToString(Language == Language.Portuguese ? "dd/MM/yyyy" : "d MMM yyyy", Culture);

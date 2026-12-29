@@ -33,6 +33,7 @@ public sealed class NoticeBoard(
             log, onUi);
         background.SessionSent += board.Tell;
         background.QuestionAsked += board.Ask;
+        background.PlayerAsked += board.Ask;
         background.Changed += board.Look;
         session.Changed += () =>
         {
@@ -150,6 +151,13 @@ public sealed class NoticeBoard(
                 return new Notice(
                     NoticeKind.Question, texts.With(TextKey.QuestionTitle, title),
                     texts.Count(files.Count, TextKey.AskNoticeOne, TextKey.AskNoticeMany), null, id, GameViewModel.NumberOf(game.Title));
+            }
+
+            if (games.FirstOrDefault(game => game.Id == id) is { PlayerQuestions: [var world, ..] } minecraft)
+            {
+                return new Notice(
+                    NoticeKind.Question, texts.With(TextKey.PlayerTitle, Clean(world.Name)), texts[TextKey.PlayerNotice], null, id,
+                    GameViewModel.NumberOf(minecraft.Title));
             }
         }
 

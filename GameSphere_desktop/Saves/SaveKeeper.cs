@@ -7,6 +7,8 @@ public enum SaveAction
     Nothing,
     Send,
     Ask,
+    /// <summary>The chosen save changed and is too big for the site, so it is only copied on this PC.</summary>
+    Copy,
 }
 
 /// <param name="Path">The file to send.</param>
@@ -32,19 +34,30 @@ public sealed class SaveKeeper(SaveFinder finder)
             }
 
             var (next, flaw) = finder.Successor(before, after, chosen);
+            if (flaw == SaveFlaw.TooLarge && next is not null)
+            {
+                return new SaveDecision(SaveAction.Copy, next, Flaw: flaw);
+            }
+
             return next is not null && canSend ? new SaveDecision(SaveAction.Send, next) : new SaveDecision(SaveAction.Nothing, Flaw: flaw);
         }
 
         var candidates = finder.Candidates(before, after);
-        // Only the clearest case is sent without asking, and never while a question waits.
-        if (canSend && game.SaveQuestion is null && candidates is [{ HasSign: true, IsUnreadable: false } only]
+        var big = finder.BigCandidates(before, after);
+        // Only the clearest case is sent without asking, never while a question waits or a big one may be the save.
+        if (canSend && game.SaveQuestion is null && big.Count == 0 && candidates is [{ HasSign: true, IsUnreadable: false } only]
             && after.Files[only.Path].IsExclusive)
         {
             return new SaveDecision(SaveAction.Send, only.Path, candidates);
         }
 
-        return candidates.Any(candidate => candidate.HasSign)
-            ? new SaveDecision(SaveAction.Ask, Candidates: [.. candidates.Take(MaxAsked)])
+        // The signed ones first, the big among them.
+        IReadOnlyList<SaveCandidate> asked =
+        [
+            .. big.Concat(candidates).OrderByDescending(candidate => candidate.HasSign).ThenByDescending(candidate => candidate.ChangedAt),
+        ];
+        return asked.Any(candidate => candidate.HasSign)
+            ? new SaveDecision(SaveAction.Ask, Candidates: [.. asked.Take(MaxAsked)])
             : Nothing;
     }
 }

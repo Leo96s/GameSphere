@@ -21,6 +21,9 @@ public sealed record PendingSave(Guid Id, Guid Game, string FileName, string Cop
     /// <summary>The <see cref="PendingSession.Key"/> of the session after which it was taken.</summary>
     public Guid? Session { get; init; }
 
+    /// <summary>The world of Minecraft it is of, each with a place of its own in the queue.</summary>
+    public string? World { get; init; }
+
     public bool IsHeld { get; init; }
 
     /// <summary>It was sent and no answer came, so the server may have it.</summary>
@@ -175,8 +178,8 @@ public sealed class Outbox
     });
 
     /// <summary>
-    /// Keeps a copy of a save, in place of the one of the game that was waiting. Nothing is kept when the content is the
-    /// last one that the server accepted.
+    /// Keeps a copy of a save, in place of the one of the game (and of the same world) that was waiting. Nothing is kept
+    /// when the content is the last one that the server accepted.
     /// </summary>
     /// <exception cref="IOException">The copy could not be written.</exception>
     public void QueueSave(
@@ -197,12 +200,14 @@ public sealed class Outbox
     }
 
     public void QueueSave(
-        Guid game, string fileName, SaveCopy copy, DateTimeOffset takenAt, Guid? session, string? lastHash, bool isHeld = false)
+        Guid game, string fileName, SaveCopy copy, DateTimeOffset takenAt, Guid? session, string? lastHash, bool isHeld = false,
+        string? world = null)
     {
         lock (_gate)
         {
             var isSent = copy.Hash == lastHash;
-            if (!isSent && _saves.Any(save => save.Game == game && save.Hash == copy.Hash && save.IsHeld == isHeld))
+            if (!isSent && _saves.Any(save => save.Game == game && save.World == world && save.Hash == copy.Hash
+                && save.IsHeld == isHeld))
             {
                 Discard(copy);
                 return;
@@ -210,13 +215,14 @@ public sealed class Outbox
 
             Change(() =>
             {
-                Remove(save => save.Game == game);
+                Remove(save => save.Game == game && save.World == world);
                 if (!isSent)
                 {
                     _saves.Add(new PendingSave(Guid.NewGuid(), game, fileName, copy.Name, copy.Hash, takenAt)
                     {
                         Session = session,
                         IsHeld = isHeld,
+                        World = world,
                     });
                 }
             });

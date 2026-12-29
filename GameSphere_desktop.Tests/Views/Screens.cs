@@ -166,6 +166,7 @@ internal static class Screens
         SiteScreens.AddTo(All);
         StoreScreens.AddTo(All);
         EditScreens.AddTo(All);
+        CopyScreens.AddTo(All);
     }
 
     public static IEnumerable<string> Names => All.Keys;

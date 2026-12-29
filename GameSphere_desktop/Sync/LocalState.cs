@@ -42,7 +42,7 @@ public sealed class LocalState
         {
             var saved = JsonSerializer.Deserialize<StateFile>(File.ReadAllBytes(_path), Format);
             if (saved is not { Version: Version, Settings: { } settings, Games: { } games } || settings.Address is null || settings.Folders is null
-                || settings.Folders.Contains(null!) || games.Any(game => !IsWhole(game)) || saved.Stores?.IsWhole() == false)
+                || settings.Folders.Contains(null!) || settings.UsedCopyFolders?.Contains(null!) == true || games.Any(game => !IsWhole(game)) || saved.Stores?.IsWhole() == false)
             {
                 throw new JsonException("The state has missing values.");
             }
@@ -186,7 +186,7 @@ public sealed class LocalState
         _ => true,
         game => (game.Status == LocalGameStatus.InLibrary
             ? game with { Status = LocalGameStatus.Waiting, GameId = null, IsNew = null }
-            : game) with { SaveHash = null, SaveSentAt = null, SessionRefusal = null, SaveRefusal = null });
+            : game) with { SaveHash = null, SaveSentAt = null, WorldHashes = null, SessionRefusal = null, SaveRefusal = null });
 
     /// <summary>Changes one game from what it is now, which can be newer than what the caller read.</summary>
     internal void Update(Guid id, Func<LocalGame, LocalGame> change) => Change(game => game.Id == id, change);
@@ -242,7 +242,11 @@ public sealed class LocalState
         && game.Candidates.All(candidate => candidate is { Title: not null })
         && game.SaveChoice is null or { Kind: SaveChoiceKind.None } or { Path: not null }
         && (game.SaveQuestion?.All(candidate => candidate is { Path: not null }) ?? true)
-        && game.Heroic is null or { AppName: not null };
+        && game.Heroic is null or { AppName: not null }
+        && (game.WorldHashes?.Values.All(hash => hash is not null) ?? true)
+        && (game.Players?.All(player => player is not null) ?? true)
+        && (game.PlayerQuestions?.All(question => question is { World: not null, Name: not null, Candidates: not null }
+            && question.Candidates.All(candidate => candidate is { Id: not null, File: not null })) ?? true);
 
     private sealed record StateFile(
         int Version, AppSettings? Settings, IReadOnlyList<LocalGame>? Games, StoreState? Stores = null, JsonElement? Removed = null);

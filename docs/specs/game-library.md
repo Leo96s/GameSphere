@@ -147,7 +147,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 96. Horas escritas à mão ou de um ficheiro devem ser o novo ponto de partida das sessões seguintes. Se a pessoa voltar a escolher a Steam, essa escolha deve manter-se.
 97. Ao desligar a Steam, as horas que vieram dela devem sair também da fonte da app, e ficam só as das sessões.
 98. Ao abrir pela primeira vez, a app para PC deve deixar escolher o idioma e o nome do PC e ligá-lo à conta com um código confirmado no site, sem nunca pedir a palavra-passe.
-99. A app deve procurar jogos instalados em todos os discos ligados, da Steam, Epic, GOG, EA, Ubisoft, Riot, Rockstar, Xbox e Heroic, e nas pastas que a pessoa indicar, e também jogos em pastas fora das lojas (critério 122), só lendo ficheiros. Um ficheiro ilegível não deve parar a procura.
+99. A app deve procurar jogos instalados em todos os discos ligados, da Steam, Epic, GOG, EA, Ubisoft, Riot, Rockstar, Xbox e Heroic, e nas pastas que a pessoa indicar, e também jogos em pastas fora das lojas (critério 122), só lendo ficheiros. Um ficheiro ilegível não deve parar a procura. Encontra também o Minecraft: Java Edition dos launchers oficial, Modrinth, Prism e CurseForge (critério 147).
 100. O mesmo jogo encontrado em vários sítios deve aparecer uma só vez, e programas que não são jogos devem ficar de fora, numa lista que se pode ver.
 101. Os jogos reconhecidos sem dúvida devem entrar logo na biblioteca, com as horas que o PC conhecer. Os outros só devem entrar depois de a pessoa escolher, com o ano a distinguir os que têm o mesmo nome. Jogos com fichas diferentes no catálogo são jogos diferentes, mesmo com o nome igual, e o segundo entra com o ano no título.
 102. Se um PC não souber as horas de um jogo, a app deve dizê-lo, sem inventar um valor.
@@ -158,13 +158,13 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 107. A app deve ficar na bandeja ao fechar a janela, ter uma só instância aberta e existir em português e inglês, em tema claro e escuro.
 108. Com a app aberta, abrir e fechar um jogo deve somar o tempo jogado às horas dele uma só vez, mesmo com reenvio, falha de rede ou app reiniciada.
 109. O tempo com o PC suspenso, com a app fechada ou em pausa não deve contar.
-110. Quando um jogo fecha, a app só deve enviar um save sem perguntar se a pessoa já o escolheu para esse jogo, ou se houver um único ficheiro possível, com sinal de save, numa pasta só desse jogo.
-111. Se houver dúvida sobre o save, a app deve perguntar uma só vez, sem interromper, e guardar a resposta, incluindo "este jogo não guarda saves neste PC". Nada deve ser enviado até à resposta, que pode ser mudada depois.
-112. A app deve enviar o save como estava quando o jogo fechou, mesmo que a ligação só volte mais tarde. O mesmo conteúdo não deve criar duas versões no site.
-113. Quando um save é recusado, a app deve dizer porquê e continuar com o resto.
-114. O que ficou por enviar de uma ligação anterior nunca deve seguir para uma conta ligada depois sem a pessoa o confirmar.
-115. Depois de fechar um jogo, a app deve mostrar um só aviso com as conquistas ganhas, que se pode desligar. Nunca deve mostrar nada com um jogo aberto.
-116. A app só deve ver que programas estão abertos e onde estão. Nunca deve ler a memória deles, nem escrever nas pastas dos jogos.
+110. Quando um jogo fecha, a app só deve enviar um save sem perguntar se a pessoa já o escolheu para esse jogo, ou se houver um único ficheiro possível, com sinal de save, numa pasta só desse jogo. No Minecraft não há escolha de save: seguem as estatísticas dos mundos que mudaram (critérios 150 e 151).
+111. Se houver dúvida sobre o save, a app deve perguntar uma só vez, sem interromper, e guardar a resposta, incluindo "este jogo não guarda saves neste PC". Nada deve ser enviado até à resposta, que pode ser mudada depois. No Minecraft a única pergunta é qual é o jogador da pessoa (critério 151).
+112. A app deve enviar o save como estava quando o jogo fechou, mesmo que a ligação só volte mais tarde. O mesmo conteúdo não deve criar duas versões no site. No Minecraft isto vale para cada mundo. Um save escolhido com mais de 50 MB não é enviado: é copiado no PC e só as horas seguem (critério 153).
+113. Quando um save é recusado, a app deve dizer porquê e continuar com o resto. Um save grande demais para o site não é um erro.
+114. O que ficou por enviar de uma ligação anterior nunca deve seguir para uma conta ligada depois sem a pessoa o confirmar. As cópias completas, que nunca saem do PC, ficam quando se desliga o PC ou se muda de conta (critério 157).
+115. Depois de fechar um jogo, a app deve mostrar um só aviso com as conquistas ganhas, que se pode desligar. Nunca deve mostrar nada com um jogo aberto. O relatório de uma sessão de Minecraft espera por todos os mundos.
+116. A app só deve ver que programas estão abertos e onde estão. No Linux lê a linha de comandos dos programas abertos, para reconhecer jogos da Steam, do Proton, do Wine e o Minecraft, e a pasta onde trabalham os programas em Java; no Windows lê só a linha de comandos dos programas em Java. O que lê fica só na memória enquanto o programa está aberto e nada disso é guardado nem enviado. A chave de sessão do Minecraft deve ser descartada logo na leitura, e de um programa Java só fica o que diz a pasta do jogo. Nunca deve ler a memória dos programas, nem escrever nas pastas dos jogos.
 117. Quando chega tempo novo de um jogo da Steam, com a conta ligada, o site deve voltar a ler as conquistas oficiais desse jogo, no máximo de 10 em 10 minutos. As ganhas no fim da sessão não devem esperar pela releitura seguinte da conta.
 118. A app deve mostrar a biblioteca da conta com os mesmos cartões, dados, pesquisa, filtros e ordem do site. Cada jogo abre uma ficha com as conquistas, os saves, as horas e os detalhes, onde se muda o mesmo que no site (critérios 139 a 141). O que mudar no site aparece ao voltar à janela da app, e um jogo removido lá sai também dos cartões. Os textos que o site esconde de uma conquista secreta da Steam também ficam escondidos.
 119. Só os jogos deste PC devem ter, na capa, o acesso às opções da app (como o save e o jogo aberto).
@@ -196,6 +196,21 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 144. Com a Steam ligada, a app deve atualizar as horas, listar os jogos da conta e juntar os escolhidos, até 100 por pedido. Ligar, trocar ou desligar a conta só se faz no site.
 145. A app deve enviar mensagens de contacto com as regras do site (critérios 69 a 75): a autorização do save começa desligada e o texto fica quando o envio falha.
 146. A app deve listar os PCs ligados e deixar desligar só o próprio; os outros desligam-se no site.
+
+### Minecraft e cópias completas
+
+147. A app deve encontrar o Minecraft: Java Edition do launcher oficial, do Modrinth, do Prism e do CurseForge como um só jogo. O Bedrock e os launchers não são este jogo, e uma pasta de um launcher ou de uma instância nunca deve aparecer como jogo por validar.
+148. A app só deve considerar o Minecraft aberto quando um programa Java está numa pasta de jogo conhecida. Várias janelas ou launchers ao mesmo tempo são uma só sessão, e o tempo conta uma vez.
+149. Um mundo mudou quando o `level.dat` ou um ficheiro de estatísticas (em `stats` ou, desde o Minecraft 26.1, em `players/stats`) foi escrito desde o início da sessão. Jogar num servidor não muda nenhum mundo: contam as horas e nada é enviado nem copiado.
+150. Depois de o jogo fechar e parar de escrever, a app deve enviar as estatísticas de cada mundo que mudou, com o nome do mundo. A fila deve guardar um envio por jogo e mundo.
+151. Se num mundo tiverem mudado as estatísticas de vários jogadores e a app não souber quem é a pessoa, deve perguntar, uma pergunta de cada vez. A resposta serve para todos os mundos, e os nomes e identificadores dos jogadores nunca saem do PC.
+152. A app nunca deve escrever numa pasta de jogo nem num mundo, também ao descarregar um save ou ao guardar uma cópia.
+153. Ao fechar o jogo, a app deve copiar no PC cada mundo que mudou, inteiro, e o save escolhido de outro jogo quando mudou e passa de 50 MB.
+154. Uma cópia só deve contar depois de fechada, relida e comparada com os ficheiros, sem nenhum ter mudado, aparecido ou desaparecido entretanto. Extraída, é igual ao original, com as pastas vazias. Uma ligação simbólica dentro do mundo faz a cópia falhar, e uma cópia interrompida nunca substitui uma boa.
+155. As cópias são feitas uma de cada vez, com progresso. Abrir o jogo, fechar a app ou desligar o PC cancela a que está a ser feita. O que ficou por copiar é tentado de novo depois do fecho seguinte, ao abrir a app e ao mudar a pasta ou os limites, nunca com o jogo aberto.
+156. Por omissão ficam 3 cópias de cada mundo ou ficheiro de save (dois saves do mesmo jogo contam em separado) e no máximo 10 GB, e a pessoa pode mudar os dois. Só depois de a nova estar verificada se apagam as que passam do número e, para caber, as mais antigas de quem tem mais de uma, nunca a única. Se mesmo assim não couber, ou o disco tiver menos livre que o tamanho e mais 500 MB, a nova é descartada e nada é apagado.
+157. Desligar o PC, mudar de conta ou remover o jogo não apaga cópias. Os nomes dos mundos e das cópias ficam no PC, exceto o nome do mundo no nome do ficheiro de estatísticas. A pasta das cópias pode mudar, sem mexer nas já feitas, mas não pode ficar dentro de um mundo, de uma pasta de jogo ou da pasta temporária.
+158. A pessoa deve poder abrir a pasta das cópias, guardar uma cópia noutro sítio e apagá-la depois de confirmar, com um aviso mais forte quando é a única. Uma pasta em falta não tira cópias da lista, e um ficheiro em falta é dito e pode ser tirado.
 
 ## Funções do site e da app
 
@@ -263,10 +278,15 @@ O site não tem um botão para exportar os dados; a cópia pede-se como diz a po
 - O registo continua aberto e tudo é privado por omissão.
 - O limite é 50 MB por save, com as últimas 10 versões guardadas.
 - Cada conta tem 1 GB, um valor guardado por conta que pode ser aumentado.
-- No site envia-se só o save leve. No Minecraft é o ficheiro `.json` da pasta `stats`; os mundos completos ficam na app para Windows, no disco do PC. A fase 2 define como o telemóvel lhes acede enquanto esse PC estiver ligado.
+- No site envia-se só o save leve. No Minecraft é o ficheiro `.json` das estatísticas de cada mundo (`stats` ou `players/stats`); os mundos completos ficam na app para PC (Windows e Linux), no disco do PC. O telemóvel acede-lhes mais tarde, com a app móvel.
 - A interface existe em português e inglês desde o início.
 - A base de dados começa vazia, sem migrar contas da versão anterior.
 - A tecnologia mantém-se: .NET, PostgreSQL e Vue.
+
+## Limites conhecidos
+
+- Se a pasta da biblioteca do Modrinth for mudada de sítio, a app não a encontra, porque não lê a base de dados dele.
+- O site guarda as últimas 10 versões por jogo, partilhadas por todos os mundos. O progresso usa o melhor valor de cada medida entre as que existem.
 
 ## Riscos e dependências
 
@@ -321,3 +341,4 @@ O site não tem um botão para exportar os dados; a cópia pede-se como diz a po
 - 26/12/2026: aprovado pelo dono o PR das horas da Epic e dos saves do Heroic (critérios 126 a 138, com ajustes aos critérios 8, 90 e 125). A app lê as horas com a sessão do Heroic, sem pedir palavra-passe. O total de uma plataforma só faz subir as horas. Ficam de fora a EA, a Ubisoft, o login na Epic sem o Heroic, as conquistas da Epic e escrever horas na Epic.
 - 28/12/2026: aprovado pelo dono que, ao desligar a Epic, a app envie logo o tempo contado pelo Heroic, em vez de esperar pela leitura seguinte (critério 134).
 - 28/12/2026: aprovado pelo dono o PR da app com as funções do site (critérios 139 a 146, com ajustes aos critérios 90, 118, 120 e 125): mudar e remover jogos, saves, juntar jogos, Steam, contacto e PCs. Uma chave de PC passa a poder mudar e apagar a biblioteca e descarregar saves, com os limites do critério 142. Um jogo removido na app não volta a ser juntado sozinho; ligar ou desligar a Steam e desligar outros PCs só se faz no site. Uma mudança cuja resposta se perdeu é dita como não confirmada.
+- 28/12/2026: aprovados pelo dono os ecrãs e as regras do Minecraft e das cópias completas (critérios 147 a 158, com ajustes aos critérios 99 e 110 a 116): 3 cópias por mundo ou save e 10 GB, que se podem mudar; sem espaço apaga as mais antigas mas nunca a única; saves com mais de 50 MB ficam no PC e só as horas seguem; mudar a pasta não mexe nas cópias já feitas. O arranque com o sistema e os pacotes ficam para o PR seguinte.

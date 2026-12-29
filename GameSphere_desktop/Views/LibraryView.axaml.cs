@@ -16,6 +16,8 @@ public partial class LibraryView : UserControl
     private LibraryCardViewModel? _lastCard;
     private Control? _shown;
     private LibraryPage _page;
+    // What opened the copies, to give it the focus back.
+    private Control? _opener;
 
     public LibraryView()
     {
@@ -55,19 +57,29 @@ public partial class LibraryView : UserControl
     private void GiveBack() => Dispatcher.UIThread.Post(
         () => (Sub() ?? Before())?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
 
-    private Control? Sub() => _model is { IsAsking: true } ? asking : _model is { ShowsHeld: true } ? held : null;
+    private Control? Sub() => _model is { IsAsking: true } ? asking
+        : _model is { IsAskingPlayer: true } ? askingPlayer
+        : _model is { ShowsHeld: true } ? held
+        : null;
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
         var sub = Sub();
         var page = _model!.Page;
-        var isNewQuestion = e.PropertyName == nameof(LibraryViewModel.Question) && sub == asking;
+        var isNewQuestion = (e.PropertyName == nameof(LibraryViewModel.Question) && sub == asking)
+            || (e.PropertyName == nameof(LibraryViewModel.PlayerAsked) && sub == askingPlayer);
         var isNewPage = sub is null && _shown is null && page != _page;
         if (sub == _shown && !isNewQuestion && !isNewPage)
         {
             return;
         }
 
+        if (isNewPage && page == LibraryPage.Copies)
+        {
+            _opener = _last;
+        }
+
+        var back = isNewPage && page == LibraryPage.ThisPc && _page == LibraryPage.Copies ? _opener : null;
         (_shown, _page) = (sub, page);
         // After the layout, so that what takes the focus is already there.
         Dispatcher.UIThread.Post(
@@ -75,7 +87,10 @@ public partial class LibraryView : UserControl
             {
                 if (_shown == sub && _page == page)
                 {
-                    (sub ?? (isNewPage ? First(page) : Before()))?.Focus(NavigationMethod.Tab);
+                    var next = back is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && back.IsAttachedToVisualTree()
+                        ? back
+                        : isNewPage ? First(page) : Before();
+                    (sub ?? next)?.Focus(NavigationMethod.Tab);
                 }
             },
             DispatcherPriority.Loaded);
@@ -92,7 +107,8 @@ public partial class LibraryView : UserControl
             // The game of that card can have been removed.
             ?? Shown(cards).FirstOrDefault(button => button.Classes.Contains("gameCard")),
         LibraryPage.Game => Shown(sheet).FirstOrDefault(button => button.Name is "back" or "backBlocked"),
-        _ => Shown(pc).FirstOrDefault(button => button.Name is "back" or "backToLibrary"),
+        LibraryPage.Copies => Shown(copies).FirstOrDefault(button => button.Name == "back"),
+        _ => Shown(pc).Concat(Shown(minecraft)).FirstOrDefault(button => button.Name is "back" or "backToLibrary"),
     };
 
     private static IEnumerable<Button> Shown(Control page) =>

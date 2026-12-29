@@ -7,6 +7,10 @@
       <v:LibraryCardsView Name="cards" IsVisible="{Binding ShowsCards}" />
       <v:GameSheetView Name="sheet" IsVisible="{Binding ShowsGame}" />
       <v:GamePcView Name="pc" IsVisible="{Binding ShowsPc}" />
+      <v:MinecraftView Name="minecraft" DataContext="{Binding Minecraft}"
+                       IsVisible="{Binding $parent[v:LibraryView].((vm:LibraryViewModel)DataContext).ShowsMinecraft}" />
+      <v:CopiesView Name="copies" DataContext="{Binding CopiesPage}"
+                    IsVisible="{Binding $parent[v:LibraryView].((vm:LibraryViewModel)DataContext).ShowsCopies}" />
     </Panel>
 
     <Border Classes="line" IsVisible="{Binding IsConfirming}">
@@ -24,6 +28,17 @@
         <ContentControl.ContentTemplate>
           <DataTemplate x:DataType="vm:SaveQuestionViewModel">
             <v:SaveQuestionView />
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Border>
+
+    <Border Name="askingPlayer" Classes="line" Focusable="True" IsVisible="{Binding IsAskingPlayer}"
+            AutomationProperties.Name="{Binding PlayerAsked.Title}">
+      <ContentControl Content="{Binding PlayerAsked}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:PlayerQuestionViewModel">
+            <v:PlayerQuestionView />
           </DataTemplate>
         </ContentControl.ContentTemplate>
       </ContentControl>

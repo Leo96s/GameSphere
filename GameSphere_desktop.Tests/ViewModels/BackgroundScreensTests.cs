@@ -284,7 +284,6 @@ public sealed class BackgroundScreensTests
     }
 
     [AvaloniaTheory]
-    [InlineData(SaveFlaw.TooLarge, "O ficheiro passa dos 50 MB, o máximo por save. Escolhe outro.")]
     [InlineData(SaveFlaw.Unreadable, "Não conseguimos ler o ficheiro. Pode estar aberto ou já não existir. Nada foi enviado.")]
     [InlineData(SaveFlaw.Changing, "O ficheiro ainda está a mudar. Tenta de novo daqui a pouco.")]
     public async Task The_game_page_says_why_the_chosen_save_did_not_go(SaveFlaw problem, string expected)
@@ -295,6 +294,23 @@ public sealed class BackgroundScreensTests
         desk.Select("Stardew Valley");
 
         Assert.Equal(expected, Library(desk).Detail.Hint);
+    }
+
+    [AvaloniaFact]
+    public async Task A_chosen_save_over_50_MB_is_said_as_information_and_not_as_a_refusal()
+    {
+        using var desk = await BackgroundScene.OpenAsync(change: games =>
+            [.. games.Select(game => game.Title == "Hades" ? game with { SaveProblem = SaveFlaw.TooLarge } : game)]);
+        using (var file = File.OpenWrite(desk.Kept("Hades").SaveChoice!.Path!))
+        {
+            file.SetLength(SaveRules.MaxBytes + 1);
+        }
+
+        desk.Select("Hades");
+
+        var detail = Library(desk).Detail;
+        Assert.Equal((false, (string?)null), (detail.HasRefusal, detail.Hint));
+        Assert.EndsWith("Fica guardado inteiro neste PC. As horas seguem para o site, mas as conquistas deste save não.", detail.BigNote);
     }
 
     private static HeldViewModel Held(TestDesk desk, string title)
@@ -425,9 +441,8 @@ public sealed class BackgroundScreensTests
     [AvaloniaTheory]
     [InlineData("empty.sav", "", "O ficheiro estava vazio. Escolhe outro ou volta a jogar, e tentamos de novo.")]
     [InlineData("program.sav", "MZ program", "O site não aceita este tipo de ficheiro. Escolhe outro.")]
-    [InlineData("big.sav", null, "O ficheiro passa dos 50 MB, o máximo por save. Escolhe outro.")]
     [InlineData("link.sav", "link", "Este ficheiro é um atalho. Escolhe o ficheiro verdadeiro.")]
-    public async Task A_file_that_is_not_kept_says_why(string name, string? content, string expected)
+    public async Task A_file_that_is_not_kept_says_why(string name, string content, string expected)
     {
         using var desk = await OpenAsync();
         Ask(desk, "Dave the Diver");
@@ -444,14 +459,9 @@ public sealed class BackgroundScreensTests
                 Assert.Skip("This system does not allow creating links.");
             }
         }
-        else if (content is not null)
-        {
-            File.WriteAllText(path, content);
-        }
         else
         {
-            using var file = File.Create(path);
-            file.SetLength(SaveRules.MaxBytes + 1);
+            File.WriteAllText(path, content);
         }
 
         desk.Desktop.File = path;
@@ -459,6 +469,32 @@ public sealed class BackgroundScreensTests
         await question.AnswerCommand.RunAsync();
 
         Assert.Equal((true, expected), (question.HasError, question.Status));
+    }
+
+    [AvaloniaFact]
+    public async Task A_file_over_50_MB_chosen_in_the_question_is_kept_on_this_PC()
+    {
+        using var desk = await OpenAsync();
+        Ask(desk, "Dave the Diver");
+        var question = Library(desk).Question!;
+        var path = desk.Data.Folder.FilePath("big.sav");
+        using (var file = File.Create(path))
+        {
+            file.SetLength(SaveRules.MaxBytes + 1);
+        }
+
+        desk.Desktop.File = path;
+        await question.PickOtherCommand.RunAsync();
+        Assert.Equal(
+            ("Guardar a resposta", "Este save passa dos 50 MB. Fica neste PC, e as horas seguem para o site."),
+            (question.AnswerText, question.Status));
+        await question.AnswerCommand.RunAsync();
+
+        Assert.False(Library(desk).IsAsking);
+        Assert.Equal("Escolha guardada. O save fica neste PC.", desk.Main.Announcer.Text);
+        var game = desk.Kept("Dave the Diver");
+        Assert.Equal((SaveFlaw.TooLarge, 0), (game.SaveProblem, desk.Outbox.Saves.Count));
+        await TestDesk.Until(() => desk.Session.Copies.Subjects.Any(subject => subject.Game == game.Id && subject.Copies.Count == 1));
     }
 
     [Fact]

@@ -7,13 +7,14 @@ public sealed class FolderSource(IErrorLog log) : GameSource(log)
 
     private protected override IEnumerable<FoundGame?> Search(SearchScope scope)
     {
-        if (scope.Place.Kind != PlaceKind.Folder || LooseRules.IsLibrary(scope.Root) || IsStoreGame(scope.Root))
+        if (scope.Place.Kind != PlaceKind.Folder || LooseRules.IsLibrary(scope.Root) || IsStoreGame(scope.Root)
+            || MinecraftFolders.IsOfLauncher(scope.Root))
         {
             yield break;
         }
 
         var found = false;
-        foreach (var folder in scope.Root.Folders().Where(folder => !IsHidden(folder)))
+        foreach (var folder in scope.Root.Folders().Where(folder => !IsHidden(folder) && !MinecraftFolders.IsOfLauncher(folder)))
         {
             // What belongs to a store is left to its own source, which knows the real title.
             var isStore = LooseRules.IsLibrary(folder) || IsStoreGame(folder);

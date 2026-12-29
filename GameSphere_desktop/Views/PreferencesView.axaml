@@ -4,10 +4,7 @@
              x:Class="GameSphere_desktop.Views.PreferencesView" x:DataType="vm:PreferencesViewModel">
   <Border Classes="line">
     <ScrollViewer>
-      <Grid Classes="page">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" MaxWidth="560" />
-        </Grid.ColumnDefinitions>
+      <Panel Classes="page" MaxWidth="560">
         <StackPanel Spacing="24">
           <StackPanel Spacing="4">
             <TextBlock Classes="label" Text="{l:Text Language}" />
@@ -71,6 +68,8 @@
             </Border>
             <TextBlock Classes="hint" Text="{l:Text NoticesOffHint}" IsVisible="{Binding NoticesOff}" />
           </StackPanel>
+
+          <v:CopySettingsView DataContext="{Binding Copies}" />
 
           <StackPanel Spacing="8">
             <TextBlock Classes="h3" Text="{l:Text FindGames}" />
@@ -145,7 +144,7 @@
             <Button Classes="danger" Content="{l:Text Unlink}" Command="{Binding UnlinkCommand}" />
           </StackPanel>
         </StackPanel>
-      </Grid>
+      </Panel>
     </ScrollViewer>
   </Border>
 </UserControl>

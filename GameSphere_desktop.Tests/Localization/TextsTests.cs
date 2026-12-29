@@ -144,10 +144,10 @@ public sealed partial class TextsTests
     [GeneratedRegex(@"\{\d+[^}]*\}")]
     private static partial Regex Parameter();
 
-    // What is still to come: full copies of the saves, starting with the system and Minecraft.
-    [GeneratedRegex(@"cópias\b|arranca|Minecraft|detet", RegexOptions.IgnoreCase)]
+    // What is still to come: starting with the system, and detecting games by itself.
+    [GeneratedRegex(@"arranca|detet", RegexOptions.IgnoreCase)]
     private static partial Regex LaterInPortuguese();
 
-    [GeneratedRegex(@"backup|back up|copies|start(s|up)? with|Minecraft|detect", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"start(s|up)? with|detect", RegexOptions.IgnoreCase)]
     private static partial Regex LaterInEnglish();
 }

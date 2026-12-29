@@ -1,3 +1,5 @@
+using GameSphere_desktop.Copies;
+using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Sync;
@@ -15,12 +17,22 @@ public sealed class GameDetailViewModel : ObservableObject
     private readonly AppSession _session;
     private readonly Texts _texts;
     private GameViewModel? _card;
+    private CopyTarget? _copies;
 
     /// <param name="changeSave">Asks which file is the save of the selected game.</param>
     /// <param name="openSite">Opens the library of the site.</param>
-    public GameDetailViewModel(AppSession session, Texts texts, Action changeSave, Func<int?, Task> openSite)
+    /// <param name="seeCopies">Shows the copies of the big save of the selected game.</param>
+    public GameDetailViewModel(
+        AppSession session, Texts texts, Action changeSave, Func<int?, Task> openSite, Action<CopyTarget> seeCopies)
     {
         (_session, _texts) = (session, texts);
+        SeeCopiesCommand = new Command(() =>
+        {
+            if (_copies is { } target)
+            {
+                seeCopies(target);
+            }
+        });
         ChangeSaveCommand = new Command(changeSave);
         RefusedCommand = new AsyncCommand(async () =>
         {
@@ -36,6 +48,20 @@ public sealed class GameDetailViewModel : ObservableObject
     }
 
     public Command ChangeSaveCommand { get; }
+
+    public Command SeeCopiesCommand { get; }
+
+    /// <summary>Said when the chosen save is over what the site takes.</summary>
+    public string? BigNote { get; private set; }
+
+    /// <summary>The save is or was too big for the site, so there is a part for its copies.</summary>
+    public bool ShowsCopies { get; private set; }
+
+    public bool HasCopies { get; private set; }
+
+    public string CopiesTitle { get; private set; } = string.Empty;
+
+    public CopyLine CopiesStatus { get; private set; } = new(string.Empty);
 
     public AsyncCommand RefusedCommand { get; }
 
@@ -129,9 +155,11 @@ public sealed class GameDetailViewModel : ObservableObject
         Hint = !HasFile ? null
             : isPlaying ? _texts[TextKey.HintPlaying]
             : _session.Background.Pending.Any(item => item.Game == game.Id && !item.IsHeld && item.Saves > 0) ? _texts[TextKey.HintQueued]
-            : game.SaveProblem != SaveFlaw.None ? _texts[Why(game.SaveProblem)]
+            // A save too big for the site is not refused: it is copied, and that is said apart.
+            : game.SaveProblem is not (SaveFlaw.None or SaveFlaw.TooLarge) ? _texts[Why(game.SaveProblem)]
             : game.LastSession?.IsSaveUnchanged == true ? _texts[TextKey.HintUnchanged]
             : null;
+        ReadCopies(game, choice?.Path);
         Sent = HasFile && game.SaveSentAt is { } sent ? _texts.With(TextKey.LastSent, Moment(sent)) : null;
 
         ShowsLastSession = isKnown;
@@ -139,6 +167,44 @@ public sealed class GameDetailViewModel : ObservableObject
         LastSession = last is null ? _texts[TextKey.NotPlayedYet] : $"{Moment(last.StartedAt)}, {_texts.Duration(last.Minutes)}";
         Earned = last is { Achievements: > 0 } ? _texts.Count(last.Achievements, TextKey.AchievementsOne, TextKey.AchievementsMany) : null;
         Xp = last is { Achievements: > 0 } ? _texts.With(TextKey.XpGained, last.Xp) : string.Empty;
+    }
+
+    private void ReadCopies(LocalGame game, string? chosen)
+    {
+        var size = game.Store != GameStore.Minecraft && HasFile ? SizeOf(chosen!) : null;
+        // A game can have copies of more than one file: one that waits or failed is said first, then the chosen one.
+        CopySubject[] all = game.Store == GameStore.Minecraft ? []
+            : [.. _session.Copies.Subjects.Where(found => found.Game == game.Id && found.Kind == CopyKind.Save)];
+        var key = size is null ? null : CopyRequest.SaveSubject(game.Id, chosen!);
+        var subject = all.FirstOrDefault(found => found.Percent is not null)
+            ?? all.FirstOrDefault(found => found.Waiting is not null)
+            ?? all.FirstOrDefault(found => found.Subject == key);
+        var isBig = size > SaveRules.MaxBytes;
+        BigNote = isBig ? _texts.With(TextKey.BigNote, _texts.Size(size!.Value)) : null;
+        ShowsCopies = isBig || all.Length > 0;
+        var count = all.Sum(found => found.Copies.Count);
+        HasCopies = count > 0;
+        CopiesTitle = count == 0 ? _texts[TextKey.CopiesYetNone]
+            : _texts.Count(count, TextKey.CopiesCountOne, TextKey.CopiesCountMany);
+        subject ??= isBig ? null : all.MaxBy(found => found.Copies.FirstOrDefault()?.Copy.TakenAt);
+        CopiesStatus = subject is null
+            ? new CopyLine(_texts[TextKey.CopiesFirst])
+            : CopyLines.Of(_texts, _session.Clock, subject, withSize: true);
+        _copies = all.Length == 0 ? null : new CopyTarget(
+            all[0].Subject, CopyKind.Save, game.Id, game.Title, System.IO.Path.GetFileName(all[0].From) ?? string.Empty, IsLost: false);
+    }
+
+    private static long? SizeOf(string path)
+    {
+        try
+        {
+            var file = new System.IO.FileInfo(path);
+            return file.Exists ? file.Length : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     private void ReadRefusal(LocalGame game, GameActivity activity)

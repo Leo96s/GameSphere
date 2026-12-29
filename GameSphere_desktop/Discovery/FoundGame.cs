@@ -12,6 +12,7 @@ public enum GameStore
     Xbox,
     Heroic,
     Folder,
+    Minecraft,
 }
 
 /// <summary>The part of Heroic that installed a game: Epic, GOG, Amazon or added by hand.</summary>

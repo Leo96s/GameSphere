@@ -1,3 +1,4 @@
+using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Stores;
@@ -28,6 +29,12 @@ public sealed class AppParts
     public required EpicPlayTimeClient Epic { get; init; }
 
     public required ISaveFolders SaveFolders { get; init; }
+
+    /// <summary>The game folders of Minecraft. Null when nothing of it is followed.</summary>
+    public IMinecraftFolders? Minecraft { get; init; }
+
+    /// <summary>The full copies of worlds and of big saves.</summary>
+    public required CopyService Copies { get; init; }
 
     /// <summary>Makes the connection to an address. The function opens the browser.</summary>
     public required Func<ServerAddress, Func<Uri, Task>, IServerLink> Connect { get; init; }

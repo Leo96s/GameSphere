@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.CopiesView" x:DataType="vm:CopiesViewModel">
+  <Border Classes="line">
+    <ScrollViewer>
+      <StackPanel Classes="page app" MaxWidth="900">
+        <Button Name="back" Classes="ghost sm" c:Look.Icon="{StaticResource IconLeft}" Content="{Binding BackText}" Command="{Binding BackCommand}" />
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h1" Text="{Binding Title}" />
+          <TextBlock Classes="body" Text="{Binding Subtitle}" />
+          <Button c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text OpenCopiesFolder}" Command="{Binding OpenFolderCommand}"
+                  IsVisible="{Binding CanOpenFolder}" />
+        </StackPanel>
+
+        <Border Classes="note" IsVisible="{Binding HasError}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding Error}" AutomationProperties.LiveSetting="Assertive" />
+              <Button Classes="sm" Content="{l:Text ChooseFolder}" Command="{Binding ChooseAgainCommand}" IsVisible="{Binding CanChooseAgain}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border Classes="note" IsVisible="{Binding HasMissing}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+            <TextBlock Text="{l:Text CopyGoneNote}" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </Border>
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsSaving}">
+          <c:ReadingCells HorizontalAlignment="Left" />
+          <TextBlock Text="{Binding SavingText}" AutomationProperties.LiveSetting="Polite" />
+          <c:BlockBar Ratio="{Binding Ratio}" IsEarned="False" HorizontalAlignment="Left" />
+          <TextBlock Classes="hint" Text="{Binding Percent}" />
+        </StackPanel>
+
+        <TextBlock Classes="body" Text="{l:Text NoCopiesYet}" IsVisible="{Binding HasNoRows}" />
+
+        <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CopyRowViewModel">
+              <Border Classes="line" Padding="0,8">
+                <WrapPanel ItemSpacing="12" LineSpacing="8">
+                  <StackPanel VerticalAlignment="Center" Width="300" Spacing="2">
+                    <TextBlock Classes="strong" Text="{Binding When}" />
+                    <TextBlock Classes="hint" Text="{Binding File}" TextWrapping="Wrap" IsVisible="{Binding File, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <v:CopyLineView DataContext="{Binding Status}" />
+                  </StackPanel>
+                  <Button Classes="sm" Content="{l:Text RemoveFromList}" Command="{Binding RemoveCommand}" IsVisible="{Binding CanRemove}" />
+                  <Button Classes="sm" c:Look.Icon="{StaticResource IconDownload}" Content="{l:Text SaveElsewhere}" Command="{Binding SaveCommand}"
+                          IsVisible="{Binding IsThere}" IsEnabled="{Binding IsIdle}" />
+                  <Button Classes="ghost sm only" c:Look.Icon="{StaticResource IconTrash}" Command="{Binding DeleteCommand}"
+                          IsVisible="{Binding IsThere}" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{Binding DeleteName}"
+                          ToolTip.Tip="{Binding DeleteName}" />
+                </WrapPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Spacing="8" IsVisible="{Binding HasRows}">
+          <TextBlock Classes="h3" Text="{Binding RecoverTitle}" />
+          <TextBlock Classes="body" Text="{l:Text RecoverClose}" />
+          <TextBlock Classes="body" Text="{l:Text RecoverExtract}" />
+          <TextBlock Classes="body" Text="{Binding RecoverLast}" />
+          <TextBlock Classes="hint" Text="{l:Text NeverWrites}" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

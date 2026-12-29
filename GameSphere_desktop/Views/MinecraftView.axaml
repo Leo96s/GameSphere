@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.MinecraftView" x:DataType="vm:MinecraftViewModel">
+  <Border Classes="line">
+    <ScrollViewer>
+      <StackPanel Classes="page app" MaxWidth="900">
+        <Panel>
+          <Button Name="back" Classes="ghost sm" c:Look.Icon="{StaticResource IconLeft}" Content="{l:Text BackToGame}"
+                  Command="{Binding Library.BackToGameCommand}" IsVisible="{Binding Library.CanSeeGame}" />
+          <Button Name="backToLibrary" Classes="ghost sm" c:Look.Icon="{StaticResource IconLeft}" Content="{l:Text BackToLibrary}"
+                  Command="{Binding Library.BackToLibraryCommand}" IsVisible="{Binding !Library.CanSeeGame}" />
+        </Panel>
+        <TextBlock Classes="h1" Text="{l:Text MinecraftTitle}" />
+        <v:LibraryNotesView DataContext="{Binding Library}" />
+
+        <Border Classes="note" IsVisible="{Binding HasNote}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding Note}" AutomationProperties.LiveSetting="Polite" />
+              <Button Classes="sm" Content="{Binding NoteAction}" Command="{Binding NoteCommand}"
+                      IsVisible="{Binding NoteAction, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border CornerRadius="{StaticResource RadiusMd}" Padding="16" BoxShadow="{StaticResource FieldShape}"
+                Background="{Binding Library.Selected.ColourNumber, Converter={x:Static c:CardColours.ToBrush}, FallbackValue=Transparent}"
+                TextElement.Foreground="{StaticResource OnAction}">
+          <DockPanel HorizontalSpacing="16">
+            <c:MemoryCard DockPanel.Dock="Left" Width="110" ColourNumber="{Binding Library.Selected.ColourNumber, FallbackValue=-1}">
+              <v:CardLabel DataContext="{Binding Library.Selected}" />
+            </c:MemoryCard>
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+              <TextBlock Classes="h2" Text="{Binding Library.Selected.Title}" />
+              <TextBlock Text="{Binding Line}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border Classes="note" IsVisible="{Binding Library.Detail.HasRefusal}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+            <StackPanel>
+              <TextBlock Classes="strong" Text="{Binding Library.Detail.RefusedTitle}" />
+              <TextBlock Text="{Binding Library.Detail.RefusedText}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Button Classes="primary" Content="{l:Text SayWho}" Command="{Binding AnswerCommand}" IsVisible="{Binding CanAnswer}" />
+
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h3" Text="{l:Text WorldsTitle}" />
+          <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding IsReading}">
+            <c:ReadingCells VerticalAlignment="Center" />
+            <TextBlock Text="{l:Text ReadingWorlds}" AutomationProperties.LiveSetting="Polite" />
+          </WrapPanel>
+          <TextBlock Classes="body" Text="{l:Text WorldsNone}" IsVisible="{Binding HasNoWorlds}" />
+          <TextBlock Classes="hint" Text="{l:Text WorldsHint}" IsVisible="{Binding HasWorlds}" />
+          <ItemsControl ItemsSource="{Binding Worlds}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WorldRowViewModel">
+                <Border Classes="line" Padding="0,8">
+                  <DockPanel HorizontalSpacing="12">
+                    <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text SeeCopies}" Command="{Binding SeeCommand}"
+                            AutomationProperties.Name="{Binding SeeName}" />
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Classes="strong" Text="{Binding Name}" />
+                      <TextBlock Classes="hint" Text="{Binding From}" />
+                      <v:CopyLineView DataContext="{Binding Status}" />
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h3" Text="{l:Text MinecraftFound}" />
+          <TextBlock Classes="hint" Text="{l:Text MinecraftFoundHint}" />
+          <ItemsControl ItemsSource="{Binding Places}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MinecraftPlace">
+                <Border Classes="line" Padding="0,8">
+                  <StackPanel>
+                    <TextBlock Classes="strong" Text="{Binding Name}" />
+                    <SelectableTextBlock Classes="mono muted" Text="{Binding Path}" TextWrapping="Wrap" Focusable="False" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <Button c:Look.Icon="{StaticResource IconLink}" Content="{l:Text SeeOnSite}" Command="{Binding Library.SeeOnSiteCommand}"
+                IsVisible="{Binding Library.Selected.IsInLibrary, FallbackValue=False}" />
+        <Button Classes="primary" Content="{l:Text Confirm}" Command="{Binding Library.ConfirmCommand}"
+                IsVisible="{Binding Library.Selected.IsToConfirm, FallbackValue=False}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>
