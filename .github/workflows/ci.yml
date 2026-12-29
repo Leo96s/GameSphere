@@ -119,6 +119,11 @@ jobs:
       - name: Run desktop tests
         run: dotnet test GameSphere_desktop.Tests/GameSphere_desktop.Tests.csproj --configuration Release --no-restore
 
+      - name: Show the log of the failed tests
+        if: failure()
+        shell: bash
+        run: find GameSphere_desktop.Tests/bin -path '*TestResults*' -name '*.log' -exec tail -n 200 {} +
+
       - name: Audit desktop packages
         shell: bash
         run: |
