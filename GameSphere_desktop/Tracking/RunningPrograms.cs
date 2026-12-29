@@ -5,8 +5,15 @@ using System.Text;
 
 namespace GameSphere_desktop.Tracking;
 
-/// <param name="Arguments">Only on Linux.</param>
-public sealed record RunningProgram(int Id, string? Path, IReadOnlyList<string> Arguments);
+/// <param name="Arguments">
+/// Those of the program, already without anything secret: see <see cref="ProgramArguments.Kept"/>. On Windows only those of
+/// java.
+/// </param>
+public sealed record RunningProgram(int Id, string? Path, IReadOnlyList<string> Arguments)
+{
+    /// <summary>Where a java program is working. Only on Linux.</summary>
+    public string? WorkingFolder { get; init; }
+}
 
 public interface IRunningPrograms
 {
@@ -14,8 +21,8 @@ public interface IRunningPrograms
 }
 
 /// <summary>
-/// The programs open in this PC: only where they are and, on Linux, their arguments. Never their memory, environment or
-/// windows. A program that cannot be seen is skipped, without noting it.
+/// The programs open in this PC: only where they are and their arguments (on Windows, only those of java). Never their
+/// memory, environment or windows. A program that cannot be seen is skipped, without noting it.
 /// </summary>
 public sealed class SystemPrograms(string procFolder = "/proc") : IRunningPrograms
 {
@@ -46,7 +53,12 @@ public sealed class SystemPrograms(string procFolder = "/proc") : IRunningProgra
 
             if (path is not null || arguments.Length > 0)
             {
-                programs.Add(new RunningProgram(id, path, arguments));
+                // Before anything else sees them, because Minecraft has the token of the account in its arguments.
+                var isJava = ProgramArguments.IsJava(path, arguments);
+                programs.Add(new RunningProgram(id, path, ProgramArguments.Kept(isJava, arguments))
+                {
+                    WorkingFolder = isJava ? Attempt(() => new FileInfo(Path.Combine(folder, "cwd")).LinkTarget) : null,
+                });
             }
         }
 
@@ -76,7 +88,10 @@ public sealed class SystemPrograms(string procFolder = "/proc") : IRunningProgra
             {
                 if (PathOf(process.Id) is { } path)
                 {
-                    programs.Add(new RunningProgram(process.Id, path, []));
+                    var arguments = ProgramArguments.IsJava(path, [])
+                        ? ProgramArguments.Kept(isJava: true, WindowsCommandLine.Of(process.Id))
+                        : [];
+                    programs.Add(new RunningProgram(process.Id, path, arguments));
                 }
             }
         }

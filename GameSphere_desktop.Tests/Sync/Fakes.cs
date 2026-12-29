@@ -107,7 +107,31 @@ internal sealed class MemoryLog : IErrorLog
 /// <summary>A data folder of its own, deleted at the end.</summary>
 internal sealed class TemporaryData : IDisposable
 {
-    public TemporaryData() => Folder = new DataFolder(Path.Combine(Path.GetTempPath(), "gamesphere-tests", Guid.NewGuid().ToString("N")));
+    private static readonly ConcurrentBag<string> Made = [];
+
+    // A test that does not dispose, or a write that ends after it did, would leave its folder behind for good: each
+    // run filled the disk of the temporary files a bit more.
+    static TemporaryData() => AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+    {
+        foreach (var path in Made.Where(Directory.Exists))
+        {
+            try
+            {
+                Directory.Delete(path, recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Only this one stays.
+                Console.Error.WriteLine($"A folder of a test stayed: {exception.GetType().Name}");
+            }
+        }
+    };
+
+    public TemporaryData()
+    {
+        Folder = new DataFolder(Path.Combine(Path.GetTempPath(), "gamesphere-tests", Guid.NewGuid().ToString("N")));
+        Made.Add(Folder.Path);
+    }
 
     public DataFolder Folder { get; }
 

@@ -4,6 +4,7 @@ using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tests.Discovery;
 using GameSphere_desktop.Tests.Sync;
 using GameSphere_desktop.Tracking;
 using GameSphere_desktop.ViewModels;
@@ -20,7 +21,8 @@ internal static class BackgroundScene
     private static readonly DateTimeOffset Now = new(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
 
     /// <summary>Hades is open in no program; each game shows one thing that can happen.</summary>
-    public static async Task<TestDesk> OpenAsync(Texts? texts = null, Func<IReadOnlyList<LocalGame>, IReadOnlyList<LocalGame>>? change = null)
+    public static async Task<TestDesk> OpenAsync(Texts? texts = null, Func<IReadOnlyList<LocalGame>, IReadOnlyList<LocalGame>>? change = null,
+        MinecraftFiles? minecraft = null)
     {
         var data = new TemporaryData();
         var folder = data.Folder.FilePath("game-saves");
@@ -44,7 +46,7 @@ internal static class BackgroundScene
         ];
         games = change?.Invoke(games) ?? games;
         Write(data, games);
-        var desk = new TestDesk(data, texts);
+        var desk = new TestDesk(data, texts, minecraft: minecraft);
         foreach (var game in games.Where(game => game is { Status: LocalGameStatus.InLibrary, GameId: not null }))
         {
             desk.Library.Owned[game.Title] = game.GameId!.Value;

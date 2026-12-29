@@ -1,3 +1,4 @@
+using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Sync;
@@ -59,6 +60,10 @@ public sealed class BackgroundWork : IDisposable
     private readonly GameWatcher _watcher;
     private readonly SaveFinder _finder;
     private readonly SaveKeeper _keeper;
+    private readonly IMinecraftFolders? _minecraftFolders;
+    // Null when nothing is known of Minecraft.
+    private readonly MinecraftEnding? _minecraft;
+    private readonly CopyService? _copies;
     private readonly RetryDelay _delay = new();
     private readonly CancellationTokenSource _closing = new();
     private readonly Lock _gate = new();
@@ -77,18 +82,32 @@ public sealed class BackgroundWork : IDisposable
     private int _cleared;
     private long _lastSend;
     private int _busy;
+    // What was left by the app that ran before is finished once, at the first look.
+    private bool _hasStarted;
     private volatile bool _isPaused;
 
     /// <param name="send">Sends the queue to the server of now.</param>
     /// <param name="lost">The server no longer accepts this PC.</param>
+    /// <param name="minecraft">The game folders of Minecraft.</param>
+    /// <param name="copies">Makes the full copies.</param>
     public BackgroundWork(
         IRunningPrograms programs, ISaveFolders folders, Outbox outbox, LocalState state, TimeProvider clock, IErrorLog log,
-        Action<Action> onUi, Func<CancellationToken, Task<SendSummary>> send, Action lost)
+        Action<Action> onUi, Func<CancellationToken, Task<SendSummary>> send, Action lost, IMinecraftFolders? minecraft = null,
+        CopyService? copies = null)
     {
         (_programs, _outbox, _state, _clock, _log, _onUi, _send, _lost) = (programs, outbox, state, clock, log, onUi, send, lost);
         _watcher = new GameWatcher(clock);
         _finder = new SaveFinder(folders, log);
         _keeper = new SaveKeeper(_finder);
+        _minecraftFolders = minecraft;
+        _minecraft = minecraft is null
+            ? null
+            : new MinecraftEnding(new MinecraftWorlds(minecraft, log), outbox, state, copies, clock, log);
+        _copies = copies;
+        if (copies is not null)
+        {
+            copies.InUse = IsInUse;
+        }
     }
 
     public event Action? Changed;
@@ -101,6 +120,9 @@ public sealed class BackgroundWork : IDisposable
 
     /// <summary>The server accepted a session or a save.</summary>
     public event Action? Delivered;
+
+    /// <summary>Only when no player question was waiting.</summary>
+    public event Action<Guid>? PlayerAsked;
 
     /// <summary>A game was closed, after its session was queued.</summary>
     public event Action<Guid>? Closed;
@@ -133,6 +155,12 @@ public sealed class BackgroundWork : IDisposable
     /// <summary>The last session, the chosen save and the refusals of each game are in <see cref="LocalGame"/>.</summary>
     public IReadOnlyList<SaveQuestion> Questions =>
         [.. _state.Games.Where(game => game.SaveQuestion is not null).Select(game => new SaveQuestion(game.Id, game.SaveQuestion!))];
+
+    /// <summary>The player question of now: one at a time. Null when none waits.</summary>
+    public PlayerQuestion? PlayerQuestion => _state.Games
+        .Where(game => game is { PlayerQuestions.Count: > 0, Status: not LocalGameStatus.Skipped })
+        .Select(game => new PlayerQuestion(game.Id, game.PlayerQuestions![0]))
+        .FirstOrDefault();
 
     /// <summary>How many sessions and saves of each game are still to be sent, the held ones included.</summary>
     public IReadOnlyDictionary<Guid, int> Queued =>
@@ -240,7 +268,7 @@ public sealed class BackgroundWork : IDisposable
             return;
         }
 
-        var seen = _recogniser.OpenGames(_programs.Current(), _state.Games);
+        var seen = OpenNow();
         WatchResult result;
         lock (_gate)
         {
@@ -258,6 +286,15 @@ public sealed class BackgroundWork : IDisposable
         }
 
         var isChanged = result.Opened.Count > 0 || result.Closed.Count > 0;
+        lock (_gate)
+        {
+            if (!_hasStarted && _link == link)
+            {
+                _hasStarted = true;
+                isChanged |= Start(seen);
+            }
+        }
+
         lock (_gate)
         {
             if (_link != link)
@@ -316,6 +353,41 @@ public sealed class BackgroundWork : IDisposable
 
         _ = SendAsync();
         Notify();
+    }
+
+    /// <summary>The person says which player they are, which is used for every world that waits.</summary>
+    public async Task<PlayerAnswer> AnswerPlayerAsync(Guid game, string player)
+    {
+        var isPruned = false;
+        var answer = await Task.Run(() =>
+        {
+            lock (_gate)
+            {
+                try
+                {
+                    isPruned = _minecraft?.Prune(game) ?? false;
+                    var kept = _minecraft?.Answer(game, player, isHeld: _link is null) ?? PlayerAnswer.Unreadable;
+                    if (kept == PlayerAnswer.Kept || isPruned)
+                    {
+                        SaveState();
+                    }
+
+                    return kept;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    _log.Write("Background.Player", exception);
+                    return PlayerAnswer.Unreadable;
+                }
+            }
+        });
+        if (answer == PlayerAnswer.Kept || isPruned)
+        {
+            Notify();
+            _ = SendAsync();
+        }
+
+        return answer;
     }
 
     public void Resume()
@@ -441,6 +513,12 @@ public sealed class BackgroundWork : IDisposable
             _link = null;
             Failure = null;
             _outbox.Hold();
+            _copies?.CancelAll();
+            // Of an account that left.
+            foreach (var game in _state.Games.Where(game => game.WorldsSince is not null))
+            {
+                ForgetWorlds(game.Id);
+            }
         }
 
         Notify();
@@ -461,6 +539,8 @@ public sealed class BackgroundWork : IDisposable
 
             _sendOnClose.Remove(game);
             _outbox.DropGame(game);
+            _copies?.Forget(game);
+            ForgetWorlds(game);
         }
 
         Notify();
@@ -485,9 +565,11 @@ public sealed class BackgroundWork : IDisposable
             _before.Clear();
             _sendOnClose.Clear();
             _outbox.Clear();
-            foreach (var game in _state.Games.Where(game => game.SaveQuestion is not null))
+            _copies?.CancelAll();
+            foreach (var game in _state.Games.Where(game =>
+                game.SaveQuestion is not null || game.PlayerQuestions is not null || game.WorldsSince is not null))
             {
-                _state.Update(game.Id, found => found with { SaveQuestion = null });
+                _state.Update(game.Id, found => found with { SaveQuestion = null, PlayerQuestions = null, WorldsSince = null });
             }
 
             SaveState();
@@ -500,6 +582,7 @@ public sealed class BackgroundWork : IDisposable
     {
         _closing.Cancel();
         _retry?.Cancel();
+        _copies?.Dispose();
     }
 
     private CancellationToken? Link()
@@ -512,13 +595,43 @@ public sealed class BackgroundWork : IDisposable
 
     private LocalGame? Game(Guid id) => _state.Games.FirstOrDefault(game => game.Id == id);
 
+    private IReadOnlySet<Guid> OpenNow() => _recogniser.OpenGames(_programs.Current(), _state.Games, _minecraftFolders);
+
+    // Open, or its files still being read after it closed.
+    private bool IsInUse(Guid game)
+    {
+        lock (_gate)
+        {
+            // What was left by an earlier run may be copied meanwhile: the copy refuses files that change.
+            if (_open.Any(session => session.Game == game) || (_before.TryGetValue(game, out var before) && !before.IsLeft))
+            {
+                return true;
+            }
+        }
+
+        return OpenNow().Contains(game);
+    }
+
     // Always inside the gate. The files are noted apart, so that the looks do not wait for them.
     private void Opened(WatchedSession session)
     {
-        if (_before.TryGetValue(session.Game, out var earlier))
+        _copies?.Cancel(session.Game);
+        var isNoted = _before.TryGetValue(session.Game, out var earlier);
+        var since = session.StartedAt;
+        if (_minecraft is not null && Game(session.Game) is { Store: GameStore.Minecraft } minecraft)
+        {
+            since = minecraft.WorldsSince ?? earlier?.Since ?? since;
+            if (minecraft.WorldsSince != since)
+            {
+                _state.Update(session.Game, found => found with { WorldsSince = since });
+                SaveState();
+            }
+        }
+
+        if (isNoted)
         {
             // Opened again before its save was read: what changed is read when it closes now.
-            if (earlier.Settling is { } settling)
+            if (earlier!.Settling is { } settling)
             {
                 settling.Cancel();
                 _outbox.AwaitSave(earlier.Session, session.Game, false);
@@ -526,7 +639,7 @@ public sealed class BackgroundWork : IDisposable
 
             if (!earlier.Registration.Stop.IsCancellationRequested)
             {
-                _before[session.Game] = new Before(earlier.Registration, session.Key);
+                _before[session.Game] = new Before(earlier.Registration, session.Key, earlier.Since);
                 return;
             }
         }
@@ -538,8 +651,11 @@ public sealed class BackgroundWork : IDisposable
 
         var registration = new Registration(CancellationTokenSource.CreateLinkedTokenSource(_closing.Token));
         var token = registration.Stop.Token;
-        registration.Files = Task.Run(() => Register(game, registration, token), CancellationToken.None);
-        _before[session.Game] = new Before(registration, session.Key);
+        // Of Minecraft, the worlds say what changed, by their dates.
+        registration.Files = game.Store == GameStore.Minecraft
+            ? Task.FromResult<FolderSnapshot?>(new FolderSnapshot())
+            : Task.Run(() => Register(game, registration, token), CancellationToken.None);
+        _before[session.Game] = new Before(registration, session.Key, since);
     }
 
     /// <returns>Null when it was cancelled or failed.</returns>
@@ -555,7 +671,7 @@ public sealed class BackgroundWork : IDisposable
             }
 
             // Closed before all was noted: what changed in the session cannot be told apart.
-            if (!_recogniser.OpenGames(_programs.Current(), _state.Games).Contains(game.Id))
+            if (!OpenNow().Contains(game.Id))
             {
                 registration.IsLate = true;
             }
@@ -617,17 +733,70 @@ public sealed class BackgroundWork : IDisposable
 
         if (!waits)
         {
+            ForgetWorlds(session.Game);
             noted?.Registration.Stop.Cancel();
             _before.Remove(session.Game);
             _sendOnClose.Remove(session.Game);
+            if (readsSave)
+            {
+                _ = _copies?.Retry();
+            }
+
             return;
         }
 
-        var before = _before[session.Game];
+        Settle(session.Game, _before[session.Game]);
+    }
+
+    // Always inside the gate.
+    private void Settle(Guid game, Before before)
+    {
         before.Settling = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         var (token, generation) = (before.Settling.Token, _generation);
         Interlocked.Increment(ref _busy);
-        _ = Task.Run(() => SettleAsync(session.Game, before, generation, token));
+        _ = Task.Run(() => SettleAsync(game, before, generation, token));
+    }
+
+    /// <summary>
+    /// At the first look: the questions about worlds that are gone go, and a session of Minecraft left without its end is
+    /// finished. Its hours were already counted. Inside the gate.
+    /// </summary>
+    /// <returns>True when a question was taken out.</returns>
+    private bool Start(IReadOnlySet<Guid> open)
+    {
+        var isPruned = false;
+        foreach (var game in _state.Games.Where(game => game.Store == GameStore.Minecraft))
+        {
+            isPruned |= _minecraft?.Prune(game.Id) ?? false;
+            if (_minecraft is not null && game is { WorldsSince: { } since, Status: not LocalGameStatus.Skipped }
+                && !open.Contains(game.Id) && !_before.ContainsKey(game.Id))
+            {
+                var registration = new Registration(CancellationTokenSource.CreateLinkedTokenSource(_closing.Token))
+                {
+                    Files = Task.FromResult<FolderSnapshot?>(new FolderSnapshot()),
+                };
+                var before = new Before(registration, Guid.Empty, since) { IsLeft = true };
+                _before[game.Id] = before;
+                Settle(game.Id, before);
+            }
+        }
+
+        if (isPruned)
+        {
+            SaveState();
+        }
+
+        return isPruned;
+    }
+
+    // Always inside the gate.
+    private void ForgetWorlds(Guid game)
+    {
+        if (Game(game)?.WorldsSince is not null)
+        {
+            _state.Update(game, found => found with { WorldsSince = null });
+            SaveState();
+        }
     }
 
     /// <summary>Waits until the game stops writing, and decides what to do with its save.</summary>
@@ -635,8 +804,12 @@ public sealed class BackgroundWork : IDisposable
     {
         try
         {
-            if (await before.Registration.Files.WaitAsync(cancellationToken) is { } files
-                && await WaitUntilStillAsync(game, cancellationToken) is { } after)
+            if (Game(game)?.Store == GameStore.Minecraft)
+            {
+                await EndMinecraftAsync(game, before, generation, cancellationToken);
+            }
+            else if (await before.Registration.Files.WaitAsync(cancellationToken) is { } files
+                && await WaitUntilStillAsync(() => Snapshot(game), cancellationToken) is { } after)
             {
                 Apply(game, before, files, after, generation, cancellationToken);
             }
@@ -667,6 +840,7 @@ public sealed class BackgroundWork : IDisposable
             {
                 _ = SendAsync();
                 TellReports();
+                _ = _copies?.Retry();
             }
 
             Interlocked.Decrement(ref _busy);
@@ -674,20 +848,60 @@ public sealed class BackgroundWork : IDisposable
         }
     }
 
-    /// <returns>Null when it did not stop changing in time.</returns>
-    private async Task<FolderSnapshot?> WaitUntilStillAsync(Guid id, CancellationToken cancellationToken)
+    private async Task EndMinecraftAsync(Guid game, Before before, int generation, CancellationToken cancellationToken)
     {
-        if (Game(id) is not { } game)
+        if (_minecraft is null)
+        {
+            return;
+        }
+
+        var isStill = await WaitUntilStillAsync(() => _minecraft.Snapshot(cancellationToken), cancellationToken) is not null;
+        var changed = _minecraft.Read(game, before.Since, cancellationToken);
+        var isAsked = false;
+        lock (_gate)
+        {
+            if (cancellationToken.IsCancellationRequested || Game(game) is not { Status: not LocalGameStatus.Skipped })
+            {
+                return;
+            }
+
+            // The copy refuses files that change, so it can be asked for. The statistics wait for the next start.
+            if (!isStill)
+            {
+                _minecraft.RequestCopies(game, changed);
+                return;
+            }
+
+            _minecraft.Prune(game);
+            var session = before.Session == Guid.Empty ? (Guid?)null : before.Session;
+            isAsked = _minecraft.Keep(game, session, changed, isHeld: generation != _generation);
+            // Only now that nothing of it can be lost.
+            _state.Update(game, found => found with { WorldsSince = null });
+            SaveState();
+        }
+
+        if (isAsked)
+        {
+            _onUi(() => PlayerAsked?.Invoke(game));
+        }
+    }
+
+    private FolderSnapshot? Snapshot(Guid id) => Game(id) is { } game ? _finder.Snapshot(game) : null;
+
+    /// <returns>Null when it did not stop changing in time.</returns>
+    private async Task<FolderSnapshot?> WaitUntilStillAsync(Func<FolderSnapshot?> take, CancellationToken cancellationToken)
+    {
+        if (take() is not { } first)
         {
             return null;
         }
 
         var start = _clock.GetTimestamp();
-        var (last, stillSince) = (_finder.Snapshot(game), start);
+        var (last, stillSince) = (first, start);
         while (_clock.GetElapsedTime(start) < LongestSettle)
         {
             await Task.Delay(CompareEvery, _clock, cancellationToken);
-            var now = _finder.Snapshot(Game(id) ?? game);
+            var now = take() ?? last;
             if (!now.IsSameAs(last))
             {
                 (last, stillSince) = (now, _clock.GetTimestamp());
@@ -729,6 +943,13 @@ public sealed class BackgroundWork : IDisposable
             return;
         }
 
+        if (decision is { Action: SaveAction.Copy, Path: { } big })
+        {
+            CopyBig(id, big, cancellationToken);
+            Note(id, before.Session, SaveFlaw.TooLarge, false, cancellationToken);
+            return;
+        }
+
         if (decision is not { Action: SaveAction.Send, Path: { } path })
         {
             var isUnchanged = !isLate && decision.Flaw == SaveFlaw.None && game.SaveChoice is { Kind: SaveChoiceKind.File };
@@ -757,6 +978,11 @@ public sealed class BackgroundWork : IDisposable
             }
             else if (flaw is SaveFlaw.TooLarge or SaveFlaw.Unreadable or SaveFlaw.Changing)
             {
+                if (flaw == SaveFlaw.TooLarge)
+                {
+                    CopyBig(id, path, cancellationToken);
+                }
+
                 Note(id, before.Session, flaw, false, cancellationToken);
             }
 
@@ -791,6 +1017,18 @@ public sealed class BackgroundWork : IDisposable
                 SaveProblem = SaveFlaw.None,
             });
             SaveState();
+        }
+    }
+
+    /// <summary>A save that the site does not take is kept whole in this PC.</summary>
+    private void CopyBig(Guid id, string path, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (IsWanted(id, cancellationToken))
+            {
+                _copies?.Request(CopyRequest.OfSave(id, Game(id)!.Title, path));
+            }
         }
     }
 
@@ -839,6 +1077,12 @@ public sealed class BackgroundWork : IDisposable
 
     private (SaveAnswer, SaveFlaw) Answer(Guid id, SaveChoice choice)
     {
+        // Its saves are the worlds, and nothing else of it is chosen.
+        if (Game(id)?.Store == GameStore.Minecraft)
+        {
+            return (SaveAnswer.NotAllowed, SaveFlaw.None);
+        }
+
         if (choice.Kind == SaveChoiceKind.None)
         {
             lock (_gate)
@@ -883,7 +1127,7 @@ public sealed class BackgroundWork : IDisposable
 
             if (SaveRules.Read(path, out var flaw) is not { } read)
             {
-                return (SaveAnswer.NotAllowed, flaw);
+                return flaw == SaveFlaw.TooLarge && _copies is not null ? KeepBig(id, path) : (SaveAnswer.NotAllowed, flaw);
             }
 
             content = read;
@@ -934,6 +1178,46 @@ public sealed class BackgroundWork : IDisposable
         return (SaveAnswer.Kept, SaveFlaw.None);
     }
 
+    /// <summary>A chosen save that is too big for the site: it is only copied in this PC.</summary>
+    /// <exception cref="IOException">Its start could not be read.</exception>
+    private (SaveAnswer, SaveFlaw) KeepBig(Guid id, string path)
+    {
+        if (SaveRules.StartsRefused(path))
+        {
+            return (SaveAnswer.NotAllowed, SaveFlaw.Type);
+        }
+
+        lock (_gate)
+        {
+            if (Game(id) is not { Status: not LocalGameStatus.ToValidate } game)
+            {
+                return (SaveAnswer.Unreadable, SaveFlaw.Unreadable);
+            }
+
+            Keep(id, new SaveChoice(SaveChoiceKind.File, path));
+            _state.Update(id, found => found with { SaveProblem = SaveFlaw.TooLarge });
+            SaveState();
+            // What waited of the file chosen before.
+            _outbox.DropSaves(id);
+            if (_open.Any(session => session.Game == id))
+            {
+                _sendOnClose.Add(id);
+                if (_before.TryGetValue(id, out var before) && before.Registration.Files is { IsCompletedSuccessfully: true, Result: { } files })
+                {
+                    _finder.AddNextTo(files, path);
+                }
+
+                return (SaveAnswer.Kept, SaveFlaw.None);
+            }
+
+            StopSettling(id);
+            _copies!.Request(CopyRequest.OfSave(id, game.Title, path));
+        }
+
+        _ = _copies.Retry();
+        return (SaveAnswer.Kept, SaveFlaw.None);
+    }
+
     // Always inside the gate.
     private void StopSettling(Guid id)
     {
@@ -947,6 +1231,8 @@ public sealed class BackgroundWork : IDisposable
 
     private void Keep(Guid id, SaveChoice choice)
     {
+        // Also the same file is asked for again when it is still too big.
+        _copies?.DropSaves(id);
         _state.Update(id, game => game with
         {
             SaveChoice = choice,
@@ -1045,12 +1331,18 @@ public sealed class BackgroundWork : IDisposable
 
     private void Notify() => _onUi(() => Changed?.Invoke());
 
-    private sealed class Before(Registration registration, Guid session)
+    private sealed class Before(Registration registration, Guid session, DateTimeOffset since)
     {
         public Registration Registration => registration;
 
+        /// <summary>When the first of the sessions not yet read began.</summary>
+        public DateTimeOffset Since => since;
+
         /// <summary>The <see cref="WatchedSession.Key"/>.</summary>
         public Guid Session => session;
+
+        /// <summary>A session of an earlier run of the app, so the game was not open in this one.</summary>
+        public bool IsLeft { get; init; }
 
         /// <summary>Set once the game closed.</summary>
         public CancellationTokenSource? Settling { get; set; }

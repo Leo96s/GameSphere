@@ -124,10 +124,7 @@ public static class SaveRules
                 return info.Length == 0 ? SaveFlaw.Empty : SaveFlaw.TooLarge;
             }
 
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            Span<byte> start = stackalloc byte[4];
-            var length = file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
-            return IsRefused(start[..length]) ? SaveFlaw.Type : SaveFlaw.None;
+            return StartsRefused(path) ? SaveFlaw.Type : SaveFlaw.None;
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -137,6 +134,15 @@ public static class SaveRules
         {
             return SaveFlaw.Unreadable;
         }
+    }
+
+    /// <summary>The start of the file is of a type that the site refuses.</summary>
+    /// <exception cref="IOException">It could not be read.</exception>
+    internal static bool StartsRefused(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        Span<byte> start = stackalloc byte[4];
+        return IsRefused(start[..file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)]);
     }
 
     /// <summary>No part of the path is a link.</summary>

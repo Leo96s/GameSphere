@@ -28,6 +28,9 @@ public sealed class SaveOption(string group, string? path, Action<SaveOption> pi
 
     public string Size { get; init; } = string.Empty;
 
+    /// <summary>Over what the site takes, so it is only kept in this PC.</summary>
+    public bool IsBig { get; init; }
+
     /// <summary>What a screen reader says.</summary>
     public string Description { get; init; } = string.Empty;
 
@@ -143,11 +146,12 @@ public sealed class SaveQuestionViewModel : ObservableObject
         : _error is { } error ? error
         : Picked is not { } picked ? TextKey.ChooseToContinue
         : picked.Path is null ? TextKey.NoSaveWillGo
+        : picked.IsBig ? TextKey.BigSaveStays
         : TextKey.OnlyThisGoes];
 
     public string AnswerText => _texts[IsBusy ? TextKey.Storing
         : _error is not null ? TextKey.TryAgain
-        : Picked is { Path: null } ? TextKey.KeepAnswer
+        : Picked is { Path: null } or { IsBig: true } ? TextKey.KeepAnswer
         : TextKey.SendThisSave];
 
     public string BackText => _texts[Find(GameId)?.SaveChoice is null ? TextKey.AnswerLater : TextKey.Cancel];
@@ -278,6 +282,7 @@ public sealed class SaveQuestionViewModel : ObservableObject
             Folder = folder,
             Changed = changed,
             Size = size,
+            IsBig = file.Bytes > SaveRules.MaxBytes,
             Description = _texts.With(TextKey.FileDescription, name, folder, changed, size),
         };
     }
@@ -354,6 +359,7 @@ public sealed class SaveQuestionViewModel : ObservableObject
     private async Task AnswerAsync(SaveChoice choice)
     {
         var game = GameId;
+        var isBig = Picked is { IsBig: true } && choice.Kind == SaveChoiceKind.File;
         IsBusy = true;
         _error = null;
         RaiseAll();
@@ -377,7 +383,8 @@ public sealed class SaveQuestionViewModel : ObservableObject
             return;
         }
 
-        _announcer.Say(_texts[choice.Kind == SaveChoiceKind.None ? TextKey.AnswerKept : TextKey.ChoiceKept]);
+        _announcer.Say(_texts[choice.Kind == SaveChoiceKind.None ? TextKey.AnswerKept
+            : isBig ? TextKey.BigSaveKept : TextKey.ChoiceKept]);
         _games.Remove(game);
         if (_isQueue && _games.Count > 0)
         {

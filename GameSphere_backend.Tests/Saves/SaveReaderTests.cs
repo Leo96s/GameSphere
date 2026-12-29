@@ -67,6 +67,19 @@ public sealed class SaveReaderTests
         Assert.Equal(0, reading.Metrics["mined"]);
     }
 
+    // Since 26.1 the file is in players/stats; only its content reaches the server.
+    [Fact]
+    public void Minecraft_statistics_of_the_new_layout_are_read()
+    {
+        var reading = Catalog.Read(Encoding.UTF8.GetBytes(
+            """{"DataVersion":4790,"stats":{"minecraft:custom":{"minecraft:play_time":144000,"minecraft:jump":9},"minecraft:mined":{"minecraft:stone":3}}}"""))!;
+
+        Assert.Equal("minecraft", reading.ReaderId);
+        Assert.Equal(2, reading.Metrics["playtime"]);
+        Assert.Equal(9, reading.Metrics["jumps"]);
+        Assert.Equal(3, reading.Metrics["mined"]);
+    }
+
     [Fact]
     public void Unknown_json_gives_known_counters_without_naming_a_game()
     {

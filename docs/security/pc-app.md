@@ -1,8 +1,8 @@
 # Modelação de ameaças: app para PC
 
 - Data: 23/12/2026
-- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 146
-- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3), os C da biblioteca na app (PR 4), os D das horas das lojas e saves do Heroic e os E das funções do site na app (PR 5).
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 158
+- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3), os C da biblioteca na app (PR 4), os D das horas das lojas e saves do Heroic os E das funções do site na app (PR 5) e os F do Minecraft e das cópias completas (PR 6).
 
 ## O que estamos a construir
 
@@ -101,6 +101,18 @@ Fronteiras de confiança novas: o ficheiro onde a app guarda um save descarregad
 | E2 | Remoção | T | Um jogo é apagado sem querer, ou a app volta a juntá-lo | Mitigar | Confirmação com o que se perde; lista dos jogos removidos guardada no PC, que impede juntá-los sozinhos também quando são instalados depois; limite de remoções por pessoa | Testes da confirmação, da marca e do limite |
 | E3 | Imagem | I, D | A imagem escolhida é outro tipo de ficheiro, grande demais ou leva dados escondidos, como o local de uma fotografia | Mitigar em parte | A app confirma o tipo e os 5 MB antes de enviar e o servidor volta a confirmar; só o dono a vê. Os dados dentro da imagem ficam, como no site e como diz a política | Testes dos tipos e tamanhos |
 
+### Minecraft e cópias completas (PR 6)
+
+Fronteiras de confiança novas: a linha de comandos de outro programa, os ficheiros dos launchers e dos mundos (que podem vir de outras pessoas), e a pasta das cópias.
+
+| ID | Componente | STRIDE | Ameaça | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|
+| F1 | Linha de comandos | I | A chave de sessão da conta Microsoft, na linha de comandos do Minecraft, é guardada, registada ou enviada | Mitigar | No sítio onde os programas são lidos, de um Java só ficam o próprio programa, `--gameDir` e `-Djava.library.path`, e nenhum programa mantém o valor de `--accessToken`; no Linux lê-se a linha de comandos dos programas abertos (Steam, Proton, Wine e Minecraft), que fica só na memória; no Windows só se pede a dos Java, com o acesso mínimo; `launcher_accounts`, `accounts.json` e semelhantes nunca são abertos | Testes do filtro, também com um programa real no Windows |
+| F2 | Ficheiros dos launchers e mundos | T, D, I | Um `level.dat`, um ficheiro de um launcher ou uma ligação malicioso bloqueia a app ou leva-a a ler fora do sítio | Mitigar | Limites de tamanho, profundidade e número no NBT e no JSON; ligações que saem do launcher ignoradas; uma ligação dentro de um mundo faz a cópia falhar; nomes limpos | Testes com ficheiros estragados e ligações |
+| F3 | Zip e pasta das cópias | T, I, D | Uma cópia incompleta substitui uma boa, outro utilizador lê os mundos, o disco enche, ou a app escreve no jogo | Mitigar | Nome temporário, verificação por SHA-256 de cada ficheiro e do estado do mundo antes de contar; plano dos limites antes de apagar, nunca a única; reserva de 500 MB; pasta própria 0700 e ficheiros 0600 no Linux; pasta recusada dentro de um mundo, de um jogo ou da pasta temporária; nada é escrito no jogo. Numa pasta escolhida pela pessoa, quem a lê é quem o sistema deixar | Testes das cópias, dos limites e das recusas |
+| F4 | Jogadores de outros | I | Nomes e identificadores de outras pessoas que jogaram no mundo saem do PC | Mitigar | Só segue o ficheiro de estatísticas do jogador da pessoa, com o nome do mundo; perguntas e respostas ficam no PC | Testes do que é enviado |
+| F5 | Índice das cópias | T | Um índice estragado ou editado esconde cópias ou leva a app a apagar outro ficheiro | Mitigar | Escrita atómica; só nomes de ficheiro, sem caminhos; um índice estragado é posto de lado e as cópias são encontradas de novo na pasta por um comentário no zip | Testes com o índice estragado |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |
@@ -112,6 +124,9 @@ Fronteiras de confiança novas: o ficheiro onde a app guarda um save descarregad
 | Saves descarregados, estado da Steam, jogos da conta Steam e lista de PCs | Fazer na app o que se faz no site | Contrato, a pedido da pessoa | Só quem usa a conta desse PC | O save fica onde a pessoa o guardar; o resto enquanto a app o mostra | Não |
 | Mensagem de contacto escrita na app, com o save se autorizado | Corrigir o problema ou avaliar a ideia | Os mesmos do contacto no site | O projeto, por email | Como no site | Serviço de email |
 | Início e duração de cada sessão | Contar horas sem repetir | Contrato | Só o servidor | Com o jogo | Não |
+| Linha de comandos dos programas abertos no Linux, só dos Java no Windows, e pasta de trabalho dos Java no Linux | Saber que jogo está aberto (Steam, Proton, Wine, Minecraft) | Contrato | Só a app, no PC | Na memória, enquanto o programa está aberto; a chave de sessão do Minecraft é descartada na leitura; nada é guardado nem enviado | Não |
+| Estatísticas de cada mundo do Minecraft, com o nome do mundo | Conquistas e progresso | Contrato | Só o dono | Como os outros saves | Não |
+| Cópias completas dos mundos e de saves grandes, o índice delas e os nomes e identificadores dos jogadores | Recuperar um mundo ou um save e saber qual é o jogador da pessoa | Contrato, a pedido da pessoa | Só o utilizador do PC | No PC, até a pessoa apagar ou dar o lugar a uma nova | Não |
 | Horas da conta da Epic e do Heroic nos jogos da biblioteca | Mostrar as horas jogadas fora da app | Contrato, a pedido da pessoa | Só o dono | Até desligar a Epic em todos os PCs que a tenham ligada (as da Epic), ou com o jogo | A app pede as horas à Epic Games a partir do PC |
 | Sessão da Epic guardada pelo Heroic | Ler as horas | Consentimento, ao ligar a Epic | Só a app, no PC, enquanto lê | Não é guardada pela app | Só para a Epic Games, que a emitiu; nunca para o GameSphere |
 

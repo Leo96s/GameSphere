@@ -6,6 +6,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Notices;
@@ -78,12 +79,17 @@ public partial class App : Application
         DataFolder folder;
         LocalState state;
         Outbox outbox;
+        IMinecraftFolders minecraft;
+        CopyService copies;
         try
         {
             folder = options.OpenFolder();
             _log = new FileErrorLog(folder, TimeProvider.System);
             state = new LocalState(folder, _log);
             outbox = new Outbox(folder, _log);
+            minecraft = MinecraftFolders.ForThisPc(_log);
+            // Here, so that an index that cannot be read is told and never taken for an empty one.
+            copies = new CopyService(folder, state, minecraft, TimeProvider.System, _log, OnUi);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -104,12 +110,12 @@ public partial class App : Application
             Texts.Shared.Language = Texts.Choose(language);
         }
 
-        ShowMain(desktop, options, folder, state, outbox, _log);
+        ShowMain(desktop, options, folder, state, outbox, minecraft, copies, _log);
     }
 
     private async void ShowMain(
         IClassicDesktopStyleApplicationLifetime desktop, StartOptions options, DataFolder folder, LocalState state, Outbox outbox,
-        IErrorLog log)
+        IMinecraftFolders minecraft, CopyService copies, IErrorLog log)
     {
         var clock = TimeProvider.System;
         var window = new MainWindow();
@@ -127,6 +133,8 @@ public partial class App : Application
             Epic = new EpicPlayTimeClient(HttpHandlers.ForEpic(), clock),
             SaveFolders = new SystemSaveFolders(places, () => state.Settings.Folders, UserFolders.Current(), log),
             Places = places,
+            Minecraft = minecraft,
+            Copies = copies,
             Find = GameFinder.CreateDefault(log).FindAsync,
             Connect = (address, openBrowser) =>
                 new ServerLink(address, HttpHandlers.ForServer(address), keys, state, outbox, openBrowser, clock, log),

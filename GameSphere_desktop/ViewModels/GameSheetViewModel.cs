@@ -1,3 +1,4 @@
+using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Sync;
 
@@ -214,7 +215,7 @@ public sealed class GameSheetViewModel : ObservableObject
             ? _texts.With(TextKey.CopyFrom, _texts.MomentInline(Local(Snapshot!.ReadAt), _session.Clock.GetLocalNow()))
                 + " " + _texts[TextKey.OfflineNoChanges]
             : _texts[TextKey.GameStale],
-        NoteKind.Choose => _texts[TextKey.GameAsk],
+        NoteKind.Choose => _texts[_pc?.Game?.Store == GameStore.Minecraft ? TextKey.GameAskPlayer : TextKey.GameAsk],
         NoteKind.Refused => _texts[TextKey.GameRefused],
         _ => string.Empty,
     };

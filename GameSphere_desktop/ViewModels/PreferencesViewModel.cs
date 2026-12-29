@@ -62,6 +62,7 @@ public sealed class PreferencesViewModel : ObservableObject
         _validate = validate;
         (_session, _texts, _desktop, _announcer, _ask, _unlinked) = (session, texts, desktop, announcer, ask, unlinked);
         Language = new LanguageViewModel(session, texts);
+        Copies = new CopySettingsViewModel(session, texts, desktop, announcer);
         AddFolderCommand = new AsyncCommand(AddFolderAsync, () => IsIdle);
         SearchCommand = new AsyncCommand(session.SearchAsync);
         StopCommand = new Command(session.StopSearch);
@@ -87,6 +88,8 @@ public sealed class PreferencesViewModel : ObservableObject
     }
 
     public LanguageViewModel Language { get; }
+
+    public CopySettingsViewModel Copies { get; }
 
     public AsyncCommand AddFolderCommand { get; }
 

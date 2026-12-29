@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Sync;
 
@@ -12,6 +13,8 @@ public enum LibraryPage
     Game,
     /// <summary>What this PC knows of a game, behind the gear.</summary>
     ThisPc,
+    /// <summary>The copies of a world or of a big save, reached from <see cref="ThisPc"/>.</summary>
+    Copies,
 }
 
 /// <summary>The library of the account, the page of a game and what this PC knows of each one.</summary>
@@ -35,13 +38,14 @@ public sealed class LibraryViewModel : ObservableObject
     private FilterOption _genre;
     private FilterOption _sort;
 
+    /// <param name="showPreferences">Goes to where the limits of the copies are.</param>
     /// <param name="ask">Shows a question over the window.</param>
     /// <param name="validate">Shows the folders that wait to be validated.</param>
     /// <param name="addGame">Shows the page to add a game by hand.</param>
     /// <param name="chooseSteamGame">Shows the Steam games, to choose the one of a game.</param>
     public LibraryViewModel(
         AppSession session, Texts texts, IDesktop desktop, Announcer announcer, DoubtsViewModel doubts, Action<DialogViewModel> ask,
-        Action validate, Action addGame, Action<int> chooseSteamGame)
+        Action validate, Action addGame, Action<int> chooseSteamGame, Action showPreferences)
     {
         (_session, _texts, _desktop, _announcer, Doubts, _ask, _validate) = (session, texts, desktop, announcer, doubts, ask, validate);
         Statuses =
@@ -69,7 +73,9 @@ public sealed class LibraryViewModel : ObservableObject
         BackToLibraryCommand = new Command(ShowCards);
         BackToGameCommand = new Command(BackToGame);
         GearCommand = new Command(ShowPcOfPage);
-        Detail = new GameDetailViewModel(session, texts, ChangeSave, OpenSiteAsync);
+        Detail = new GameDetailViewModel(session, texts, ChangeSave, OpenSiteAsync, ShowCopies);
+        CopiesPage = new CopiesViewModel(session, texts, desktop, announcer, ask, LeaveCopies);
+        Minecraft = new MinecraftViewModel(this, session, texts, ShowCopies, AskPlayer, showPreferences);
         _cards = new GameCards(session, texts);
         SearchCommand = new AsyncCommand(session.SearchAsync);
         StopCommand = new Command(session.StopSearch);
@@ -81,6 +87,15 @@ public sealed class LibraryViewModel : ObservableObject
         BackCommand = new Command(() => IsConfirming = false);
         session.Changed += Refresh;
         session.Background.Changed += Refresh;
+        session.Background.Changed += () =>
+        {
+            // A game that closed can have left other worlds.
+            if (ShowsMinecraft)
+            {
+                _ = Minecraft.ReadAsync();
+            }
+        };
+        session.Copies.Changed += RefreshCopies;
         session.Library.Changed += Refresh;
         // Only the page of a game shows something of the hours of the stores.
         session.Stores.Changed += () =>
@@ -264,7 +279,22 @@ public sealed class LibraryViewModel : ObservableObject
 
     public bool ShowsGame => IsList && Page == LibraryPage.Game;
 
-    public bool ShowsPc => IsList && Page == LibraryPage.ThisPc;
+    public bool ShowsPc => IsList && Page == LibraryPage.ThisPc && !IsMinecraft;
+
+    public bool ShowsMinecraft => IsList && Page == LibraryPage.ThisPc && IsMinecraft;
+
+    public bool ShowsCopies => IsList && Page == LibraryPage.Copies;
+
+    private bool IsMinecraft => _selected?.Game?.Store == GameStore.Minecraft;
+
+    public MinecraftViewModel Minecraft { get; }
+
+    public CopiesViewModel CopiesPage { get; }
+
+    /// <summary>The question about who the person is in a world, while it is on the screen.</summary>
+    public PlayerQuestionViewModel? PlayerAsked { get; private set; }
+
+    public bool IsAskingPlayer => PlayerAsked is not null;
 
     /// <summary>The first reading, with nothing kept to show meanwhile.</summary>
     public bool IsLoading => _session.Library is { Library: null, IsReading: true, Failure: null };
@@ -303,10 +333,28 @@ public sealed class LibraryViewModel : ObservableObject
     /// <summary>The selected game has a page to go back to.</summary>
     public bool CanSeeGame => Listed(Selected?.Game?.GameId) is not null;
 
-    private bool IsList => !IsConfirming && !IsAsking && !ShowsHeld;
+    private bool IsList => !IsConfirming && !IsAsking && !IsAskingPlayer && !ShowsHeld;
 
     /// <summary>The questions that can be answered now.</summary>
-    public int AskCount => Askable().Count;
+    public int AskCount => Askable().Count + (AskablePlayer is null ? 0 : 1);
+
+    /// <summary>What the top of the library says of the questions.</summary>
+    private string AskNote => AskablePlayer is not { } player
+        ? _texts.Count(AskCount, TextKey.NoteAskOne, TextKey.NoteAskMany)
+        : AskCount > 1 ? _texts.With(TextKey.NoteAskBoth, AskCount)
+        : _texts.Count(player.Worlds, TextKey.NotePlayerOne, TextKey.NotePlayerMany);
+
+    /// <summary>The same in the menu of the tray.</summary>
+    public string TrayAsk => AskablePlayer is null ? _texts.Count(AskCount, TextKey.TrayAskOne, TextKey.TrayAskMany)
+        : AskCount > 1 ? _texts.With(TextKey.TrayAskBoth, AskCount)
+        : _texts[TextKey.TrayPlayer];
+
+    // As with saves, not while the game is open.
+    private (Guid Game, int Worlds)? AskablePlayer =>
+        _session.Background.PlayerQuestion is { } question
+        && _session.Background.Playing.All(playing => playing.Game != question.Game)
+            ? (question.Game, _session.Games.FirstOrDefault(game => game.Id == question.Game)?.PlayerQuestions?.Count ?? 1)
+            : null;
 
     public Command NoteCommand { get; }
 
@@ -322,8 +370,8 @@ public sealed class LibraryViewModel : ObservableObject
                     ? new(NoteKind.Offline, _texts[TextKey.NoteOffline], TextKey.TryAgain)
                 : pending.Any(item => item.IsHeld) ? new(NoteKind.Held, _texts[TextKey.NoteHeld], TextKey.Decide)
                 : background.IsPaused ? new(NoteKind.Paused, _texts[TextKey.NotePaused], TextKey.Resume)
-                : AskCount is > 0 and var asks
-                    ? new(NoteKind.Ask, _texts.Count(asks, TextKey.NoteAskOne, TextKey.NoteAskMany), TextKey.Choose)
+                : AskCount > 0
+                    ? new(NoteKind.Ask, AskNote, TextKey.Choose)
                 : HasToConfirm ? new(NoteKind.Confirm, Doubts.Title, TextKey.Confirm)
                 : IsSearching ? new(NoteKind.Searching, SearchingText, TextKey.Stop)
                 : null;
@@ -374,7 +422,17 @@ public sealed class LibraryViewModel : ObservableObject
     }
 
     /// <summary>Asks about every save that waits for an answer.</summary>
-    public void AskAll() => Ask(Askable(), isQueue: true);
+    public void AskAll()
+    {
+        if (Askable() is { Count: > 0 } saves)
+        {
+            Ask(saves, isQueue: true);
+        }
+        else
+        {
+            AskPlayer();
+        }
+    }
 
     /// <summary>Selects a game and, when it has a question, asks it.</summary>
     public void Open(Guid? game, bool asks)
@@ -395,6 +453,10 @@ public sealed class LibraryViewModel : ObservableObject
         if (asks && game is { } id && Askable().Contains(id))
         {
             Ask([id], isQueue: false);
+        }
+        else if (asks && AskablePlayer is { } player && player.Game == game)
+        {
+            AskPlayer();
         }
     }
 
@@ -426,7 +488,61 @@ public sealed class LibraryViewModel : ObservableObject
     {
         Selected = game;
         Page = LibraryPage.ThisPc;
+        if (IsMinecraft)
+        {
+            Minecraft.Show(game.Game);
+            _ = Minecraft.ReadAsync();
+        }
+
         RaiseAll();
+    }
+
+    private void ShowCopies(CopyTarget target)
+    {
+        CopiesPage.Open(target);
+        Page = LibraryPage.Copies;
+    }
+
+    private void LeaveCopies()
+    {
+        if (Games.FirstOrDefault(game => game.Game!.Id == CopiesPage.Game) is { } game)
+        {
+            ShowPc(game);
+        }
+        else
+        {
+            ShowCards();
+        }
+    }
+
+    private void AskPlayer()
+    {
+        if (AskablePlayer is null)
+        {
+            return;
+        }
+
+        IsConfirming = false;
+        var question = new PlayerQuestionViewModel(_session, _texts, _announcer, _session.Background.PlayerQuestion!, Leave);
+        // So that the view takes the focus to the next world.
+        question.Moved += () => Raise(nameof(PlayerAsked));
+        Replace(null, null, question);
+        RaiseAll();
+    }
+
+    // What changes while a copy is made, without reading anything else again.
+    private void RefreshCopies()
+    {
+        RefreshDetail();
+        if (IsMinecraft && Page == LibraryPage.ThisPc)
+        {
+            Minecraft.Show(_selected?.Game);
+        }
+
+        if (Page == LibraryPage.Copies)
+        {
+            CopiesPage.Refresh();
+        }
     }
 
     // Saves are not changed while the game is open.
@@ -454,7 +570,12 @@ public sealed class LibraryViewModel : ObservableObject
 
     private void ChangeSave()
     {
-        if (Selected?.Game?.Id is { } id)
+        // Minecraft has no save to choose: what is asked of it is who the person is.
+        if (IsMinecraft)
+        {
+            AskPlayer();
+        }
+        else if (Selected?.Game?.Id is { } id)
         {
             Ask([id], isQueue: false);
         }
@@ -467,11 +588,12 @@ public sealed class LibraryViewModel : ObservableObject
         RaiseAll();
     }
 
-    private void Replace(SaveQuestionViewModel? question, HeldViewModel? held)
+    private void Replace(SaveQuestionViewModel? question, HeldViewModel? held, PlayerQuestionViewModel? player = null)
     {
         Question?.Forget();
         Held?.Forget();
-        (Question, Held) = (question, held);
+        PlayerAsked?.Forget();
+        (Question, Held, PlayerAsked) = (question, held, player);
     }
 
     // Back to the page that asked.
@@ -700,12 +822,13 @@ public sealed class LibraryViewModel : ObservableObject
         _isRefreshing = false;
         _selected = Games.FirstOrDefault(game => game.Game!.Id == selected) ?? Games.FirstOrDefault();
         ShowActivities();
-        RefreshDetail();
         MakeCards();
-        if (Page == LibraryPage.ThisPc && _selected?.Game?.Id != selected)
+        if (Page is LibraryPage.ThisPc or LibraryPage.Copies && _selected?.Game?.Id != selected)
         {
             Page = LibraryPage.Cards;
         }
+
+        RefreshCopies();
 
         // The list only changes with an answer of the site, so a game that it lost was taken out there.
         if (Page == LibraryPage.Game && _session.Library.Library is not null && Listed(Sheet.GameId) is null)
@@ -735,7 +858,7 @@ public sealed class LibraryViewModel : ObservableObject
             var isInLibrary = game.Status == LocalGameStatus.InLibrary;
             card.Show(playing.Contains(game.Id) ? GameActivity.Playing
                 : checking.Contains(game.Id) ? GameActivity.Checking
-                : game.SaveQuestion is not null ? GameActivity.ToChoose
+                : game.SaveQuestion is not null || game.PlayerQuestions is { Count: > 0 } ? GameActivity.ToChoose
                 : GameDetailViewModel.IsRefused(game) ? GameActivity.Refused
                 : isInLibrary && queued.Contains(game.Id) ? GameActivity.Queued
                 : isInLibrary && (game.LastSession is not null || game.SaveSentAt is not null) ? GameActivity.UpToDate

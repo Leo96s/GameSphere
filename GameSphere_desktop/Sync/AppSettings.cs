@@ -8,9 +8,14 @@ namespace GameSphere_desktop.Sync;
 /// <param name="TrayNoticeShown">The person already knows that closing the window leaves the app in the tray.</param>
 /// <param name="HasSearched">A first search was already made, so the app can search by itself.</param>
 /// <param name="NoticesOff">The person does not want notices after playing. Off by default, so an old file keeps them.</param>
+/// <param name="CopiesFolder">Where the full copies go. Null is the folder <c>copies</c> of the app.</param>
+/// <param name="CopiesPerItem">How many copies of each world or save are kept.</param>
+/// <param name="CopiesMaxGb">The most space that all the copies can take.</param>
+/// <param name="UsedCopyFolders">Folders chosen for the copies, also those left, so that their copies are found again.</param>
 public sealed record AppSettings(
     string? Language, [property: JsonConverter(typeof(ServerAddressConverter))] ServerAddress Address, IReadOnlyList<string> Folders,
-    bool TrayNoticeShown = false, bool HasSearched = false, bool NoticesOff = false)
+    bool TrayNoticeShown = false, bool HasSearched = false, bool NoticesOff = false,
+    string? CopiesFolder = null, int CopiesPerItem = 3, int CopiesMaxGb = 10, IReadOnlyList<string>? UsedCopyFolders = null)
 {
     public static AppSettings Default { get; } = new(null, ServerAddress.Default, []);
 }

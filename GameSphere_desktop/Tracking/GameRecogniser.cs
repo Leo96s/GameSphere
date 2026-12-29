@@ -8,10 +8,16 @@ public sealed class GameRecogniser
 {
     private const string SteamArgument = "AppId=";
 
+    /// <param name="minecraft">The game folders of Minecraft, only asked for when a java program is running.</param>
     /// <returns>The <see cref="LocalGame.Id"/> of each open game.</returns>
-    public IReadOnlySet<Guid> OpenGames(IReadOnlyList<RunningProgram> programs, IReadOnlyList<LocalGame> games)
+    public IReadOnlySet<Guid> OpenGames(
+        IReadOnlyList<RunningProgram> programs, IReadOnlyList<LocalGame> games, IMinecraftFolders? minecraft = null)
     {
         var followed = games.Where(game => game.Status is not (LocalGameStatus.Skipped or LocalGameStatus.ToValidate)).ToList();
+        var java = followed.FirstOrDefault(game => game.Store == GameStore.Minecraft);
+        IReadOnlyList<MinecraftFolder>? known = null;
+        // Its path is only one of its folders, and says nothing of what runs in it.
+        followed.RemoveAll(game => game.Store == GameStore.Minecraft);
         var folders = followed.Where(game => !game.IsProgram)
             .Select(game => new Place(game.Id, Segments(Real(game.Path))))
             .ToList();
@@ -21,6 +27,13 @@ public sealed class GameRecogniser
         var open = new HashSet<Guid>();
         foreach (var program in programs)
         {
+            if (java is not null && minecraft is not null && ProgramArguments.IsJava(program.Path, program.Arguments)
+                && IsMinecraft(program, known ??= minecraft.Current()))
+            {
+                open.Add(java.Id);
+                continue;
+            }
+
             var game = BySteam(program.Arguments, followed)
                 ?? (program.Path is { } path ? ByPath(path, folders, shortcuts) : null)
                 ?? ByWindowsPath(program.Arguments, folders, shortcuts);
@@ -31,6 +44,27 @@ public sealed class GameRecogniser
         }
 
         return open;
+    }
+
+    /// <summary>
+    /// It was told a known game folder, or natives inside a Prism instance, or else it works in a known game folder.
+    /// </summary>
+    private static bool IsMinecraft(RunningProgram program, IReadOnlyList<MinecraftFolder> folders)
+    {
+        bool IsKnown(string path) => Path.IsPathFullyQualified(path)
+            && folders.Any(folder => RealPath.Comparer.Equals(folder.Path, Path.TrimEndingDirectorySeparator(Real(path))));
+
+        if (ProgramArguments.GameDir(program.Arguments) is { } gameDir)
+        {
+            var full = program.WorkingFolder is { } from && !Path.IsPathFullyQualified(gameDir) ? Path.Combine(from, gameDir) : gameDir;
+            return IsKnown(full);
+        }
+
+        var instances = folders.Where(folder => folder.Launcher == MinecraftLauncher.Prism)
+            .Select(folder => Path.GetDirectoryName(folder.Path)!);
+        return ProgramArguments.LibraryPaths(program.Arguments)
+                .Any(library => Path.IsPathFullyQualified(library) && instances.Any(instance => RealPath.IsInside(Real(library), instance)))
+            || (program.WorkingFolder is { } working && IsKnown(working));
     }
 
     /// <summary>On Linux, Steam opens each game with <c>reaper SteamLaunch AppId=number</c>.</summary>

@@ -2,10 +2,12 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia.Threading;
+using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tests.Discovery;
 using GameSphere_desktop.Tests.Saves;
 using GameSphere_desktop.Tests.Stores;
 using GameSphere_desktop.Tests.Sync;
@@ -25,8 +27,10 @@ internal sealed class TestDesk : IDisposable
     // to the wrong thread.
     private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
 
-    public TestDesk(TemporaryData? data = null, Texts? texts = null, bool isLinked = true, Action<LocalState>? prepare = null)
+    public TestDesk(TemporaryData? data = null, Texts? texts = null, bool isLinked = true, Action<LocalState>? prepare = null,
+        MinecraftFiles? minecraft = null)
     {
+        Minecraft = minecraft ?? new MinecraftFiles();
         (Data, _ownsData) = (data ?? new TemporaryData(), data is null);
         State = new LocalState(Data.Folder, Log);
         EpicHandler = new FakeHandler(_ => EpicAnswer());
@@ -43,6 +47,9 @@ internal sealed class TestDesk : IDisposable
             Heroic = new HeroicSession(Heroic.Home, Clock, Log),
             Epic = new EpicPlayTimeClient(EpicHandler, Clock),
             SaveFolders = new FakeSaveFolders(),
+            Minecraft = Minecraft.Folders,
+            Copies = new CopyService(
+                Data.Folder, State, Minecraft.Folders, Clock, Log, OnUi, FreeSpace, Data.Folder.FilePath("temporary")),
             Places = Places,
             Find = Finder.FindAsync,
             Connect = (address, openBrowser) =>
@@ -87,6 +94,15 @@ internal sealed class TestDesk : IDisposable
     public ConcurrentBag<string> CoversAsked { get; } = [];
 
     public TemporaryData Data { get; }
+
+    /// <summary>A home folder of its own, empty until a test puts worlds in it.</summary>
+    public MinecraftFiles Minecraft { get; }
+
+    /// <summary>What the disk of the copies says it has free.</summary>
+    public long CopySpace { get; set; } = long.MaxValue;
+
+    /// <summary>Reset to hold a copy at its start, in the middle of being made or saved elsewhere.</summary>
+    public ManualResetEventSlim CopyDisk { get; } = new(true);
 
     public MemoryLog Log { get; } = new();
 
@@ -210,13 +226,26 @@ internal sealed class TestDesk : IDisposable
 
     public void Dispose()
     {
+        CopyDisk.Set();
         Session.Dispose();
         Main.Announcer.Dispose();
         Heroic.Dispose();
+        // A test can dispose the desk and its window.
+        if (Directory.Exists(Minecraft.Home))
+        {
+            Minecraft.Dispose();
+        }
         if (_ownsData)
         {
             Data.Dispose();
         }
+    }
+
+    // Asked before each copy is written, outside the thread of the window.
+    private long FreeSpace(string folder)
+    {
+        CopyDisk.Wait(TimeSpan.FromSeconds(10));
+        return CopySpace;
     }
 
     private void OnUi(Action action)

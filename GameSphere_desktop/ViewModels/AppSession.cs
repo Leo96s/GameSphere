@@ -1,4 +1,6 @@
+using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Saves;
 using GameSphere_desktop.Storage;
 using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
@@ -81,7 +83,7 @@ public sealed class AppSession : IDisposable
         _server = Connect();
         Background = new BackgroundWork(
             parts.Programs, parts.SaveFolders, parts.Outbox, parts.State, parts.Clock, parts.Log, parts.OnUi,
-            token => _server.SendQueueAsync(token), LoseLink);
+            token => _server.SendQueueAsync(token), LoseLink, parts.Minecraft, parts.Copies);
         Library = new LibraryReader(
             () => _server.Library, parts.Cache, parts.GetCover, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
             () => [.. parts.State.Games.Where(game => game.Status == LocalGameStatus.InLibrary).Select(game => game.GameId).OfType<int>()],
@@ -125,6 +127,9 @@ public sealed class AppSession : IDisposable
     /// <summary>The games being followed, what waits to be sent and the questions about saves.</summary>
     public BackgroundWork Background { get; }
 
+    /// <summary>The full copies of worlds and of big saves.</summary>
+    public CopyService Copies => _parts.Copies;
+
     public AppSettings Settings => _parts.State.Settings;
 
     public TimeProvider Clock => _parts.Clock;
@@ -165,6 +170,7 @@ public sealed class AppSession : IDisposable
         {
             _isWatching = true;
             RunApart(WatchDisksAsync);
+            RunApart(Copies.StartAsync);
         }
 
         try
@@ -535,6 +541,46 @@ public sealed class AppSession : IDisposable
         await Task.Run(Background.Clear);
         await ForgetKeyAsync();
         return null;
+    }
+
+    /// <summary>The game folders of Minecraft, read now.</summary>
+    public Task<IReadOnlyList<MinecraftFolder>> MinecraftFoldersAsync() =>
+        Task.Run(() => _parts.Minecraft?.Current() ?? []);
+
+    /// <summary>The worlds in them, read now.</summary>
+    public Task<IReadOnlyList<MinecraftWorld>> MinecraftWorldsAsync() => Task.Run(() =>
+        _parts.Minecraft is { } folders ? new MinecraftWorlds(folders, _parts.Log).Find() : []);
+
+    /// <summary>Where new copies go. Null goes back to the folder of the app. The copies already made stay.</summary>
+    public async Task<CopyFolderAnswer> SetCopiesFolderAsync(string? path)
+    {
+        if (path is not null && await Task.Run(() => Copies.CheckFolder(path)) is var answer and not CopyFolderAnswer.Kept)
+        {
+            return answer;
+        }
+
+        await ChangeSettingsAsync(settings => settings with
+        {
+            CopiesFolder = path,
+            // So that their copies are found again if the index is lost.
+            UsedCopyFolders =
+            [
+                .. (settings.UsedCopyFolders ?? []).Append(settings.CopiesFolder).Append(path).OfType<string>()
+                    .Distinct(RealPath.Comparer),
+            ],
+        });
+        _ = Copies.Retry();
+        return CopyFolderAnswer.Kept;
+    }
+
+    /// <summary>How many copies of each world or save, and the most space for all. Used from the next copy on.</summary>
+    public async Task SetCopyLimitsAsync(int perItem, int maxGb)
+    {
+        await ChangeSettingsAsync(settings => settings with
+        {
+            CopiesPerItem = Math.Max(1, perItem), CopiesMaxGb = Math.Max(1, maxGb),
+        });
+        _ = Copies.Retry();
     }
 
     public void SetLanguage(string language) => RunApart(() => ChangeSettingsAsync(settings => settings with { Language = language }));

@@ -49,28 +49,51 @@ public sealed class SaveFinder(ISaveFolders folders, IErrorLog log)
     }
 
     /// <summary>The new and changed files that can be saves, the signed ones first and then the newest.</summary>
-    public IReadOnlyList<SaveCandidate> Candidates(FolderSnapshot before, FolderSnapshot after)
-    {
-        if (before.IsTooBig || after.IsTooBig)
-        {
-            return [];
-        }
+    public IReadOnlyList<SaveCandidate> Candidates(FolderSnapshot before, FolderSnapshot after) =>
+    [
+        .. Changed(before, after)
+            .Select(file => (file.Key, file.Value, Flaw: SaveRules.Check(file.Key)))
+            // What cannot be read may be the save.
+            .Where(file => file.Flaw is SaveFlaw.None or SaveFlaw.Unreadable)
+            .Select(file => Candidate(file.Key, file.Value) with { IsUnreadable = file.Flaw == SaveFlaw.Unreadable })
+            .OrderByDescending(candidate => candidate.HasSign)
+            .ThenByDescending(candidate => candidate.ChangedAt),
+    ];
 
-        return
-        [
-            .. after.Files.Where(file => file.Value.InFolders && after.IsChanged(file.Key, before))
-                .Select(file => (file.Key, file.Value, Flaw: SaveRules.Check(file.Key)))
-                // What cannot be read may be the save.
-                .Where(file => file.Flaw is SaveFlaw.None or SaveFlaw.Unreadable)
-                .Select(file => Candidate(file.Key, file.Value) with { IsUnreadable = file.Flaw == SaveFlaw.Unreadable })
-                .OrderByDescending(candidate => candidate.HasSign)
-                .ThenByDescending(candidate => candidate.ChangedAt),
-        ];
+    /// <summary>
+    /// The new and changed files that look like saves and are too big for the site: only the person can choose one, and
+    /// then it is kept in this PC.
+    /// </summary>
+    public IReadOnlyList<SaveCandidate> BigCandidates(FolderSnapshot before, FolderSnapshot after) =>
+    [
+        .. Changed(before, after)
+            .Where(file => SaveRules.HasSign(file.Key) && SaveRules.Check(file.Key) == SaveFlaw.TooLarge && !IsRefused(file.Key))
+            .Select(file => Candidate(file.Key, file.Value))
+            .OrderByDescending(candidate => candidate.ChangedAt),
+    ];
+
+    private static IEnumerable<KeyValuePair<string, FolderSnapshot.Entry>> Changed(FolderSnapshot before, FolderSnapshot after) =>
+        before.IsTooBig || after.IsTooBig
+            ? []
+            : after.Files.Where(file => file.Value.InFolders && after.IsChanged(file.Key, before));
+
+    // One that cannot be read may be the save.
+    private static bool IsRefused(string path)
+    {
+        try
+        {
+            return SaveRules.StartsRefused(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
     /// The newest of the changed files with the name of the chosen one, with any other numbers, in its folder or in the one
-    /// of another slot. When that one is too large or unreadable, no other takes its place.
+    /// of another slot. When that one is too large or unreadable, no other takes its place; the path of a too large one is
+    /// still given, to be copied.
     /// </summary>
     internal (string? Path, SaveFlaw Flaw) Successor(FolderSnapshot before, FolderSnapshot after, string chosen)
     {
@@ -85,7 +108,7 @@ public sealed class SaveFinder(ISaveFolders folders, IErrorLog log)
                 case SaveFlaw.None:
                     return (file.Key, SaveFlaw.None);
                 case SaveFlaw.TooLarge:
-                    return (null, SaveFlaw.TooLarge);
+                    return (file.Key, SaveFlaw.TooLarge);
                 case SaveFlaw.Unreadable:
                     return (null, SaveFlaw.Unreadable);
             }

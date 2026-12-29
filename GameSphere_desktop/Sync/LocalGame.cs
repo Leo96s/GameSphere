@@ -31,6 +31,20 @@ public sealed record LastSession(DateTimeOffset StartedAt, int Minutes)
     public bool IsSaveUnchanged { get; init; }
 }
 
+/// <param name="Id">The name of the statistics file, which tells the player.</param>
+/// <param name="File">The statistics file of this player in the world.</param>
+/// <param name="Name">From <c>usercache.json</c>. Null when nobody knows it.</param>
+/// <param name="Hours">Played in this world, or null when the file does not say.</param>
+public sealed record PlayerCandidate(string Id, string File, string? Name, DateTimeOffset ChangedAt, double? Hours);
+
+/// <summary>Which of these players is the person, in a world that several changed.</summary>
+/// <param name="World">The key of the world.</param>
+public sealed record WorldQuestion(string World, string Name, IReadOnlyList<PlayerCandidate> Candidates)
+{
+    /// <summary>The <see cref="World"/> key has the seed of the world.</summary>
+    public bool HasSeed { get; init; }
+}
+
 /// <summary>A game found in this PC and what was decided about it.</summary>
 public sealed record LocalGame(
     Guid Id, string Title, GameStore Store, string Path, int? SteamAppId, int? Minutes, bool NeedsConfirmation, LocalGameStatus Status)
@@ -80,6 +94,21 @@ public sealed record LocalGame(
 
     public LastSession? LastSession { get; init; }
 
+    /// <summary>The SHA-256 of the statistics that the server accepted last, for each world of Minecraft.</summary>
+    public IReadOnlyDictionary<string, string>? WorldHashes { get; init; }
+
+    /// <summary>The worlds of Minecraft that wait to know who the person is, the oldest first.</summary>
+    public IReadOnlyList<WorldQuestion>? PlayerQuestions { get; init; }
+
+    /// <summary>The players of Minecraft that the person said to be. They never leave this PC.</summary>
+    public IReadOnlyList<string>? Players { get; init; }
+
+    /// <summary>
+    /// Of Minecraft: since when its worlds still have to be looked at. Written when it opens, so that the end of a session is
+    /// not lost when the app closes first.
+    /// </summary>
+    public DateTimeOffset? WorldsSince { get; init; }
+
     /// <summary>Why the chosen save changed in the last session and was not sent.</summary>
     public SaveFlaw SaveProblem { get; init; }
 
@@ -93,7 +122,8 @@ public sealed record LocalGame(
     internal LocalGame Removed() => this with
     {
         Status = LocalGameStatus.Skipped, IsRemoved = true, GameId = null, IsNew = null, SaveHash = null, SaveSentAt = null,
-        SaveQuestion = null, SessionRefusal = null, SaveRefusal = null,
+        SaveQuestion = null, SessionRefusal = null, SaveRefusal = null, WorldHashes = null, PlayerQuestions = null,
+        WorldsSince = null,
     };
 
     internal static LocalGame From(FoundGame found) => new(

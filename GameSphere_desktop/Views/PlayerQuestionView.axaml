@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.PlayerQuestionView" x:DataType="vm:PlayerQuestionViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Classes="foot">
+      <DockPanel HorizontalSpacing="16">
+        <WrapPanel DockPanel.Dock="Right" Classes="footButtons" ItemSpacing="8" LineSpacing="8">
+          <Button Name="later" Classes="ghost" Content="{l:Text AnswerLater}" Command="{Binding BackCommand}" IsEnabled="{Binding IsIdle}" />
+          <Button Classes="primary" Content="{Binding AnswerText}" Command="{Binding AnswerCommand}" />
+        </WrapPanel>
+        <Panel VerticalAlignment="Center">
+          <TextBlock Classes="hint" Text="{Binding Status}" IsVisible="{Binding !HasError}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="error" Text="{Binding Status}" IsVisible="{Binding HasError}" />
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer>
+      <StackPanel Classes="page" MaxWidth="900">
+        <DockPanel HorizontalSpacing="12">
+          <c:MiniCard DockPanel.Dock="Left" ColourNumber="{Binding ColourNumber}" VerticalAlignment="Center" />
+          <TextBlock Classes="h1" Text="{Binding Title}" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <TextBlock Classes="body" Text="{Binding Intro}" />
+        <TextBlock Classes="body" Text="{Binding Promise}" />
+        <Border Classes="note" IsVisible="{Binding IsOffline}">
+          <DockPanel HorizontalSpacing="12">
+            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <TextBlock Text="{l:Text PlayerOffline}" />
+          </DockPanel>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Options}" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{l:Text PlayersName}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PlayerOption">
+              <RadioButton Classes="opt" GroupName="{Binding Group}" IsChecked="{Binding IsPicked}" Margin="0,0,0,8"
+                           AutomationProperties.Name="{Binding Description}">
+                <WrapPanel ItemSpacing="16" LineSpacing="4">
+                  <TextBlock Classes="strong" Text="{Binding Name}" />
+                  <TextBlock Classes="hint" Text="{Binding Changed}" />
+                  <TextBlock Classes="hint" Text="{Binding Hours}" />
+                </WrapPanel>
+              </RadioButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

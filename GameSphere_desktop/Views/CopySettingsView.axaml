@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
+             x:Class="GameSphere_desktop.Views.CopySettingsView" x:DataType="vm:CopySettingsViewModel">
+  <StackPanel Spacing="24">
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h3" Text="{l:Text FullCopies}" />
+      <TextBlock Classes="hint" Text="{l:Text CopiesHint}" />
+      <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding IsMeasuring}">
+        <c:ReadingCells VerticalAlignment="Center" />
+        <TextBlock Text="{l:Text MeasuringCopies}" AutomationProperties.LiveSetting="Polite" />
+      </WrapPanel>
+      <StackPanel Spacing="4" IsVisible="{Binding IsMeasured}">
+        <WrapPanel ItemSpacing="8">
+          <TextBlock Classes="strong" Text="{l:Text SpaceUsed}" />
+          <TextBlock Text="{Binding Used}" />
+        </WrapPanel>
+        <c:BlockBar Ratio="{Binding Ratio}" IsEarned="False" />
+      </StackPanel>
+      <Border Classes="note" IsVisible="{Binding IsFull}">
+        <DockPanel HorizontalSpacing="12">
+          <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+          <TextBlock Text="{l:Text CopiesNoRoom}" />
+        </DockPanel>
+      </Border>
+      <WrapPanel ItemSpacing="16" LineSpacing="8">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="{l:Text MostSpace}" />
+          <ComboBox Width="200" ItemsSource="{Binding SizeOptions}" SelectedItem="{Binding Size}"
+                    DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}" AutomationProperties.Name="{l:Text MostSpace}" />
+        </StackPanel>
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="{l:Text CopiesEach}" />
+          <ComboBox Width="200" ItemsSource="{Binding NumberOptions}" SelectedItem="{Binding Number}"
+                    DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}" AutomationProperties.Name="{l:Text CopiesEach}" />
+        </StackPanel>
+      </WrapPanel>
+      <TextBlock Classes="hint" Text="{l:Text CopiesHowMade}" />
+    </StackPanel>
+
+    <StackPanel Spacing="8">
+      <TextBlock Classes="h3" Text="{l:Text CopiesFolderTitle}" />
+      <Border Classes="path">
+        <DockPanel HorizontalSpacing="8">
+          <Button Name="change" DockPanel.Dock="Right" Classes="sm" Content="{l:Text Change}" Command="{Binding ChangeCommand}"
+                  AutomationProperties.Name="{l:Text ChangeCopiesFolder}" />
+          <SelectableTextBlock Classes="mono" Text="{Binding Folder}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <Border Classes="note" IsVisible="{Binding IsGone}">
+        <DockPanel HorizontalSpacing="12">
+          <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+          <StackPanel Spacing="8">
+            <TextBlock Text="{l:Text CopiesFolderGone}" AutomationProperties.LiveSetting="Polite" />
+            <Button Classes="sm" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <TextBlock Classes="hint" Text="{l:Text CopiesFolderStays}" IsVisible="{Binding IsThere}" />
+      <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" AutomationProperties.LiveSetting="Assertive" />
+      <Button c:Look.Icon="{StaticResource IconFolder}" Content="{l:Text OpenCopiesFolder}" Command="{Binding OpenCommand}"
+              IsVisible="{Binding CanOpen}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
