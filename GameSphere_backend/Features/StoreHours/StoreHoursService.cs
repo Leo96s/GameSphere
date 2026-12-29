@@ -1,5 +1,6 @@
 using GameSphere_backend.Data;
 using GameSphere_backend.Features.Achievements;
+using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Library;
 using GameSphere_backend.Features.Shared;
 using GameSphere_backend.ServicesResponses;
@@ -8,15 +9,69 @@ using Microsoft.EntityFrameworkCore;
 namespace GameSphere_backend.Features.StoreHours;
 
 /// <summary>Uses the totals that the app of a PC reads from the stores.</summary>
-public sealed class StoreHoursService(AppDbContext context, LibraryService library, HourAchievements hourAchievements, TimeProvider clock)
+public sealed class StoreHoursService(
+    AppDbContext context, LibraryService library, CatalogService catalog, HourAchievements hourAchievements, TimeProvider clock)
 {
+    /// <summary>A total that needs no Steam number.</summary>
+    public Task<ServiceResponse<PlayTimeDto>> SetAsync(
+        int userId, int gameId, HoursStore store, int minutes, CancellationToken cancellationToken) =>
+        SetAsync(userId, gameId, store, minutes, null, cancellationToken);
+
+    /// <summary>
+    /// Raises the hours of a game. <paramref name="steamAppId"/> is given with <see cref="HoursStore.SteamOfficial"/>, to be
+    /// confirmed by the catalogue.
+    /// </summary>
     public async Task<ServiceResponse<PlayTimeDto>> SetAsync(
-        int userId, int gameId, HoursStore store, int minutes, CancellationToken cancellationToken)
+        int userId, int gameId, HoursStore store, int minutes, int? steamAppId, CancellationToken cancellationToken)
     {
+        // Before the lock, so that nothing of the person waits for the catalogue.
+        int? confirmed = null;
+        if (steamAppId is { } appId)
+        {
+            var owned = await context.LibraryEntries.AsNoTracking()
+                .Where(found => found.Id == gameId && found.UserId == userId)
+                .Select(found => new { found.CatalogGameId })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (owned is null)
+            {
+                return FeatureResponse.Fail<PlayTimeDto>("NotFound", "game_not_found");
+            }
+
+            // A site without a catalogue cannot say whose the number is, and that is not the same as another game.
+            if (!catalog.IsEnabled)
+            {
+                return FeatureResponse.Fail<PlayTimeDto>("Unavailable", "catalog_unavailable");
+            }
+
+            if (owned.CatalogGameId is null)
+            {
+                return Mismatch();
+            }
+
+            var found = await catalog.FindBySteamAsync([appId], cancellationToken);
+            if (!found.Success)
+            {
+                return FeatureResponse.Fail<PlayTimeDto>(found.Type!, found.Message!);
+            }
+
+            if (!found.Data!.TryGetValue(appId, out var details) || details.Id != owned.CatalogGameId)
+            {
+                return Mismatch();
+            }
+
+            confirmed = details.Id;
+        }
+
         await using var transaction = await context.LockUserAsync(userId, cancellationToken);
         if (await library.FindOwnedAsync(userId, gameId, cancellationToken) is not { } entry)
         {
             return FeatureResponse.Fail<PlayTimeDto>("NotFound", "game_not_found");
+        }
+
+        // Looked at again under the lock: the person can have chosen another game meanwhile.
+        if (confirmed is not null && entry.CatalogGameId != confirmed)
+        {
+            return Mismatch();
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -32,6 +87,9 @@ public sealed class StoreHoursService(AppDbContext context, LibraryService libra
 
         return FeatureResponse.Ok(LibraryEntryDto.From(entry).PlayTime);
     }
+
+    private static ServiceResponse<PlayTimeDto> Mismatch() =>
+        FeatureResponse.Fail<PlayTimeDto>("BadRequest", "steam_app_mismatch");
 
     /// <summary>For when the person unlinks Epic.</summary>
     public async Task RemoveEpicAsync(int userId, CancellationToken cancellationToken)

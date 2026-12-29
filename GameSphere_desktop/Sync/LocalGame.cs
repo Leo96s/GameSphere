@@ -63,6 +63,9 @@ public sealed record LocalGame(
     /// <summary>How Heroic knows it. Null when Heroic never installed it.</summary>
     public HeroicGame? Heroic { get; init; }
 
+    /// <summary>How Steam knows it, when the person added it there from outside. Null otherwise.</summary>
+    public SteamShortcut? Shortcut { get; init; }
+
     /// <summary>The game of the library. Null while it is not there.</summary>
     public int? GameId { get; init; }
 
@@ -132,6 +135,7 @@ public sealed record LocalGame(
     {
         IsProgram = found.IsProgram,
         Heroic = found.Heroic,
+        Shortcut = found.Shortcut,
     };
 
     /// <summary>Adds what a new search knows, without losing what was decided.</summary>
@@ -145,7 +149,7 @@ public sealed record LocalGame(
         // A store knows it, so there is nothing to ask.
         if (isUnanswered && !IsRemoved && found.Store != GameStore.Folder)
         {
-            return From(found) with { Id = Id, LastSession = LastSession };
+            return From(found) with { Id = Id, LastSession = LastSession, Shortcut = found.Shortcut ?? Shortcut };
         }
 
         var isBetter = SteamAppId is null && found.SteamAppId is not null;
@@ -157,6 +161,7 @@ public sealed record LocalGame(
         {
             Path = isMoved ? found.Path : Path,
             Heroic = found.Heroic ?? Heroic,
+            Shortcut = found.Shortcut ?? Shortcut,
             IsProgram = isMoved ? found.IsProgram : IsProgram,
             // Not the most ever seen, which could be of another Steam account.
             Minutes = isSameSearch && !(Minutes is null || found.Minutes > Minutes) ? Minutes : found.Minutes,

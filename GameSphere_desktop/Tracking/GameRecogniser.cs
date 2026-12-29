@@ -115,14 +115,14 @@ public sealed class GameRecogniser
         }
 
         // A shortcut is only its own program, and never one that runs other things.
-        if (!IsShared(program[^1])
+        if (!Executables.IsShared(program[^1])
             && shortcuts.FirstOrDefault(shortcut => shortcut.Segments.Length == program.Length && Starts(program, shortcut.Segments, comparison)) is { } own)
         {
             return own.Game;
         }
 
         // The most specific folder.
-        return IsLauncher(program[^1])
+        return Executables.IsLauncher(program[^1])
             ? null
             : folders.Where(folder => folder.Segments.Length > 0 && Starts(program, folder.Segments, comparison))
                 .MaxBy(folder => folder.Segments.Length)?.Game;
@@ -131,7 +131,7 @@ public sealed class GameRecogniser
     /// <summary>With another letter nobody knows the disk, so only a folder that ends like the path, and only one.</summary>
     private static Guid? ByEnding(string[] program, List<Place> folders)
     {
-        if (program.Length < 2 || Executables.IsHelper(program[^1]) || IsLauncher(program[^1]))
+        if (program.Length < 2 || Executables.IsHelper(program[^1]) || Executables.IsLauncher(program[^1]))
         {
             return null;
         }
@@ -164,23 +164,6 @@ public sealed class GameRecogniser
         {
             return path;
         }
-    }
-
-    private static string Name(string file) => Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
-
-    private static bool IsLauncher(string file)
-    {
-        var name = Name(file);
-        return name.StartsWith("launcher", StringComparison.Ordinal) || name.EndsWith("launcher", StringComparison.Ordinal)
-            || name == "epicwebhelper" || name.EndsWith("webhelper", StringComparison.Ordinal);
-    }
-
-    private static bool IsShared(string file)
-    {
-        var name = Name(file);
-        return name is "flatpak" or "proton" or "sh" or "bash" or "steam" or "heroic" or "lutris" or "cmd" or "explorer"
-            || name.StartsWith("wine", StringComparison.Ordinal) || name.StartsWith("python", StringComparison.Ordinal)
-            || name.StartsWith("java", StringComparison.Ordinal);
     }
 
     private sealed record Place(Guid Game, string[] Segments);

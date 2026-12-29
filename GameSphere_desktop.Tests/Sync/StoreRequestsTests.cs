@@ -23,10 +23,12 @@ public sealed class StoreRequestsTests
         Assert.Equal(2, await api.SyncSteamAsync(Token));
         Assert.Equal(700, (await api.SendStoreHoursAsync(7, "epic", 650, Token)).Minutes);
         await api.RemoveEpicHoursAsync(Token);
+        await api.SendOfficialSteamHoursAsync(7, 620, 90, Token);
 
         Assert.Equal(
             ["POST /api/steam/sync ", """PUT /api/library/7/store-hours {"store":"epic","minutes":650}""",
-                "DELETE /api/library/store-hours/epic "],
+                "DELETE /api/library/store-hours/epic ",
+                """PUT /api/library/7/store-hours {"store":"steam-official","steamAppId":620,"minutes":90}"""],
             site.Requests.Select(request => $"{request.Method} {request.Path} {request.Body}"));
         Assert.All(site.Requests, request => Assert.Equal($"Device {FakeLibrary.Key}", request.Authorization));
     }

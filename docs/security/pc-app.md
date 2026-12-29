@@ -1,8 +1,8 @@
 # Modelação de ameaças: app para PC
 
 - Data: 23/12/2026
-- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 158
-- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3), os C da biblioteca na app (PR 4), os D das horas das lojas e saves do Heroic os E das funções do site na app (PR 5) e os F do Minecraft e das cópias completas (PR 6).
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 167
+- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3), os C da biblioteca na app (PR 4), os D das horas das lojas e saves do Heroic os E das funções do site na app (PR 5) os F do Minecraft e das cópias completas (PR 6) e os G dos jogos juntados à Steam por fora.
 
 ## O que estamos a construir
 
@@ -113,6 +113,18 @@ Fronteiras de confiança novas: a linha de comandos de outro programa, os fichei
 | F4 | Jogadores de outros | I | Nomes e identificadores de outras pessoas que jogaram no mundo saem do PC | Mitigar | Só segue o ficheiro de estatísticas do jogador da pessoa, com o nome do mundo; perguntas e respostas ficam no PC | Testes do que é enviado |
 | F5 | Índice das cópias | T | Um índice estragado ou editado esconde cópias ou leva a app a apagar outro ficheiro | Mitigar | Escrita atómica; só nomes de ficheiro, sem caminhos; um índice estragado é posto de lado e as cópias são encontradas de novo na pasta por um comentário no zip | Testes com o índice estragado |
 
+### Jogos juntados à Steam por fora
+
+Fronteiras de confiança novas: `shortcuts.vdf`, `localconfig.vdf` e o `steam_appid.txt` junto ao programa, que qualquer programa pode ter escrito.
+
+| ID | Componente | STRIDE | Ameaça | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|
+| G1 | `steam_appid.txt` | T, I | Um ficheiro de um jogo dá a outra ficha as horas de outro jogo, ou uma ligação leva a app a ler fora do sítio | Mitigar | Só algarismos e até 32 bytes; até 3 pastas acima, nunca acima do jogo nem na raiz de um disco; ligações que saem não são seguidas; 480 e o número de outro jogo do PC não contam; o servidor só aceita o que o catálogo confirma para essa ficha | Testes com ficheiros estragados, ligações e números de outros jogos |
+| G2 | Ficheiros da Steam | I | O tempo de outra pessoa do PC passa para a conta de quem usa a app | Mitigar | Só a conta da Steam em uso, e só para os jogos juntados que essa conta tem agora, com o mesmo número e programa; um número de dois jogos não envia nada | Testes com duas contas |
+| G3 | Ficheiros da Steam | T, D | Um ficheiro estragado ou enorme para a leitura das outras lojas ou inventa horas | Mitigar | Os limites dos ficheiros das lojas; a falha é registada sem caminho, nome nem número e não para a Epic nem o Heroic; as horas só sobem e não passam o máximo | Testes com ficheiros estragados |
+| G4 | Chave do PC | T | Uma chave roubada sobe horas em nome da Steam | Mitigar em parte | Como as horas do Heroic: dono, limite de minutos e de pedidos; só muda o que a própria pessoa vê | Testes do endpoint |
+| G5 | Mesmo jogo | T | Um programa dentro de uma pasta leva a app a juntar jogos diferentes | Mitigar | Programas partilhados e lançadores não contam; com dois jogos juntados na mesma pasta nenhum conta; nada da biblioteca é apagado nem junto sozinho | Testes da junção |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |
@@ -128,6 +140,9 @@ Fronteiras de confiança novas: a linha de comandos de outro programa, os fichei
 | Estatísticas de cada mundo do Minecraft, com o nome do mundo | Conquistas e progresso | Contrato | Só o dono | Como os outros saves | Não |
 | Cópias completas dos mundos e de saves grandes, o índice delas e os nomes e identificadores dos jogadores | Recuperar um mundo ou um save e saber qual é o jogador da pessoa | Contrato, a pedido da pessoa | Só o utilizador do PC | No PC, até a pessoa apagar ou dar o lugar a uma nova | Não |
 | Horas da conta da Epic e do Heroic nos jogos da biblioteca | Mostrar as horas jogadas fora da app | Contrato, a pedido da pessoa | Só o dono | Até desligar a Epic em todos os PCs que a tenham ligada (as da Epic), ou com o jogo | A app pede as horas à Epic Games a partir do PC |
+| Tempo que a Steam contou nos jogos juntados por fora | Mostrar as horas jogadas fora da app | Contrato, a pedido da pessoa | Só o dono | Com o jogo | Não |
+| Número da Steam do jogo oficial que o programa diz ser | Confirmar que o tempo é desse jogo | Contrato, a pedido da pessoa | Só o servidor, no pedido | Não é guardado | Ao IGDB, sem identificar a pessoa |
+| Número dado pela Steam ao jogo juntado e caminho do programa | Reconhecer o jogo e ler o tempo e os saves | Contrato | Só a app, no PC | No PC, com o jogo | Não |
 | Sessão da Epic guardada pelo Heroic | Ler as horas | Consentimento, ao ligar a Epic | Só a app, no PC, enquanto lê | Não é guardada pela app | Só para a Epic Games, que a emitiu; nunca para o GameSphere |
 
 DPIA necessária: não, pelas razões da [análise do envio de saves](save-upload.md).

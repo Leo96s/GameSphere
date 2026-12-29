@@ -7,6 +7,8 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
+using GameSphere_backend.Tests.Catalog;
 using System.Threading.Tasks;
 using GameSphere_backend.Features.Achievements;
 using GameSphere_backend.Models.BackendModels;
@@ -22,6 +24,8 @@ public sealed class StoreHoursTests(PostgreSqlFixture database) : DeviceTestBase
 {
     private const int AppId = 252950;
     private const string Title = "Rocket League";
+    private static int _lastCatalogId = 700_000;
+    private readonly int _catalogId = Interlocked.Add(ref _lastCatalogId, 10);
 
     private DateTime Now => Clock.GetUtcNow().UtcDateTime;
 
@@ -377,6 +381,15 @@ public sealed class StoreHoursTests(PostgreSqlFixture database) : DeviceTestBase
     [InlineData("""{ "store": "epic", "minutes": -1 }""")]
     [InlineData("""{ "store": "epic", "minutes": 6000001 }""")]
     [InlineData("""{ "store": "epic", "minutes": 1.5 }""")]
+    [InlineData("""{ "store": "steam-official", "minutes": 1 }""")]
+    [InlineData("""{ "store": "steam-official", "steamAppId": null, "minutes": 1 }""")]
+    [InlineData("""{ "store": "steam-official", "steamAppId": 0, "minutes": 1 }""")]
+    [InlineData("""{ "store": "steam-official", "steamAppId": -1, "minutes": 1 }""")]
+    [InlineData("""{ "store": "steam-official", "steamAppId": 2147483648, "minutes": 1 }""")]
+    [InlineData("""{ "store": "steam-shortcut", "steamAppId": 252950, "minutes": 1 }""")]
+    [InlineData("""{ "store": "epic", "steamAppId": 252950, "minutes": 1 }""")]
+    [InlineData("""{ "store": "heroic", "steamAppId": 252950, "minutes": 1 }""")]
+    [InlineData("""{ "store": "steam", "minutes": 1 }""")]
     public async Task Invalid_totals_are_refused(string body)
     {
         var (owner, game, key) = await ArrangeAsync();
@@ -455,6 +468,129 @@ public sealed class StoreHoursTests(PostgreSqlFixture database) : DeviceTestBase
         await AssertProblemAsync(await AsDeviceAsync(key, HttpMethod.Post, "/api/steam/sync"), HttpStatusCode.ServiceUnavailable, "steam_unavailable");
     }
 
+    [Theory]
+    [InlineData("steam-shortcut")]
+    [InlineData("steam-official")]
+    public async Task The_steam_totals_of_a_game_added_from_outside_only_raise_the_app(string store)
+    {
+        var (owner, game, key) = await ArrangeKnownAsync();
+
+        AssertPlayTime(await SendSteamAsync(key, game, store, 200), 200, "pc", ("pc", 200));
+        AssertPlayTime(await SendSteamAsync(key, game, store, 150), 200, "pc", ("pc", 200));
+        AssertPlayTime(await SendSteamAsync(key, game, store, 200), 200, "pc", ("pc", 200));
+        AssertPlayTime(await SendSteamAsync(key, game, store, 250), 250, "pc", ("pc", 250));
+
+        await using var context = CreateContext();
+        Assert.Null(await context.LibraryEntries.Where(entry => entry.Id == game).Select(entry => entry.SteamAppId).SingleAsync(Token));
+    }
+
+    [Theory]
+    [InlineData("manual")]
+    [InlineData("file")]
+    public async Task Typed_hours_are_not_replaced_by_the_steam_totals_of_the_app(string source)
+    {
+        var (owner, game, key) = await ArrangeKnownAsync();
+        await TypeAsync(owner, game, 60, source);
+
+        AssertPlayTime(await SendSteamAsync(key, game, "steam-shortcut", 500), 60, source, (source, 60));
+        AssertPlayTime(await SendSteamAsync(key, game, "steam-official", 900), 60, source, (source, 60));
+    }
+
+    [Fact]
+    public async Task The_two_totals_in_any_order_and_from_two_pcs_give_the_highest()
+    {
+        var (owner, game, first) = await ArrangeKnownAsync();
+        var second = await PairAsync(owner, "Second");
+
+        await SendSteamAsync(second, game, "steam-official", 900);
+        await SendSteamAsync(first, game, "steam-shortcut", 300);
+        await SendSteamAsync(first, game, "steam-official", 100);
+
+        AssertPlayTime(await ReadPlayTimeAsync(owner, game), 900, "pc", ("pc", 900));
+    }
+
+    [Fact]
+    public async Task A_total_of_the_app_above_a_chosen_steam_source_is_shown_in_the_app_source()
+    {
+        var (owner, game, key) = await ArrangeKnownAsync();
+        await SyncSteamAsync(owner, 100);
+
+        AssertPlayTime(await SendSteamAsync(key, game, "steam-shortcut", 80), 100, "steam", ("steam", 100));
+        AssertPlayTime(await SendSteamAsync(key, game, "steam-shortcut", 300), 300, "pc", ("steam", 100), ("pc", 300));
+    }
+
+    [Fact]
+    public async Task An_official_number_of_another_game_of_the_catalogue_changes_nothing()
+    {
+        var (owner, game, key) = await ArrangeKnownAsync();
+        Igdb.ExternalGames = Links(AppId, _catalogId + 1);
+
+        await AssertMismatchAsync(key, game);
+        Igdb.ExternalGames = "[]";
+        await AssertMismatchAsync(key, game);
+
+        AssertPlayTime(await ReadPlayTimeAsync(owner, game), null, null);
+    }
+
+    [Fact]
+    public async Task A_game_filled_in_by_hand_takes_no_official_total()
+    {
+        var (owner, game, key) = await ArrangeAsync();
+
+        await AssertMismatchAsync(key, game);
+
+        AssertPlayTime(await ReadPlayTimeAsync(owner, game), null, null);
+    }
+
+    [Fact]
+    public async Task Without_the_catalogue_the_official_total_is_refused_to_be_tried_later()
+    {
+        var (owner, game, key) = await ArrangeKnownAsync();
+        Igdb.NextGamesResponse = () => StubIgdbHandler.Json("{}", HttpStatusCode.InternalServerError);
+
+        await AssertProblemAsync(await PutOfficialAsync(key, game), HttpStatusCode.ServiceUnavailable, "catalog_unavailable");
+
+        AssertPlayTime(await ReadPlayTimeAsync(owner, game), null, null);
+    }
+
+    [Fact]
+    public async Task Ownership_is_checked_before_the_catalogue_is_asked()
+    {
+        var (_, _, key) = await ArrangeKnownAsync();
+        var foreign = await CreateGameAsync((await SeedUsersAsync()).Owner, "Theirs");
+        var asked = Igdb.Requests.Count;
+
+        foreach (var id in new[] { foreign, 999999 })
+        {
+            await AssertProblemAsync(await PutOfficialAsync(key, id), HttpStatusCode.NotFound, "game_not_found");
+        }
+
+        Assert.Equal(asked, Igdb.Requests.Count);
+    }
+
+    private static string Links(int appId, int catalogId) =>
+        $$$"""[{"uid":"{{{appId}}}","game":{"id":{{{catalogId}}},"name":"{{{Title}}}"}}]""";
+
+    private async Task<(User Owner, int Game, string Key)> ArrangeKnownAsync()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        Igdb.Games = $$$"""[{"id":{{{_catalogId}}},"name":"{{{Title}}}"}]""";
+        var created = await ReadAsync(await SendAsync(owner, HttpMethod.Post, "/api/library", new { title = Title, catalogId = _catalogId }));
+        Igdb.ExternalGames = Links(AppId, _catalogId);
+        return (owner, created.GetProperty("id").GetInt32(), await PairAsync(owner));
+    }
+
+    private Task<HttpResponseMessage> PutOfficialAsync(string key, int game) =>
+        AsDeviceAsync(key, HttpMethod.Put, Path(game), new { store = "steam-official", steamAppId = AppId, minutes = 100 });
+
+    private async Task AssertMismatchAsync(string key, int game) =>
+        await AssertProblemAsync(await PutOfficialAsync(key, game), HttpStatusCode.BadRequest, "steam_app_mismatch");
+
+    private async Task<JsonElement> SendSteamAsync(string key, int game, string store, int minutes) => await ReadAsync(
+        store == "steam-official"
+            ? await AsDeviceAsync(key, HttpMethod.Put, Path(game), new { store, steamAppId = AppId, minutes })
+            : await AsDeviceAsync(key, HttpMethod.Put, Path(game), new { store, minutes }));
+
     private async Task<(User Owner, int Game, string Key)> ArrangeAsync()
     {
         var (owner, _) = await SeedUsersAsync();
@@ -532,5 +668,25 @@ public sealed class StoreHoursTests(PostgreSqlFixture database) : DeviceTestBase
         Assert.Equal(selected, playTime.GetProperty("selectedSource").GetString());
         Assert.Equal(sources, playTime.GetProperty("sources").EnumerateArray()
             .Select(source => (source.GetProperty("source").GetString()!, source.GetProperty("minutes").GetInt32())));
+    }
+}
+
+/// <summary>A site without a catalogue cannot say whose a Steam number is.</summary>
+public sealed class StoreHoursWithoutCatalogTests(PostgreSqlFixture database) : DeviceTestBase(database), IClassFixture<PostgreSqlFixture>
+{
+    protected override bool HasCatalog => false;
+
+    [Fact]
+    public async Task An_official_total_is_refused_as_not_available_and_the_others_are_taken()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, "Made up");
+        var key = await PairAsync(owner);
+        var path = $"/api/library/{game}/store-hours";
+
+        await AssertProblemAsync(
+            await AsDeviceAsync(key, HttpMethod.Put, path, new { store = "steam-official", steamAppId = 620, minutes = 100 }),
+            HttpStatusCode.ServiceUnavailable, "catalog_unavailable");
+        await ReadAsync(await AsDeviceAsync(key, HttpMethod.Put, path, new { store = "steam-shortcut", minutes = 100 }));
     }
 }

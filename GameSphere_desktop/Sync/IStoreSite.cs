@@ -8,9 +8,15 @@ public interface IStoreSite
     Task<int> SyncSteamAsync(CancellationToken cancellationToken);
 
     /// <summary>The total that a store has of a game. Sending it again changes nothing.</summary>
-    /// <param name="store"><c>epic</c> or <c>heroic</c>.</param>
+    /// <param name="store"><c>epic</c>, <c>heroic</c> or <c>steam-shortcut</c>.</param>
     /// <returns>The hours of the game after it.</returns>
     Task<SitePlayTime> SendStoreHoursAsync(int gameId, string store, int minutes, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The time that Steam counted under the official game that a program added from outside says it is. The site only takes
+    /// it when the catalogue says that this number is the game.
+    /// </summary>
+    Task<SitePlayTime> SendOfficialSteamHoursAsync(int gameId, int steamAppId, int minutes, CancellationToken cancellationToken);
 
     Task RemoveEpicHoursAsync(CancellationToken cancellationToken);
 

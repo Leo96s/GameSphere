@@ -18,6 +18,12 @@ public sealed partial class GameSphereApi : IStoreSite
         SendAsync<SitePlayTime>(HttpMethod.Put, $"/api/library/{gameId}/store-hours", new { store, minutes }, CurrentKey(), Repeat.Always,
             answer => answer.Minutes is null or >= 0, cancellationToken);
 
+    public Task<SitePlayTime> SendOfficialSteamHoursAsync(
+        int gameId, int steamAppId, int minutes, CancellationToken cancellationToken) =>
+        SendAsync<SitePlayTime>(HttpMethod.Put, $"/api/library/{gameId}/store-hours",
+            new { store = "steam-official", steamAppId, minutes }, CurrentKey(), Repeat.Always,
+            answer => answer.Minutes is null or >= 0, cancellationToken);
+
     public async Task RemoveEpicHoursAsync(CancellationToken cancellationToken) =>
         await SendAsync(HttpMethod.Delete, "/api/library/store-hours/epic", null, CurrentKey(), Repeat.Always, cancellationToken);
 

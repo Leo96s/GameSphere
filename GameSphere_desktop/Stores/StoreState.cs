@@ -22,7 +22,7 @@ public enum EpicFailure
 }
 
 /// <summary>The last total of a game that the site accepted.</summary>
-/// <param name="Store"><c>epic</c> or <c>heroic</c>.</param>
+/// <param name="Store"><c>epic</c>, <c>heroic</c>, <c>steam-shortcut</c> or <c>steam-official</c>.</param>
 public sealed record SentHours(int GameId, string Store, int Minutes);
 
 /// <summary>A game brought from the Epic account that this PC may not have installed.</summary>

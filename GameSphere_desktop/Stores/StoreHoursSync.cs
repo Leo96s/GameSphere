@@ -41,20 +41,25 @@ public sealed record EpicBrought(int Added, IReadOnlyList<EpicDoubt> Doubts, Api
 }
 
 /// <summary>
-/// Catches up the hours of the stores: asks the site to read Steam, reads Epic when the person linked it, and sends the
-/// totals of the games. Used in the thread of the window, where <see cref="Changed"/> runs.
+/// Catches up the hours of the stores: asks the site to read Steam, reads Epic when the person linked it, reads what Steam
+/// counted here for games added from outside, and sends the totals of the games. Used in the thread of the window, where <see cref="Changed"/> runs.
 /// </summary>
 public sealed class StoreHoursSync
 {
     private const string Epic = "epic";
     private const string Heroic = "heroic";
+    private const string SteamShortcut = "steam-shortcut";
+    private const string SteamOfficial = "steam-official";
     private const string GameNotFound = "game_not_found";
+    private const string SteamAppMismatch = "steam_app_mismatch";
+    private const string CatalogUnavailable = "catalog_unavailable";
     // The most that the server accepts.
     private const int MaxMinutes = 6_000_000;
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(10);
     private readonly Func<IStoreSite> _site;
     private readonly HeroicSession _heroic;
     private readonly EpicPlayTimeClient _epic;
+    private readonly SteamShortcutHours _shortcuts;
     private readonly LocalState _state;
     private readonly TimeProvider _clock;
     private readonly IErrorLog _log;
@@ -70,6 +75,10 @@ public sealed class StoreHoursSync
     private readonly HashSet<(int GameId, string Store)> _sentHere = [];
     private readonly Dictionary<int, (int Account, int Heroic)> _parts = [];
     private readonly Dictionary<int, int> _caughtUp = [];
+    // The numbers of the official totals. Never kept on disk.
+    private readonly Dictionary<int, int> _officialSent = [];
+    // What the site said is of another game, which is not asked again.
+    private readonly HashSet<(int GameId, int SteamAppId, int Minutes)> _mismatched = [];
     // Sent to import when the site did not have them, with no sure answer yet: it may have added them.
     private readonly HashSet<string> _unanswered = [];
     private bool _hasFailed;
@@ -81,11 +90,12 @@ public sealed class StoreHoursSync
     private int _runs;
 
     internal StoreHoursSync(
-        Func<IStoreSite> site, HeroicSession heroic, EpicPlayTimeClient epic, LocalState state, TimeProvider clock, IErrorLog log,
+        Func<IStoreSite> site, HeroicSession heroic, EpicPlayTimeClient epic, SteamShortcutHours shortcuts, LocalState state,
+        TimeProvider clock, IErrorLog log,
         Action<CancellationToken> refused, Func<IReadOnlyList<SiteGame>?> listed, Func<IReadOnlySet<Guid>> busyHere,
         Action siteChanged, Action<Action> onUi)
     {
-        (_site, _heroic, _epic, _state, _clock, _log) = (site, heroic, epic, state, clock, log);
+        (_site, _heroic, _epic, _shortcuts, _state, _clock, _log) = (site, heroic, epic, shortcuts, state, clock, log);
         (_refused, _listed, _busyHere, _siteChanged, _onUi) = (refused, listed, busyHere, siteChanged, onUi);
     }
 
@@ -129,6 +139,8 @@ public sealed class StoreHoursSync
         _parts.Clear();
         _caughtUp.Clear();
         _unanswered.Clear();
+        _officialSent.Clear();
+        _mismatched.Clear();
         _hasFailed = false;
         IsSteamLimited = false;
     }
@@ -142,6 +154,7 @@ public sealed class StoreHoursSync
         _sentHere.RemoveWhere(sent => sent.GameId == gameId);
         _parts.Remove(gameId);
         _caughtUp.Remove(gameId);
+        _officialSent.Remove(gameId);
         Notify();
     }
 
@@ -676,18 +689,36 @@ public sealed class StoreHoursSync
 
         link.ThrowIfCancellationRequested();
         var times = await Task.Run(_heroic.Times, link);
+        var shortcuts = await ReadShortcutsAsync(link);
+        var numbers = shortcuts.Where(game => game.SteamAppId is not null)
+            .ToLookup(game => game.GameId)
+            .ToDictionary(group => group.Key, group => group.MaxBy(game => game.Official)!.SteamAppId!.Value);
         var isAnswered = false;
-        foreach (var hours in Wanted(isLinked, totals, times))
+        var isCatalogDown = false;
+        foreach (var hours in Wanted(isLinked, totals, times, shortcuts, numbers))
         {
             link.ThrowIfCancellationRequested();
+            // Each official total needs the catalogue, so after one refusal for it the others wait for the next reading.
+            if (isCatalogDown && hours.Store == SteamOfficial)
+            {
+                continue;
+            }
+
             try
             {
                 var listed = _listed()?.FirstOrDefault(game => game.Id == hours.GameId)?.PlayTime.Minutes;
                 var isBusy = IsBusyHere(hours.GameId);
                 var before = State.Sent.FirstOrDefault(sent => sent.GameId == hours.GameId && sent.Store == hours.Store);
+                var number = hours.Store == SteamOfficial ? numbers[hours.GameId] : (int?)null;
                 var answer = await Task.Run(
-                    () => _site().SendStoreHoursAsync(hours.GameId, hours.Store, hours.Minutes, link), link);
+                    () => number is { } appId
+                        ? _site().SendOfficialSteamHoursAsync(hours.GameId, appId, hours.Minutes, link)
+                        : _site().SendStoreHoursAsync(hours.GameId, hours.Store, hours.Minutes, link), link);
                 Accept(link, hours);
+                if (number is { } sent)
+                {
+                    _officialSent[hours.GameId] = sent;
+                }
                 (isChanged, isAnswered) = (true, true);
                 // Only a total that grew says that something was played.
                 if (hours.Store == Epic && hours.Minutes > before?.Minutes && !isBusy && answer.Minutes - listed is { } more and > 0)
@@ -710,12 +741,24 @@ public sealed class StoreHoursSync
                 {
                     ForgetGame(hours.GameId);
                 }
+                // An answer, and not a failure: the number of the program is of another game.
+                else if (exception.Code == SteamAppMismatch && hours.Store == SteamOfficial)
+                {
+                    _mismatched.Add((hours.GameId, numbers[hours.GameId], hours.Minutes));
+                }
                 else
                 {
                     isFailed = true;
-                    if (exception.Kind != ApiFailure.Rejected)
+                    isCatalogDown |= hours.Store == SteamOfficial && exception.Code == CatalogUnavailable;
+                    // The times of Steam go last, and nothing of them is a failure of Epic. The catalogue can be down alone.
+                    var isOfSteam = hours.Store is SteamShortcut or SteamOfficial;
+                    if (exception.Kind != ApiFailure.Rejected && !(isOfSteam && exception.Kind == ApiFailure.Server))
                     {
-                        failure = exception.Kind == ApiFailure.Offline ? EpicFailure.Offline : EpicFailure.Unavailable;
+                        if (!isOfSteam)
+                        {
+                            failure = exception.Kind == ApiFailure.Offline ? EpicFailure.Offline : EpicFailure.Unavailable;
+                        }
+
                         break;
                     }
                 }
@@ -836,8 +879,25 @@ public sealed class StoreHoursSync
             .Where(game => !stores.Missing.Contains(game.Item1));
     }
 
-    /// <summary>The totals that differ from what the site last accepted.</summary>
-    private List<SentHours> Wanted(bool isLinked, IReadOnlyDictionary<string, int>? totals, HeroicTimes times)
+    private async Task<IReadOnlyList<ShortcutTime>> ReadShortcutsAsync(CancellationToken link)
+    {
+        try
+        {
+            var games = _state.Games;
+            return await Task.Run(() => _shortcuts.Read(games, link), link);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Nothing of this reading stops the other stores.
+            _log.Write("Stores.Shortcuts", exception);
+            return [];
+        }
+    }
+
+    /// <summary>The totals that differ from what the site last accepted, the ones of Steam last.</summary>
+    private List<SentHours> Wanted(
+        bool isLinked, IReadOnlyDictionary<string, int>? totals, HeroicTimes times, IReadOnlyList<ShortcutTime> shortcuts,
+        IReadOnlyDictionary<int, int> numbers)
     {
         var wanted = new Dictionary<(int, string), int>();
         foreach (var (gameId, runner, app) in Known())
@@ -861,10 +921,24 @@ public sealed class StoreHoursSync
             }
         }
 
+        var missing = State.Missing;
+        foreach (var game in shortcuts.Where(game => !missing.Contains(game.GameId)))
+        {
+            Keep(game.GameId, SteamShortcut, Math.Min(game.Own, MaxMinutes));
+            if (game.SteamAppId is { } appId && numbers[game.GameId] == appId)
+            {
+                Keep(game.GameId, SteamOfficial, Math.Min(game.Official, MaxMinutes));
+            }
+        }
+
         var accepted = State.Sent.ToHashSet();
         return [.. wanted.Where(found => found.Value > 0)
             .Select(found => new SentHours(found.Key.Item1, found.Key.Item2, found.Value))
-            .Where(hours => !accepted.Contains(hours) || !_sentHere.Contains((hours.GameId, hours.Store)))];
+            .Where(hours => !accepted.Contains(hours) || !_sentHere.Contains((hours.GameId, hours.Store)) || HasNewNumber(hours))
+            .Where(hours => hours.Store != SteamOfficial || !_mismatched.Contains((hours.GameId, numbers[hours.GameId], hours.Minutes)))];
+
+        bool HasNewNumber(SentHours hours) =>
+            hours.Store == SteamOfficial && _officialSent.GetValueOrDefault(hours.GameId) != numbers[hours.GameId];
 
         void Keep(int gameId, string store, int minutes) =>
             wanted[(gameId, store)] = Math.Max(minutes, wanted.GetValueOrDefault((gameId, store)));
