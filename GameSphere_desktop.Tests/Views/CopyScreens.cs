@@ -111,7 +111,7 @@ internal static class CopyScreens
         {
             await desk.ShowBigAsync(2);
             var game = desk.Kept(CopyScene.Big);
-            var other = desk.Data.Folder.FilePath("slot9/another-save-with-quite-a-long-name.sav");
+            var other = desk.Data.Folder.FilePath(Path.Combine("slot9", "another-save-with-quite-a-long-name.sav"));
             Directory.CreateDirectory(Path.GetDirectoryName(other)!);
             File.WriteAllText(other, "other");
             desk.Session.Copies.Request(CopyRequest.OfSave(game.Id, game.Title, other));
@@ -137,7 +137,7 @@ internal static class CopyScreens
             await desk.ShowBigAsync(1);
             var game = desk.Kept(CopyScene.Big);
             desk.Session.Copies.Request(
-                CopyRequest.OfSave(game.Id, game.Title, desk.Data.Folder.FilePath("unplugged/gone/save")));
+                CopyRequest.OfSave(game.Id, game.Title, desk.Data.Folder.FilePath(Path.Combine("unplugged", "gone", "save"))));
             await desk.Session.Copies.Retry();
         });
 
@@ -155,7 +155,7 @@ internal static class CopyScreens
         });
         all["copy settings, folder gone"] = () => SceneAsync(async desk =>
         {
-            var folder = Directory.CreateDirectory(desk.Data.Folder.FilePath("temporary-disk/copias")).FullName;
+            var folder = Directory.CreateDirectory(desk.Data.Folder.FilePath(Path.Combine("temporary-disk", "copias"))).FullName;
             await desk.Session.SetCopiesFolderAsync(folder);
             Directory.Delete(folder);
             await PreferencesAsync(desk);
