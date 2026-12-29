@@ -125,7 +125,14 @@ internal static class Screens
             await TestDesk.Until(() => desk.Finder.Calls.Count == 2);
             return desk;
         },
-        ["library, empty"] = () => Create().StartAsync(),
+        ["library, empty"] = async () =>
+        {
+            var desk = Create();
+            await desk.StartAsync();
+            // The buttons are shown once the library was read.
+            await TestDesk.Until(() => desk.Session.Library is { Library: not null, IsReading: false });
+            return desk;
+        },
         ["library, confirming"] = async () =>
         {
             var desk = await LibraryAsync();
