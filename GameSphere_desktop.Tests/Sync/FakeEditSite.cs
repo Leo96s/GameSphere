@@ -59,7 +59,7 @@ internal sealed class FakeEditSite(FakeSite site) : IEditSite
     }
 
     public async Task<UploadedSave> SendSaveAsync(
-        int gameId, string fileName, byte[] content, IProgress<double>? progress, CancellationToken cancellationToken)
+        int gameId, string fileName, byte[] content, IProgress<double>? progress, CancellationToken cancellationToken, DateTimeOffset? modifiedAt = null)
     {
         await AskAsync($"send {gameId} {fileName}");
         progress?.Report(1);

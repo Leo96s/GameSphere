@@ -20,6 +20,7 @@ internal sealed class IniFormat : ISaveFormat
         var numbers = new List<NamedNumber>();
         string? section = null;
         var refused = false;
+        var refusesMarks = false;
         var atTop = true;
         var values = 0;
         var lines = 0;
@@ -46,6 +47,7 @@ internal sealed class IniFormat : ISaveFormat
 
                 section = line[1..^1].Trim().ToString();
                 refused = CounterVocabulary.Refuses(section);
+                refusesMarks = StoryVocabulary.RefusesLevel(section);
                 atTop = RecordVocabulary.IsContainer(section);
                 continue;
             }
@@ -58,9 +60,23 @@ internal sealed class IniFormat : ISaveFormat
 
             budget.Values(++values);
             entries++;
-            if (!refused && SaveText.TryNumber(line[(separator + 1)..], out var number))
+            if (refused)
+            {
+                continue;
+            }
+
+            var value = line[(separator + 1)..].Trim().Trim('"');
+            if (SaveText.TryNumber(line[(separator + 1)..], out var number))
             {
                 numbers.Add(new NamedNumber(section, line[..separator].Trim().ToString(), number, atTop));
+            }
+            else if (value is "true" or "True" && !refusesMarks)
+            {
+                numbers.Add(new NamedNumber(section, line[..separator].Trim().ToString(), 0, atTop, IsTrue: true));
+            }
+            else if (atTop && StoryVocabulary.IsFurthestChapter(line[..separator].Trim().ToString()))
+            {
+                numbers.Add(new NamedNumber(section, line[..separator].Trim().ToString(), 0, AtTop: true, Text: value.ToString()));
             }
         }
 

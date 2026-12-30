@@ -44,7 +44,8 @@ public sealed class SaveFileService(
         await FindProblemAsync<SaveIdentityDto>(file, cancellationToken)
         ?? FeatureResponse.Ok(SaveIdentityDto.From(await ReadAsync(file, cancellationToken)));
 
-    public async Task<ServiceResponse<UploadedSaveDto>> UploadAsync(int userId, int gameId, IFormFile file, CancellationToken cancellationToken)
+    public async Task<ServiceResponse<UploadedSaveDto>> UploadAsync(
+        int userId, int gameId, IFormFile file, DateTimeOffset? modifiedAt, CancellationToken cancellationToken)
     {
         if (!await OwnsGameAsync(userId, gameId, cancellationToken))
         {
@@ -56,7 +57,13 @@ public sealed class SaveFileService(
             return problem;
         }
 
-        var reading = await ReadAsync(file, cancellationToken);
+        SaveReading? reading;
+        string? unread;
+        await using (var content = file.OpenReadStream())
+        {
+            (reading, unread) = await readers.ReadWithReasonAsync(content, cancellationToken);
+        }
+
         var key = Guid.NewGuid();
         await using (var content = file.OpenReadStream())
         {
@@ -66,7 +73,7 @@ public sealed class SaveFileService(
         var stored = false;
         try
         {
-            var response = await RegisterAsync(userId, gameId, file, key, reading, cancellationToken);
+            var response = await RegisterAsync(userId, gameId, file, key, reading, unread, Plausible(modifiedAt), cancellationToken);
             stored = response.Success;
             return response;
         }
@@ -156,7 +163,8 @@ public sealed class SaveFileService(
     }
 
     private async Task<ServiceResponse<UploadedSaveDto>> RegisterAsync(
-        int userId, int gameId, IFormFile file, Guid key, SaveReading? reading, CancellationToken cancellationToken)
+        int userId, int gameId, IFormFile file, Guid key, SaveReading? reading, string? unread, DateTime? modifiedAt,
+        CancellationToken cancellationToken)
     {
         await using var transaction = await context.LockUserAsync(userId, cancellationToken);
         var entry = await context.LibraryEntries.SingleOrDefaultAsync(candidate => candidate.Id == gameId && candidate.UserId == userId, cancellationToken);
@@ -201,17 +209,24 @@ public sealed class SaveFileService(
             SizeBytes = file.Length,
             UploadedAt = now,
             ReaderId = reading?.ReaderId,
+            // A reading that the limits left empty has nothing to count.
+            UnreadReason = reading is null ? unread ?? Readers.UnreadReason.Nothing : null,
+            FileModifiedAt = modifiedAt,
             ReadRevision = SaveReaderCatalog.RevisionOf(reading),
             Metrics = reading?.Metrics.Select(metric => new SaveMetric { Key = metric.Key, Value = metric.Value }).ToList() ?? [],
         };
         context.SaveFiles.RemoveRange(replaced);
         context.SaveFiles.Add(save);
         await context.SaveChangesAsync(cancellationToken);
-        var unlocked = await achievements.ApplyAsync(entry, reading, now, cancellationToken);
+        var unlocked = await achievements.ApplyAsync(entry, reading, save, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         DeleteReplaced(replaced);
         return FeatureResponse.Ok(new UploadedSaveDto(SaveFileDto.From(save), unlocked));
     }
+
+    /// <summary>A date from the future or from before games kept saves says nothing about when it was made.</summary>
+    private DateTime? Plausible(DateTimeOffset? modifiedAt) =>
+        modifiedAt is { Year: >= 1990 } date && date <= clock.GetUtcNow().AddMinutes(5) ? date.UtcDateTime : null;
 
     /// <returns>Why the file cannot be accepted, or null when it can.</returns>
     private async Task<ServiceResponse<T>?> FindProblemAsync<T>(IFormFile file, CancellationToken cancellationToken)

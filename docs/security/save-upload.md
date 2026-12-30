@@ -61,6 +61,15 @@ O conjunto de conquistas de cada jogo não tem dados pessoais e mantém-se quand
 
 DPIA necessária: não, porque não há dados especiais, decisões com efeito significativo nem monitorização em grande escala. Rever com os perfis públicos e o chat.
 
+## Capítulos, motivo da não leitura e página do dono (30/12/2026)
+
+- De um capítulo guarda-se só uma impressão (SHA-256 com o jogo), por ficha e nome de ficheiro. Um nome curto pode ser adivinhado por quem tenha a base de dados.
+- O envio leva a data do ficheiro, que é editável como o próprio save. Uma ordem aprendida com saves editados só afeta o próprio enquanto duas pessoas não a mostrarem; duas contas combinadas afetam os outros.
+- Um jogo novo no mesmo ficheiro reconhece-se quando um contador ou marca baixa. Sem valores para comparar, ou se o jogo novo já passou os anteriores, um capítulo ainda não visto com data mais recente conta como avanço. Para guardar essa comparação, ficam com cada capítulo os valores lidos (só chaves do dicionário e números).
+- Uma ordem confirmada primeiro impede que a contrária seja aprendida depois, mesmo que a primeira esteja errada.
+- Os jogos sem catálogo são distinguidos na página do dono por um HMAC da chave do jogo com o segredo do servidor, nunca pelo título.
+- Para cada save sem leitura guarda-se o motivo (formato desconhecido, cifrado ou comprimido, sem nada contável, limite). A página do dono exige conta Admin ativa no servidor e só mostra dados agregados e nomes do catálogo.
+
 ## Riscos aceites
 
 - Um save pode ser editado para ganhar conquistas. Aceite por Leonardo Silva em 21/12/2026, porque tudo é privado. Rever antes dos perfis públicos.

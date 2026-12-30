@@ -10,7 +10,7 @@ namespace GameSphere_backend.Features.Steam;
 
 /// <summary>Adds several Steam games to the library at once, with their details, cover and hours.</summary>
 public sealed class SteamImporter(AppDbContext context, SteamService steam, CatalogService catalog, HourAchievements hourAchievements, SteamAchievementsSignal achievements,
-    TimeProvider clock)
+    TimeProvider clock, GameKeys gameKeys)
 {
     public Task<ServiceResponse<SteamImportDto>> ImportAsync(int userId, IReadOnlyCollection<int> appIds, CancellationToken cancellationToken) =>
         steam.WithGamesAsync(userId, async (steamId, games) =>
@@ -64,6 +64,9 @@ public sealed class SteamImporter(AppDbContext context, SteamService steam, Cata
 
         await context.SaveChangesAsync(cancellationToken);
         await hourAchievements.SyncUserAsync(userId, cancellationToken);
+        await SteamRepeats.RefreshEntriesAsync(context, gameKeys,
+            await context.LibraryEntries.Where(entry => entry.UserId == userId && entry.SteamAppId != null).ToListAsync(cancellationToken),
+            cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         if (added > 0)
         {

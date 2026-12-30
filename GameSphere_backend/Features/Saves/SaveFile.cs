@@ -31,5 +31,11 @@ public sealed class SaveFile
     /// <summary>The revision of the readers that tried this save.</summary>
     public int ReadRevision { get; set; }
 
+    /// <summary>The date of the file on the device of the user, when it was sent and can be true.</summary>
+    public DateTime? FileModifiedAt { get; set; }
+
+    /// <summary>Why no reader knows this save, or null when one does or it was not tried.</summary>
+    public string? UnreadReason { get; set; }
+
     public List<SaveMetric> Metrics { get; set; } = [];
 }

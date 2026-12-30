@@ -15,7 +15,7 @@ public sealed record CardCount(int Completed, int Total);
 /// </summary>
 public sealed class CardProgress(AppDbContext context, GameKeys gameKeys, HourAchievements hourAchievements)
 {
-    /// <summary>Reads all the given games with five queries, however many games there are.</summary>
+    /// <summary>Reads all the given games with a fixed number of queries, however many games there are.</summary>
     public async Task<Dictionary<int, CardCount>> ReadAsync(IReadOnlyList<CardGame> games, CancellationToken cancellationToken)
     {
         var ids = games.Select(game => game.Id).ToList();
@@ -41,6 +41,23 @@ public sealed class CardProgress(AppDbContext context, GameKeys gameKeys, HourAc
             .GroupBy(achievement => achievement.GameKey)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
+        // Those that Steam already asks for do not show, unless earned.
+        var repeats = steamKeys.Count == 0
+            ? []
+            : await context.SteamRepeats
+                .Join(context.GameAchievements, repeat => repeat.GameAchievementId, goal => goal.Id,
+                    (repeat, goal) => new { repeat.AppId, goal.GameKey, goal.Id })
+                .Where(repeat => usedKeys.Contains(repeat.GameKey))
+                .ToListAsync(cancellationToken);
+        var repeated = repeats.Select(repeat => repeat.Id).ToList();
+        var kept = repeated.Count == 0
+            ? []
+            : (await context.EarnedAchievements
+                .Where(earned => ids.Contains(earned.LibraryEntryId) && repeated.Contains(earned.GameAchievementId))
+                .Select(earned => new { earned.LibraryEntryId, earned.GameAchievementId })
+                .ToListAsync(cancellationToken))
+                .Select(earned => (earned.LibraryEntryId, earned.GameAchievementId))
+                .ToHashSet();
         var completed = await context.EarnedAchievements
             .Where(earned => ids.Contains(earned.LibraryEntryId))
             .GroupBy(earned => earned.LibraryEntryId)
@@ -50,6 +67,8 @@ public sealed class CardProgress(AppDbContext context, GameKeys gameKeys, HourAc
         return games.ToDictionary(game => game.Id, game => new CardCount(
             completed.GetValueOrDefault(game.Id),
             totals.GetValueOrDefault(keys[game.Id]) + hourTotals.GetValueOrDefault(hourKeys[game.Id])
-                + (withSets.TryGetValue(game.Id, out var steamKey) ? steamTotals.GetValueOrDefault(steamKey) : 0)));
+                + (withSets.TryGetValue(game.Id, out var steamKey) ? steamTotals.GetValueOrDefault(steamKey) : 0)
+                - repeats.Count(repeat => withSets.GetValueOrDefault(game.Id) == SteamAchievementSets.KeyOf(repeat.AppId)
+                    && repeat.GameKey == keys[game.Id] && !kept.Contains((game.Id, repeat.Id)))));
     }
 }

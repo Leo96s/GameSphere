@@ -9,7 +9,7 @@ public sealed class SaveReaderCatalog(IEnumerable<ISaveReader> readers)
     /// Increase it when a reader is added or changed. Saves read with an older revision are read
     /// again when the application starts.
     /// </summary>
-    public const int Revision = 7;
+    public const int Revision = 8;
 
     /// <summary>
     /// The revision to record. A save that waits for a key stays outdated, so that every start tries it again until
@@ -26,6 +26,38 @@ public sealed class SaveReaderCatalog(IEnumerable<ISaveReader> readers)
     /// <returns>The reading, or null when no reader knows the content.</returns>
     public SaveReading? Read(ReadOnlyMemory<byte> content) =>
         content.Length > MaxBytes ? null : _readers.Select(reader => reader.Read(content)).FirstOrDefault(reading => reading is not null);
+
+    /// <returns>The reading, or else why there is none.</returns>
+    public async Task<(SaveReading? Reading, string? Unread)> ReadWithReasonAsync(Stream content, CancellationToken cancellationToken)
+    {
+        if (content.Length > MaxBytes)
+        {
+            return (null, UnreadReason.Limit);
+        }
+
+        var bytes = new byte[content.Length];
+        await content.ReadExactlyAsync(bytes, cancellationToken);
+        var unread = UnreadReason.Unknown;
+        foreach (var reader in _readers)
+        {
+            if (reader is Automatic.AutomaticReader automatic)
+            {
+                var (reading, reason) = automatic.ReadWithReason(bytes);
+                if (reading is not null)
+                {
+                    return (reading, null);
+                }
+
+                unread = reason!;
+            }
+            else if (reader.Read(bytes) is { } reading)
+            {
+                return (reading, null);
+            }
+        }
+
+        return (null, unread);
+    }
 
     public async Task<SaveReading?> ReadAsync(Stream content, CancellationToken cancellationToken)
     {

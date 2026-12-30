@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -65,20 +66,32 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
 
     /// <param name="fileName">Only the name, without folders.</param>
     public Task<UploadedSave> UploadSaveAsync(int gameId, string fileName, byte[] content, CancellationToken cancellationToken) =>
-        UploadSaveAsync(gameId, fileName, content, null, cancellationToken);
+        PostSaveAsync(gameId, fileName, content, null, null, cancellationToken);
 
-    private Task<UploadedSave> UploadSaveAsync(
-        int gameId, string fileName, byte[] content, IProgress<double>? progress, CancellationToken cancellationToken) =>
-        SendAsync<UploadedSave>(HttpMethod.Post, $"/api/library/{gameId}/saves", File(fileName, content, progress),
+    /// <param name="modifiedAt">The date of the file, which proves what came after what.</param>
+    public Task<UploadedSave> UploadSaveAsync(
+        int gameId, string fileName, byte[] content, DateTimeOffset? modifiedAt, CancellationToken cancellationToken) =>
+        PostSaveAsync(gameId, fileName, content, modifiedAt, null, cancellationToken);
+
+    private Task<UploadedSave> PostSaveAsync(
+        int gameId, string fileName, byte[] content, DateTimeOffset? modifiedAt, IProgress<double>? progress,
+        CancellationToken cancellationToken) =>
+        SendAsync<UploadedSave>(HttpMethod.Post, $"/api/library/{gameId}/saves", File(fileName, content, progress, modifiedAt),
             UploadTimeLimit, CurrentKey(), Repeat.IfNeverSent, answer => IsValid(answer.Unlocked), cancellationToken);
 
     /// <summary>The one file of a form, as the server reads it.</summary>
-    private static Func<HttpContent?> File(string fileName, byte[] content, IProgress<double>? progress = null) => () =>
+    private static Func<HttpContent?> File(string fileName, byte[] content, IProgress<double>? progress = null, DateTimeOffset? modifiedAt = null) => () =>
     {
         var file = new ProgressContent(content, progress);
         file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         // A form refuses some characters that a file name can have.
-        return new MultipartFormDataContent { { file, "file", OutboxSender.NameToSend(fileName) } };
+        var form = new MultipartFormDataContent { { file, "file", OutboxSender.NameToSend(fileName) } };
+        if (modifiedAt is { } date)
+        {
+            form.Add(new StringContent(date.ToString("O", CultureInfo.InvariantCulture)), "modifiedAt");
+        }
+
+        return form;
     };
 
     public Task<IReadOnlyList<ServerSave>> SavesAsync(int gameId, CancellationToken cancellationToken) =>

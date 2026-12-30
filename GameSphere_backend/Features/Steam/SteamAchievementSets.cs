@@ -17,7 +17,7 @@ public enum SteamSetState
 /// The achievements of each Steam game, shared by every user that has it. Achievements are only
 /// added, and their difficulty never changes, so nobody's XP changes on its own.
 /// </summary>
-public sealed class SteamAchievementSets(AppDbContext context, SteamClient client, TimeProvider clock, ILogger<SteamAchievementSets> logger)
+public sealed class SteamAchievementSets(AppDbContext context, SteamClient client, TimeProvider clock, GameKeys gameKeys, ILogger<SteamAchievementSets> logger)
 {
     public const string Metric = "steam";
 
@@ -146,6 +146,14 @@ public sealed class SteamAchievementSets(AppDbContext context, SteamClient clien
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        var entries = await context.LibraryEntries.Where(entry => entry.SteamAppId == appId)
+            .Select(entry => new { entry.GameKey, entry.Title }).ToListAsync(cancellationToken);
+        // Always in the same order, since each one is locked.
+        foreach (var gameKey in entries.Select(entry => entry.GameKey ?? gameKeys.FromTitle(entry.Title)).Distinct().Order(StringComparer.Ordinal))
+        {
+            await SteamRepeats.RefreshAsync(context, gameKey, appId, cancellationToken);
+        }
+
         await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "SteamGames" ("AppId", "AchievementsReadAt") VALUES ({appId}, {Now})

@@ -8,6 +8,24 @@ internal static class MetricNames
 {
     private static readonly Dictionary<string, string> PortugueseMetrics = new()
     {
+        ["auto:done:areas"] = "Zonas concluídas",
+        ["auto:found:minigames"] = "Minijogos descobertos",
+        ["auto:found:benches"] = "Bancos encontrados",
+        ["auto:found:potions"] = "Poções encontradas",
+        ["auto:found:shrines"] = "Santuários encontrados",
+        ["auto:found:statues"] = "Estátuas encontradas",
+        ["auto:found:murals"] = "Murais encontrados",
+        ["auto:found:puzzles"] = "Puzzles descobertos",
+        ["auto:found:stations"] = "Estações descobertas",
+        ["auto:done:minigames"] = "Minijogos jogados",
+        ["auto:done:benches"] = "Bancos usados",
+        ["auto:done:potions"] = "Poções usadas",
+        ["auto:done:shrines"] = "Santuários concluídos",
+        ["auto:done:statues"] = "Estátuas concluídas",
+        ["auto:done:murals"] = "Murais concluídos",
+        ["auto:done:puzzles"] = "Puzzles resolvidos",
+        ["auto:done:stations"] = "Estações concluídas",
+        ["chapters-passed"] = "Capítulos passados",
         ["hours"] = "Horas jogadas",
         ["games"] = "Jogos jogados",
         ["totalHours"] = "Horas em todos os jogos",
@@ -114,6 +132,24 @@ internal static class MetricNames
 
     private static readonly Dictionary<string, string> EnglishMetrics = new()
     {
+        ["auto:done:areas"] = "Areas completed",
+        ["auto:found:minigames"] = "Minigames found",
+        ["auto:found:benches"] = "Benches found",
+        ["auto:found:potions"] = "Potions found",
+        ["auto:found:shrines"] = "Shrines found",
+        ["auto:found:statues"] = "Statues found",
+        ["auto:found:murals"] = "Murals found",
+        ["auto:found:puzzles"] = "Puzzles discovered",
+        ["auto:found:stations"] = "Stations discovered",
+        ["auto:done:minigames"] = "Minigames played",
+        ["auto:done:benches"] = "Benches used",
+        ["auto:done:potions"] = "Potions used",
+        ["auto:done:shrines"] = "Shrines completed",
+        ["auto:done:statues"] = "Statues completed",
+        ["auto:done:murals"] = "Murals completed",
+        ["auto:done:puzzles"] = "Puzzles solved",
+        ["auto:done:stations"] = "Stations completed",
+        ["chapters-passed"] = "Chapters passed",
         ["hours"] = "Hours played",
         ["games"] = "Games played",
         ["totalHours"] = "Hours in all games",
@@ -432,10 +468,11 @@ internal static class MetricNames
         ["auto"] = "automatic reading",
     };
 
-    /// <summary>A metric that the app does not know yet still shows, with its own key.</summary>
+    /// <summary>A metric that the app does not know yet shows with a general name, never with its key.</summary>
     public static string Of(string metric, Language language)
     {
         var isPortuguese = language == Language.Portuguese;
+        var other = isPortuguese ? "Outra medida" : "Other measure";
         if ((isPortuguese ? PortugueseMetrics : EnglishMetrics).TryGetValue(metric, out var name))
         {
             return name;
@@ -445,7 +482,7 @@ internal static class MetricNames
         if (parts.Length is not (2 or 3) || parts[0] != "auto"
             || !(isPortuguese ? PortugueseCounters : EnglishCounters).TryGetValue(parts[1], out var counter))
         {
-            return metric;
+            return other;
         }
 
         if (parts.Length == 2)
@@ -453,7 +490,7 @@ internal static class MetricNames
             return counter;
         }
 
-        return (isPortuguese ? PortugueseKinds : EnglishKinds).TryGetValue(parts[2], out var kind) ? $"{counter} ({kind})" : metric;
+        return (isPortuguese ? PortugueseKinds : EnglishKinds).TryGetValue(parts[2], out var kind) ? $"{counter} ({kind})" : other;
     }
 
     public static string Reader(string reader, Language language) =>

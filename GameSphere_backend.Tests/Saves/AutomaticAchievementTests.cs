@@ -166,7 +166,7 @@ public sealed class AutomaticAchievementTests : UserAccountTestBase, IClassFixtu
         Assert.Subset(Definitions(after).ToHashSet(), Definitions(before).ToHashSet());
         Assert.Subset(Done(after), Done(before));
         Assert.Contains(("auto:level", 10L), Done(after));
-        Assert.Equal(7, await saves.Select(save => save.ReadRevision).SingleAsync(Token));
+        Assert.Equal(8, await saves.Select(save => save.ReadRevision).SingleAsync(Token));
 
         static HashSet<(string, long)> Done(IEnumerable<JsonElement> items) =>
             Definitions(items.Where(item => item.GetProperty("state").GetString() == "done")).ToHashSet();
@@ -201,7 +201,7 @@ public sealed class AutomaticAchievementTests : UserAccountTestBase, IClassFixtu
         Assert.Subset(
             Definitions(after.Where(item => item.GetProperty("state").GetString() == "done")).ToHashSet(),
             Definitions(before.Where(item => item.GetProperty("state").GetString() == "done")).ToHashSet());
-        Assert.Equal(7, await saves.Select(save => save.ReadRevision).SingleAsync(Token));
+        Assert.Equal(8, await saves.Select(save => save.ReadRevision).SingleAsync(Token));
         // The class shares one database, and another test expects its save to be the only one.
         await saves.ExecuteDeleteAsync(Token);
     }

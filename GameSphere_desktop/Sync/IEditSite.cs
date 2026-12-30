@@ -28,7 +28,7 @@ public interface IEditSite
     Task RemoveGameAsync(int gameId, CancellationToken cancellationToken);
 
     Task<UploadedSave> SendSaveAsync(
-        int gameId, string fileName, byte[] content, IProgress<double>? progress, CancellationToken cancellationToken);
+        int gameId, string fileName, byte[] content, IProgress<double>? progress, CancellationToken cancellationToken, DateTimeOffset? modifiedAt = null);
 
     Task<IReadOnlyList<ServerSave>> SavesAsync(int gameId, CancellationToken cancellationToken);
 

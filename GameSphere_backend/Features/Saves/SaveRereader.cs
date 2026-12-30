@@ -51,7 +51,7 @@ public sealed class SaveRereader(
             return;
         }
 
-        var reading = await readers.ReadAsync(content, cancellationToken);
+        var (reading, unread) = await readers.ReadWithReasonAsync(content, cancellationToken);
         var revision = SaveReaderCatalog.RevisionOf(reading);
         await using var transaction = await context.LockUserAsync(userId, cancellationToken);
         // Without the key less is read than what may be stored, so the old reading stays until the key is there.
@@ -82,6 +82,7 @@ public sealed class SaveRereader(
 
         var updated = await context.SaveFiles.Where(save => save.Id == saveId).ExecuteUpdateAsync(set => set
             .SetProperty(save => save.ReaderId, reading == null ? null : reading.ReaderId)
+            .SetProperty(save => save.UnreadReason, reading == null ? unread ?? Readers.UnreadReason.Nothing : null)
             .SetProperty(save => save.ReadRevision, revision), cancellationToken);
         if (updated == 0)
         {
@@ -113,6 +114,6 @@ public sealed class SaveRereader(
             await achievements.LeaveUnknownGameAsync(entry, cancellationToken);
         }
 
-        await achievements.ApplyAsync(entry, reading, save.UploadedAt, cancellationToken);
+        await achievements.ApplyAsync(entry, reading, save, cancellationToken);
     }
 }

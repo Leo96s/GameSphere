@@ -105,7 +105,7 @@ public sealed class StubSteamHandler : HttpMessageHandler
             name = item.Name,
             displayName = $"{item.Name} {language}",
             hidden = item.IsHidden ? 1 : 0,
-            description = item.IsHidden ? null : $"About {item.Name} {language}",
+            description = item.IsHidden ? null : item.Description ?? $"About {item.Name} {language}",
             icon = address + IconOf(item.Name) + ".jpg",
             icongray = address + IconOf(item.Name, gray: true) + ".jpg",
         });
@@ -152,4 +152,4 @@ public sealed class StubSteamHandler : HttpMessageHandler
     private HttpResponseMessage Text(string content) => new(Status) { Content = new StringContent(content, Encoding.UTF8, "application/json") };
 }
 
-public sealed record StubAchievement(string Name, double? Percent, bool IsHidden = false);
+public sealed record StubAchievement(string Name, double? Percent, bool IsHidden = false, string? Description = null);

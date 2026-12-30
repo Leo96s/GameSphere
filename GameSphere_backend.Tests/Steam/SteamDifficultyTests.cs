@@ -137,13 +137,14 @@ public sealed partial class SteamTests
         var legendary = Jumps(9, 600_000, AchievementDifficulty.Legendary);
         context.AddRange(
             Jumps(8, 250_000, AchievementDifficulty.Epic),
-            legendary,
-            new SaveFile
-            {
-                LibraryEntryId = entryId, Version = 1, FileName = "stats.json", StorageKey = Guid.NewGuid(), UploadedAt = DateTime.UtcNow,
-                SizeBytes = 1, ReaderId = "minecraft", Metrics = [new SaveMetric { Key = "jumps", Value = 10_000_000 }],
-            });
+            legendary);
         await context.SaveChangesAsync(Token);
+        // By hand too: the old schema does not have the date of the file or why a save was not read.
+        var storageKey = Guid.NewGuid();
+        await context.Database.ExecuteSqlAsync(
+            $"""INSERT INTO "SaveFiles" ("LibraryEntryId", "Version", "FileName", "StorageKey", "SizeBytes", "UploadedAt", "ReaderId", "ReadRevision") VALUES ({entryId}, 1, 'stats.json', {storageKey}, 1, now(), 'minecraft', 0)""", Token);
+        await context.Database.ExecuteSqlAsync(
+            $"""INSERT INTO "SaveMetrics" ("SaveFileId", "Key", "Value") SELECT "Id", 'jumps', 10000000 FROM "SaveFiles" WHERE "StorageKey" = {storageKey}""", Token);
         // By hand too: the old schema does not say where an achievement came from.
         await context.Database.ExecuteSqlAsync(
             $"""INSERT INTO "EarnedAchievements" ("LibraryEntryId", "GameAchievementId", "EarnedAt") VALUES ({entryId}, {legendary.Id}, now())""", Token);

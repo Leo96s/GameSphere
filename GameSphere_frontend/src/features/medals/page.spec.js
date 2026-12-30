@@ -89,7 +89,7 @@ describe('página das medalhas com os níveis novos', () => {
     const html = await render(MedalsPage);
 
     expect(text(html)).toContain('brandNew');
-    expect(text(html)).toContain('brandNewCounter');
+    expect(text(html)).toContain('Other measure');
   });
 
   // A newer server, with a tier above the last one and its goal. The name of that tier is not checked.

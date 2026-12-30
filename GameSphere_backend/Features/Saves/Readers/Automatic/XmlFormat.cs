@@ -115,11 +115,18 @@ internal sealed class XmlFormat : ISaveFormat
         {
             AtTop = atTop,
             Refused = refused,
+            RefusesMarks = parent?.RefusesMarks == true || (!reader.IsEmptyElement && !tag.Contains('.') && StoryVocabulary.RefusesLevel(name ?? tag)),
             TagRefused = tagRefused,
             PairName = pairName,
         };
         foreach (var (attribute, value) in attributes)
         {
+            if (!tagRefused && parent?.RefusesMarks != true && !StoryVocabulary.RefusesLevel(tag) && value is "true" or "True")
+            {
+                // In a pair, the name of the thing is that of the pair.
+                numbers.Add(new NamedNumber(name, pairName is not null && attribute == "value" ? pairName : attribute, 0, atTop, IsTrue: true));
+            }
+
             if (SaveText.TryNumber(value, out var number))
             {
                 if (!refused)
@@ -157,6 +164,19 @@ internal sealed class XmlFormat : ISaveFormat
         if (isNumber && !refused && element.Name is not null)
         {
             numbers.Add(new NamedNumber(parent?.Name, element.Name, number, parent?.AtTop ?? true));
+        }
+
+        if (!refused && element.Name is { } named)
+        {
+            var atTop = parent?.AtTop ?? true;
+            if (text is "true" or "True" && parent?.RefusesMarks != true)
+            {
+                numbers.Add(new NamedNumber(parent?.Name, named, 0, atTop, IsTrue: true));
+            }
+            else if (atTop && StoryVocabulary.IsFurthestChapter(named))
+            {
+                numbers.Add(new NamedNumber(parent?.Name, named, 0, AtTop: true, Text: text));
+            }
         }
 
         if (parent is null || element.AttributeCount > 0 || element.IsRenamed)
@@ -206,6 +226,8 @@ internal sealed class XmlFormat : ISaveFormat
         public bool AtTop { get; init; }
 
         public bool Refused { get; init; }
+
+        public bool RefusesMarks { get; init; }
 
         public bool TagRefused { get; init; }
 

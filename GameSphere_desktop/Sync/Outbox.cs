@@ -28,6 +28,9 @@ public sealed record PendingSave(Guid Id, Guid Game, string FileName, string Cop
 
     /// <summary>It was sent and no answer came, so the server may have it.</summary>
     public bool MayHaveArrived { get; init; }
+
+    /// <summary>The date of the file on the disk. Null for what an older version of the app queued.</summary>
+    public DateTimeOffset? ModifiedAt { get; init; }
 }
 
 /// <summary>What one session, and the save after it, have won so far.</summary>
@@ -183,8 +186,9 @@ public sealed class Outbox
     /// </summary>
     /// <exception cref="IOException">The copy could not be written.</exception>
     public void QueueSave(
-        Guid game, string fileName, byte[] content, DateTimeOffset takenAt, Guid? session, string? lastHash, bool isHeld = false)
-        => QueueSave(game, fileName, WriteCopy(content), takenAt, session, lastHash, isHeld);
+        Guid game, string fileName, byte[] content, DateTimeOffset takenAt, Guid? session, string? lastHash, bool isHeld = false,
+        DateTimeOffset? modifiedAt = null)
+        => QueueSave(game, fileName, WriteCopy(content), takenAt, session, lastHash, isHeld, modifiedAt: modifiedAt);
 
     /// <summary>
     /// Writes a copy, which can be large, without keeping anyone waiting. It then goes to <see cref="QueueSave(Guid, string,
@@ -201,7 +205,7 @@ public sealed class Outbox
 
     public void QueueSave(
         Guid game, string fileName, SaveCopy copy, DateTimeOffset takenAt, Guid? session, string? lastHash, bool isHeld = false,
-        string? world = null)
+        string? world = null, DateTimeOffset? modifiedAt = null)
     {
         lock (_gate)
         {
@@ -223,6 +227,7 @@ public sealed class Outbox
                         Session = session,
                         IsHeld = isHeld,
                         World = world,
+                        ModifiedAt = modifiedAt,
                     });
                 }
             });

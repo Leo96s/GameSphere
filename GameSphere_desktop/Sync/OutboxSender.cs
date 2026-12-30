@@ -156,7 +156,7 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
         outbox.MarkTried(save.Id, true);
         try
         {
-            var answer = await api.UploadSaveAsync(gameId, name, content, cancellationToken);
+            var answer = await api.UploadSaveAsync(gameId, name, content, save.ModifiedAt, cancellationToken);
             Accepted(save, answer.Unlocked);
         }
         catch (ApiException exception) when (exception.NeverSent || exception.Kind is ApiFailure.Limited or ApiFailure.Rejected)

@@ -26,7 +26,7 @@ describe('achievements', () => {
 
   it('usa o nome do dado quando ainda não há texto', () => {
     expect(metricName('mined')).toBe('Blocks mined');
-    expect(metricName('brandNew')).toBe('brandNew');
+    expect(metricName('brandNew')).toBe('Other measure');
   });
 
   it('põe primeiro as ganhas, da mais recente para a mais antiga, e depois as que faltam, da mais comum para a mais rara', () => {
@@ -90,8 +90,8 @@ describe('achievements', () => {
     setLocale(locale);
     expect(metricName('auto:kills:boss')).toBe(bosses);
     expect(metricName('auto:missions')).toBe(missions);
-    expect(metricName('auto:brandNew:boss')).toBe('auto:brandNew:boss');
-    expect(metricName('auto:kills:brandNew')).toBe('auto:kills:brandNew');
+    expect(metricName('auto:brandNew:boss')).toBe(t('metrics.unknown'));
+    expect(metricName('auto:kills:brandNew')).toBe(t('metrics.unknown'));
     expect(t('readers.auto')).toBe(reader);
   });
 
@@ -144,7 +144,7 @@ describe('achievements', () => {
     expect(metricName('auto:level')).toBe(level);
     expect(metricName('auto:best:wave')).toBe(wave);
     expect(metricName('auto:set:weapons')).toBe(weapons);
-    expect(metricName('auto:set:brandNew')).toBe('auto:set:brandNew');
+    expect(metricName('auto:set:brandNew')).toBe(t('metrics.unknown'));
   });
 
   it.each([

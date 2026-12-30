@@ -16,6 +16,7 @@ import AddGamePage from '@/features/library/AddGamePage.vue';
 import GamePage from '@/features/library/GamePage.vue';
 import LibraryPage from '@/features/library/LibraryPage.vue';
 import MedalsPage from '@/features/medals/MedalsPage.vue';
+import UnreadSavesPage from '@/features/admin/UnreadSavesPage.vue';
 import { getCurrentRole, getCurrentUser } from '@/services/authService';
 
 const getToken = () => getCurrentUser();
@@ -71,6 +72,12 @@ export const routes = [
     path: '/privacy',
     name: 'privacy',
     component: PrivacyPage,
+  },
+  {
+    path: '/admin/unread-saves',
+    name: 'unreadSaves',
+    component: UnreadSavesPage,
+    meta: { requiresAuth: true, requiresAdmin: true },
   },
   {
     path: '/library',
