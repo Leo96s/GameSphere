@@ -291,6 +291,8 @@ public sealed partial class GameEditViewModel
         var title = _game!.Title;
         (_downloadAgain, _downloadError) = (null, null);
         RaiseAll();
+        // From the choice of the file until it is written.
+        using var working = _session.Busy.InWindow();
         if (await _desktop.SaveFileAsync(_texts[TextKey.KeepSaveTitle], SuggestedName(save.FileName)) is not { } path
             || gameId != GameId)
         {

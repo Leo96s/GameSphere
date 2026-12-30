@@ -30,6 +30,9 @@ public sealed class DialogViewModel(Func<string> title, Func<string> body, Func<
     /// <summary>Runs after an <see cref="Attempt"/> that was done, with the question already gone.</summary>
     public Func<Task>? Then { get; init; }
 
+    /// <summary>Runs when the person refuses, with the button or with Escape.</summary>
+    public Action? Cancelled { get; init; }
+
     public Func<string>? BusyText { get; init; }
 
     public Func<string>? RetryText { get; init; }

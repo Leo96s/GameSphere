@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.UpdateNoteView" x:DataType="vm:UpdateViewModel">
+  <!-- The note about the version of the app. Its buttons go below the text when the window is small. -->
+  <Border Classes="note">
+      <DockPanel HorizontalSpacing="12">
+        <Panel DockPanel.Dock="Left" VerticalAlignment="Top">
+          <c:Icon Classes="warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsNoteBad}" />
+          <c:Icon Classes="link" Data="{StaticResource IconInfo}" IsVisible="{Binding IsNoteInfo}" />
+          <c:Icon Classes="good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsNoteDone}" />
+        </Panel>
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding NoteText}" AutomationProperties.LiveSetting="{Binding NoteLive}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button Classes="sm primary" Content="{l:Text UpdateAction}" Command="{Binding UpdateCommand}" IsVisible="{Binding ShowsNoteUpdate}" />
+            <Button Classes="sm" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}"
+                    IsVisible="{Binding ShowsNoteRetry}" />
+            <Button Classes="sm ghost" Content="{l:Text UpdateLater}" Command="{Binding LaterCommand}" IsVisible="{Binding ShowsNoteLater}" />
+            <Button Classes="sm" Content="{l:Text Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding ShowsNoteCancel}"
+                    AutomationProperties.Name="{l:Text UpdateCancelName}" />
+            <Button Classes="sm" Content="{l:Text UpdateSeeChanges}" Command="{Binding SeeChangesCommand}" IsVisible="{Binding ShowsNoteDone}" />
+            <Button Classes="ghost sm only" c:Look.Icon="{StaticResource IconClose}" AutomationProperties.Name="{l:Text UpdateCloseNote}"
+                    Command="{Binding CloseDoneCommand}" IsVisible="{Binding ShowsNoteDone}" />
+          </WrapPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+</UserControl>

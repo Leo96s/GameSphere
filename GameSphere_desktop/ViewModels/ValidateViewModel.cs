@@ -78,6 +78,9 @@ public sealed class LooseRow : ObservableObject
         return _error is null;
     }
 
+    /// <summary>The person put another name, which only joining keeps.</summary>
+    internal bool IsRenamed => _name != Title;
+
     internal void Update(LocalGame game)
     {
         (Title, Path) = (game.Title, game.Path);

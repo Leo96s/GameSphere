@@ -1,9 +1,11 @@
 using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
+using GameSphere_desktop.Startup;
 using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tracking;
+using GameSphere_desktop.Updates;
 
 namespace GameSphere_desktop.ViewModels;
 
@@ -52,6 +54,15 @@ public sealed class AppParts
 
     /// <summary>What was last read of the account.</summary>
     public required LibraryCache Cache { get; init; }
+
+    /// <summary>The new versions of the app.</summary>
+    public required IUpdater Updater { get; init; }
+
+    /// <summary>Opening with the system.</summary>
+    public required IAutostart Autostart { get; init; }
+
+    /// <summary>What the app is opened with again after an update, besides the tray.</summary>
+    public IReadOnlyList<string> RestartArguments { get; init; } = [];
 
     public required TimeProvider Clock { get; init; }
 

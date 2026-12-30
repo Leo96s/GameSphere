@@ -24,6 +24,8 @@
       </Border>
 
       <StackPanel Spacing="16" VerticalAlignment="Center" MaxWidth="480">
+        <!-- A PC that is not linked has no other place where an update shows. -->
+        <v:UpdateNoteView DataContext="{Binding Updates}" IsVisible="{Binding $parent[v:LinkView].((vm:LinkViewModel)DataContext).Updates.HasNote}" />
         <Panel IsVisible="{Binding IsStart}">
           <v:LanguageView DataContext="{Binding Language}" />
         </Panel>

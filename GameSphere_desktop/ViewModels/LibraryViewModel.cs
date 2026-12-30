@@ -43,10 +43,17 @@ public sealed class LibraryViewModel : ObservableObject
     /// <param name="validate">Shows the folders that wait to be validated.</param>
     /// <param name="addGame">Shows the page to add a game by hand.</param>
     /// <param name="chooseSteamGame">Shows the Steam games, to choose the one of a game.</param>
+    /// <param name="updates">The version of the app, which shares the note at the top.</param>
     public LibraryViewModel(
         AppSession session, Texts texts, IDesktop desktop, Announcer announcer, DoubtsViewModel doubts, Action<DialogViewModel> ask,
-        Action validate, Action addGame, Action<int> chooseSteamGame, Action showPreferences)
+        Action validate, Action addGame, Action<int> chooseSteamGame, Action showPreferences, UpdateViewModel updates)
     {
+        Updates = updates;
+        updates.Changed += () =>
+        {
+            Raise(nameof(HasNote));
+            Raise(nameof(ShowsUpdateNote));
+        };
         (_session, _texts, _desktop, _announcer, Doubts, _ask, _validate) = (session, texts, desktop, announcer, doubts, ask, validate);
         Statuses =
         [
@@ -119,6 +126,11 @@ public sealed class LibraryViewModel : ObservableObject
     }
 
     public DoubtsViewModel Doubts { get; }
+
+    public UpdateViewModel Updates { get; }
+
+    /// <summary>The note at the top is about the version of the app.</summary>
+    public bool ShowsUpdateNote => TopNote?.Kind == NoteKind.Update;
 
     public AsyncCommand SearchCommand { get; }
 
@@ -365,11 +377,14 @@ public sealed class LibraryViewModel : ObservableObject
         {
             var background = _session.Background;
             var pending = background.Pending;
-            return HasFailure ? new(NoteKind.Failure, FailureText, TextKey.TryAgain)
+            var update = new Note(NoteKind.Update, string.Empty, TextKey.UpdateAction);
+            return Updates.HasUrgentNote ? update
+                : HasFailure ? new(NoteKind.Failure, FailureText, TextKey.TryAgain)
                 : background.Failure == ApiFailure.Offline && pending.Any(item => !item.IsHeld)
                     ? new(NoteKind.Offline, _texts[TextKey.NoteOffline], TextKey.TryAgain)
                 : pending.Any(item => item.IsHeld) ? new(NoteKind.Held, _texts[TextKey.NoteHeld], TextKey.Decide)
                 : background.IsPaused ? new(NoteKind.Paused, _texts[TextKey.NotePaused], TextKey.Resume)
+                : Updates.HasNews ? update
                 : AskCount > 0
                     ? new(NoteKind.Ask, AskNote, TextKey.Choose)
                 : HasToConfirm ? new(NoteKind.Confirm, Doubts.Title, TextKey.Confirm)
@@ -378,7 +393,7 @@ public sealed class LibraryViewModel : ObservableObject
         }
     }
 
-    public bool HasNote => TopNote is not null;
+    public bool HasNote => TopNote is { Kind: not NoteKind.Update };
 
     public string NoteText => TopNote?.Text ?? string.Empty;
 
@@ -875,6 +890,8 @@ public sealed class LibraryViewModel : ObservableObject
         Ask,
         Confirm,
         Searching,
+        /// <summary>Drawn apart, with its own buttons.</summary>
+        Update,
     }
 
     private sealed record Note(NoteKind Kind, string Text, TextKey Action);

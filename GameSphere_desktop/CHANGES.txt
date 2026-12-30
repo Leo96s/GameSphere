@@ -1,0 +1,8 @@
+[pt]
+A app instala-se sem precisar do .NET nem de administrador.
+Pode abrir quando ligas o PC, se quiseres.
+Diz quando há uma versão nova e atualiza-se quando carregares em Atualizar.
+[en]
+The app installs without needing .NET or an administrator.
+It can open when you turn on the PC, if you want.
+It tells you about new versions and updates when you press Update.

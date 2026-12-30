@@ -144,10 +144,10 @@ public sealed partial class TextsTests
     [GeneratedRegex(@"\{\d+[^}]*\}")]
     private static partial Regex Parameter();
 
-    // What is still to come: starting with the system, and detecting games by itself.
-    [GeneratedRegex(@"arranca|detet", RegexOptions.IgnoreCase)]
+    // What is still to come: detecting games by itself.
+    [GeneratedRegex(@"detet", RegexOptions.IgnoreCase)]
     private static partial Regex LaterInPortuguese();
 
-    [GeneratedRegex(@"start(s|up)? with|detect", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"detect", RegexOptions.IgnoreCase)]
     private static partial Regex LaterInEnglish();
 }

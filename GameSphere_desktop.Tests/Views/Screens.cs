@@ -174,6 +174,7 @@ internal static class Screens
         StoreScreens.AddTo(All);
         EditScreens.AddTo(All);
         CopyScreens.AddTo(All);
+        UpdateScreens.AddTo(All);
     }
 
     public static IEnumerable<string> Names => All.Keys;

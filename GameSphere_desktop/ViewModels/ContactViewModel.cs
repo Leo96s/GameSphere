@@ -156,6 +156,9 @@ public sealed class ContactViewModel : ObservableObject
 
     public int Limit => MaxLength;
 
+    /// <summary>A message written and not sent.</summary>
+    public bool HasUnsavedText => ShowsForm && _message.Trim().Length > 0;
+
     public bool IsOffline => _session.Library.Failure == ApiFailure.Offline;
 
     public bool IsTooLarge { get; private set; }

@@ -134,6 +134,10 @@ public sealed class AddGameViewModel : ObservableObject
         set => Set(ref _date, value ?? string.Empty);
     }
 
+    /// <summary>Something written in the form and not added.</summary>
+    public bool HasUnsavedText => !string.IsNullOrWhiteSpace(_query) || !string.IsNullOrWhiteSpace(_title)
+        || !string.IsNullOrWhiteSpace(_date);
+
     public IReadOnlyList<FilterOption> Statuses { get; }
 
     public FilterOption Status

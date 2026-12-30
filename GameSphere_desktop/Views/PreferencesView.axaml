@@ -69,6 +69,8 @@
             <TextBlock Classes="hint" Text="{l:Text NoticesOffHint}" IsVisible="{Binding NoticesOff}" />
           </StackPanel>
 
+          <v:StartupView DataContext="{Binding Startup}" />
+
           <v:CopySettingsView DataContext="{Binding Copies}" />
 
           <StackPanel Spacing="8">
@@ -136,6 +138,8 @@
             </Border>
             <TextBlock Classes="hint" Text="{l:Text AddressLocked}" />
           </StackPanel>
+
+          <v:VersionView DataContext="{Binding Updates}" />
 
           <StackPanel Spacing="8">
             <TextBlock Classes="h3" Text="{l:Text Unlink}" />
