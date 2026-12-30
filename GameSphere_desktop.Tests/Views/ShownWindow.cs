@@ -131,6 +131,8 @@ internal sealed class ShownWindow : IDisposable
         // Closing would only hide it, as for a person.
         Window.Hide();
         Window.DataContext = null;
+        // Hidden only, each window would keep its surfaces until the end of the run.
+        Window.PlatformImpl?.Dispose();
         Desk.Dispose();
         Texts.Shared.Language = Language.Portuguese;
     }

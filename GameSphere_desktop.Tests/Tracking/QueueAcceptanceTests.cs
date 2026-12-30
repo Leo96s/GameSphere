@@ -52,7 +52,9 @@ public sealed class QueueAcceptanceTests
     public async Task A_save_that_arrived_is_not_sent_again_when_the_check_fails_once(string failure)
     {
         using var desk = await BackgroundDesk.CreateAsync();
-        desk.Site = request => request.Method == HttpMethod.Post ? throw new IOException("The answer was lost.") : null;
+        // On a slow machine the clock of the test can reach the next try by itself, and that one has no connection either.
+        desk.Site = request => request.Method == HttpMethod.Post ? throw new IOException("The answer was lost.")
+            : request.Method == HttpMethod.Get ? Refused() : null;
         await PlayAndSaveAsync(desk, "progress");
         Assert.Single(desk.Uploads);
 
