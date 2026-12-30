@@ -12,7 +12,7 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- The only version of the app: the packages and the releases take it from here. -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <!-- The packages are self-contained, and the lock file has to cover both. -->
     <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <!-- Where new versions are looked for. Only changed when building, for rehearsals; never while running. -->

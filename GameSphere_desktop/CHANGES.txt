@@ -1,8 +1,8 @@
 [pt]
-A app instala-se sem precisar do .NET nem de administrador.
-Pode abrir quando ligas o PC, se quiseres.
-Diz quando há uma versão nova e atualiza-se quando carregares em Atualizar.
+Conquistas da Steam também em jogos que não estão na tua conta, com o registo que o jogo guarda no PC.
+Conquistas novas pelas coisas que fazes nos jogos de história e pelos capítulos que passas.
+Os saves seguem com a data do ficheiro, para um save antigo não contar como avanço.
 [en]
-The app installs without needing .NET or an administrator.
-It can open when you turn on the PC, if you want.
-It tells you about new versions and updates when you press Update.
+Steam achievements also in games that are not in your account, from the record the game keeps on the PC.
+New achievements for the things you do in story games and for the chapters you pass.
+Saves are sent with the date of the file, so that an old save does not count as progress.
