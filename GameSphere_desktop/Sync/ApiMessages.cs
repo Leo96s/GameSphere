@@ -27,6 +27,8 @@ public sealed record ImportedGame(int GameId, bool IsNew);
 /// <summary>An achievement that something sent has just won.</summary>
 public sealed record UnlockedAchievement(int Id, int Xp);
 
+public sealed record SteamRecordAnswer(IReadOnlyList<UnlockedAchievement> Earned, int Ignored);
+
 /// <summary>The hours of a game in the site.</summary>
 public sealed record SitePlayTime(int? Minutes);
 

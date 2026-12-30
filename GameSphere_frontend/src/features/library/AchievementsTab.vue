@@ -8,7 +8,7 @@ import { closestToDone, groupByMetric, orderSteam } from "./achievements"
 // A game can have thousands.
 const FIRST_SHOWN = 24
 
-const props = defineProps<{ items: Achievement[]; reader: string | null }>()
+const props = defineProps<{ items: Achievement[]; reader: string | null; outsideSteam?: boolean }>()
 
 const filter = ref("all")
 const filters = computed(() => ["all", "inProgress", "done", "locked"].map((value) => ({
@@ -55,6 +55,7 @@ const closest = computed(() => closestToDone(props.items))
         <h2 id="steam-achievements" class="text-xl font-extrabold">{{ t('game.steamTitle') }}</h2>
         <span class="text-sm font-semibold whitespace-nowrap">{{ formatNumber(steamDone) }} / {{ formatNumber(steam.length) }}</span>
       </div>
+      <p v-if="outsideSteam" class="text-sm text-muted-foreground">{{ t('game.outsideSteam') }}</p>
       <!-- Rows off the screen are not drawn, so that thousands of chips do not animate. -->
       <ul ref="steamList" class="grid grid-cols-1 gap-x-8 md:grid-cols-2 lg:grid-cols-3">
         <AchievementRow

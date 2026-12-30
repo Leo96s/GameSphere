@@ -10,6 +10,7 @@ using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Notices;
+using GameSphere_desktop.Records;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Startup;
 using GameSphere_desktop.Storage;
@@ -143,6 +144,7 @@ public partial class App : Application
             State = state,
             Outbox = outbox,
             Programs = new SystemPrograms(),
+            Records = RecordFolders.Current(),
             Heroic = new HeroicSession(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), clock, log),
             Epic = new EpicPlayTimeClient(HttpHandlers.ForEpic(), clock),
             SaveFolders = new SystemSaveFolders(places, () => state.Settings.Folders, UserFolders.Current(), log),

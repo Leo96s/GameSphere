@@ -1,5 +1,6 @@
 using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Records;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Startup;
 using GameSphere_desktop.Stores;
@@ -63,6 +64,9 @@ public sealed class AppParts
 
     /// <summary>What the app is opened with again after an update, besides the tray.</summary>
     public IReadOnlyList<string> RestartArguments { get; init; } = [];
+
+    /// <summary>Where the records of games are looked for. Nowhere when not said.</summary>
+    public RecordFolders Records { get; init; } = new(null, null, null);
 
     public required TimeProvider Clock { get; init; }
 

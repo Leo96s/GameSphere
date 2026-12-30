@@ -79,6 +79,8 @@ export default {
     steamShowAll: 'Show all',
     steamHidden: 'Hidden achievement',
     steamHiddenText: 'It is revealed when you earn it.',
+    detectedByApp: 'Detected by the app',
+    outsideSteam: 'This game is not in your Steam account. The app marks these achievements from the record the game keeps on your PC.',
     steamMissing: 'Not earned yet',
     steamReading: 'Steam achievements are read in the background. If the game has them, they show up here soon.',
     rarity: '{percent}% of players',

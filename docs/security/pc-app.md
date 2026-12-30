@@ -138,6 +138,17 @@ Fronteiras de confiança novas: o repositório no GitHub, de onde vem o código 
 | H5 | Arranque | E | A entrada de arranque abre outro programa, ou volta sozinha depois de desligada | Mitigar | Só na app instalada, desligada de origem, caminho citado, `TryExec` no Linux; o que o sistema desligou não é ligado; corre com os direitos da pessoa | Testes das entradas |
 | H6 | Desinstalação | D | Desinstalar apaga os dados da app | Mitigar | O pacote chama-se `GameSphereApp`, pasta diferente de `GameSphere`; a desinstalação apaga só a do pacote e retira o arranque | Teste dos nomes e prova no CI |
 
+### I. Conquistas pelo registo do jogo (30/12/2026)
+
+A app lê um ficheiro que o próprio jogo guarda e envia o número da Steam, os nomes internos e as datas.
+
+| Ameaça | Mitigação | Verificação |
+|---|---|---|
+| Conquistas inventadas: a prova é declarada pela app, e quem a imita ou edita o ficheiro dá-se conquistas | Risco aceite, igual ao do save editado: só afeta o próprio perfil. Tem de ser revisto antes dos perfis públicos | Só fichas da própria pessoa; só nomes da lista oficial; número confirmado pelo catálogo |
+| Ficheiro feito para atacar a app (grande, ligação, FIFO) | Limite de 1 MB, só sítios fixos com o número exato, ligações para fora do prefixo recusadas, leitura estrita | Testes de `Records` |
+| Caminhos ou conteúdo pessoais a sair do PC | Só saem número, nomes e datas; os registos da app só têm o tipo do erro; fica guardado só um hash do que foi enviado | Revisão do código |
+| Pedidos em massa ou enormes | 120 por minuto, corpo até 128 KB, 500 conquistas por pedido | Testes do servidor; o limite do corpo não é aplicado no servidor de teste |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |

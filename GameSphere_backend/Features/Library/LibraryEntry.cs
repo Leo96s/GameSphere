@@ -57,6 +57,15 @@ public sealed class LibraryEntry
     /// <summary>When the Steam achievements are read next. Null when there is nothing to read.</summary>
     public DateTime? SteamAchievementsDueAt { get; set; }
 
+    /// <summary>
+    /// If the game of <see cref="SteamAppId"/> is in the linked Steam account. Only the list of games read from the account
+    /// says it. Null while it is not known.
+    /// </summary>
+    public bool? IsInSteamAccount { get; set; }
+
+    /// <summary>The record that the game keeps on a PC already had an achievement of <see cref="SteamAppId"/>.</summary>
+    public bool HasSteamRecord { get; set; }
+
     /// <summary>The private review. The three fields are null together.</summary>
     public int? ReviewScore { get; set; }
 

@@ -8,6 +8,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using GameSphere_backend.Features.Steam;
 using GameSphere_backend.Tests.Catalog;
 using System.Threading.Tasks;
 using GameSphere_backend.Features.Achievements;
@@ -15,6 +16,7 @@ using GameSphere_backend.Models.BackendModels;
 using GameSphere_backend.Tests.Devices;
 using GameSphere_backend.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace GameSphere_backend.Tests.StoreHours;
@@ -28,6 +30,14 @@ public sealed class StoreHoursTests(PostgreSqlFixture database) : DeviceTestBase
     private readonly int _catalogId = Interlocked.Add(ref _lastCatalogId, 10);
 
     private DateTime Now => Clock.GetUtcNow().UtcDateTime;
+
+    // These tests set when a game is read next, and the background reader, which takes a game without looking at that
+    // again under a lock that a test holds, would write over it.
+    protected override void ConfigureServices(IServiceCollection services)
+    {
+        services.Remove(services.Single(service => service.ImplementationType == typeof(SteamAchievementsWorker)));
+        base.ConfigureServices(services);
+    }
 
     private void Wait(int minutes) => Clock.Advance(TimeSpan.FromMinutes(minutes));
 

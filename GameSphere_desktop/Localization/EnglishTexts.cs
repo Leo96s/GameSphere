@@ -377,6 +377,8 @@ internal static class EnglishTexts
         [TextKey.Hours] = "Hours",
         [TextKey.LastSave] = "Last save",
         [TextKey.NotReadYet] = "not read yet",
+        [TextKey.DetectedByApp] = "Detected by the app",
+        [TextKey.OutsideSteamAccount] = "This game is not in your Steam account. The app marks these achievements from the record the game keeps on your PC.",
         [TextKey.NoneYet] = "none",
         [TextKey.DaysAgo] = "{0} days ago",
         [TextKey.SignPlaying] = "Playing now",

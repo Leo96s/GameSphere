@@ -12,6 +12,8 @@ export type Achievement = {
   id: number; metric: string; tier: number; target: number; progress: number; xp: number
   difficulty: string; state: "locked" | "inProgress" | "done"; earnedAt: string | null
   steam?: SteamDetails | null
+  /** Who gave an earned official one. Not sent by an older server. */
+  source?: "steam" | "app" | null
 }
 /** Inside a group the name of the metric is already in the heading. */
 const props = defineProps<{ achievement: Achievement; named?: boolean }>()
@@ -43,6 +45,7 @@ const icon = computed(() => {
       </p>
       <p v-if="isSecret" class="text-sm">{{ t('game.steamHiddenText') }}</p>
       <p v-else-if="achievement.steam.description" class="text-sm">{{ achievement.steam.description[locale] }}</p>
+      <p v-if="achievement.source === 'app'" class="text-sm text-muted-foreground">{{ t('game.detectedByApp') }}</p>
       <p class="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
         <DifficultyChip :difficulty="achievement.difficulty" :xp="achievement.xp" />
         <span>{{ rarityText(achievement.steam.percent) }}</span>

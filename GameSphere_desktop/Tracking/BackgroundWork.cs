@@ -127,6 +127,15 @@ public sealed class BackgroundWork : IDisposable
     /// <summary>A game was closed, after its session was queued.</summary>
     public event Action<Guid>? Closed;
 
+    /// <summary>Each look, with the games that are open and the programs of now. Runs in the thread of the look.</summary>
+    public event Action<IReadOnlySet<Guid>, IReadOnlyList<RunningProgram>>? Looked;
+
+    /// <summary>A game was closed and nothing of its save is left to read.</summary>
+    public event Action? Finished;
+
+    /// <summary>Tells what was won outside a session, as what a session won is told.</summary>
+    public void Tell(SessionSummary summary) => _onUi(() => SessionSent?.Invoke(summary));
+
     public bool IsPaused => _isPaused;
 
     /// <summary>Ends when the files of the games that opened are noted.</summary>
@@ -274,7 +283,9 @@ public sealed class BackgroundWork : IDisposable
             return;
         }
 
-        var seen = OpenNow();
+        var programs = _programs.Current();
+        var seen = _recogniser.OpenGames(programs, _state.Games, _minecraftFolders);
+        Looked?.Invoke(seen, programs);
         WatchResult result;
         lock (_gate)
         {
@@ -764,6 +775,7 @@ public sealed class BackgroundWork : IDisposable
             if (readsSave)
             {
                 _ = _copies?.Retry();
+                _onUi(() => Finished?.Invoke());
             }
 
             return;
@@ -865,6 +877,7 @@ public sealed class BackgroundWork : IDisposable
                 _ = SendAsync();
                 TellReports();
                 _ = _copies?.Retry();
+                _onUi(() => Finished?.Invoke());
             }
 
             Interlocked.Decrement(ref _busy);

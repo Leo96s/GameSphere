@@ -34,6 +34,11 @@ namespace GameSphere_backend.Migrations
                     b.Property<DateTime>("EarnedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("FromApp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.HasKey("LibraryEntryId", "GameAchievementId");
 
                     b.HasIndex("GameAchievementId");
@@ -266,6 +271,12 @@ namespace GameSphere_backend.Migrations
                     b.PrimitiveCollection<List<string>>("Genres")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.Property<bool>("HasSteamRecord")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsInSteamAccount")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("LastSaveVersion")
                         .HasColumnType("integer");

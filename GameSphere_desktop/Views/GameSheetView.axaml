@@ -173,6 +173,7 @@
                           <TextBlock Classes="strong" Text="{Binding Name}" />
                         </DockPanel>
                         <TextBlock Classes="hint" Text="{Binding Task}" IsVisible="{Binding HasTask}" />
+                        <TextBlock Classes="hint" Text="{Binding Detected}" IsVisible="{Binding IsDetected}" />
                         <TextBlock Classes="hint" Text="{Binding Rarity}" IsVisible="{Binding HasRarity}" />
                         <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasProgress}">
                           <TextBlock DockPanel.Dock="Right" Classes="xs strong" Text="{Binding Progress}" />

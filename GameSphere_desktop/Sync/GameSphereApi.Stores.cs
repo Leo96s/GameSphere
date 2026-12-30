@@ -1,3 +1,5 @@
+using GameSphere_desktop.Records;
+
 namespace GameSphere_desktop.Sync;
 
 public sealed partial class GameSphereApi : IStoreSite
@@ -26,6 +28,11 @@ public sealed partial class GameSphereApi : IStoreSite
 
     public async Task RemoveEpicHoursAsync(CancellationToken cancellationToken) =>
         await SendAsync(HttpMethod.Delete, "/api/library/store-hours/epic", null, CurrentKey(), Repeat.Always, cancellationToken);
+
+    public Task<SteamRecordAnswer> SendSteamRecordAsync(
+        int gameId, int steamAppId, IReadOnlyList<RecordedAchievement> achievements, CancellationToken cancellationToken) =>
+        SendAsync<SteamRecordAnswer>(HttpMethod.Put, $"/api/library/{gameId}/steam-record", new { steamAppId, achievements },
+            CurrentKey(), Repeat.Always, answer => answer.Earned is not null, cancellationToken);
 
     private sealed record SteamSynced(int Updated);
 }

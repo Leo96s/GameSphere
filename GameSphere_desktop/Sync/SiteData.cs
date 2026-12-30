@@ -66,9 +66,10 @@ public sealed record SiteSteamAchievement(SiteText? Name, SiteText? Description,
 
 public sealed record SiteAchievement(
     int Id, string Metric, int Tier, long Target, AchievementDifficulty Difficulty, int Xp, long Progress, AchievementState State,
-    DateTimeOffset? EarnedAt, SiteSteamAchievement? Steam);
+    DateTimeOffset? EarnedAt, SiteSteamAchievement? Steam, string? Source = null);
 
-public sealed record SiteGameAchievements(int Total, int Completed, IReadOnlyList<SiteAchievement> Items);
+public sealed record SiteGameAchievements(
+    int Total, int Completed, IReadOnlyList<SiteAchievement> Items, bool IsOutsideSteamAccount = false);
 
 public sealed record SiteProgress(long Xp, int Level, long XpInLevel, long XpForNextLevel, int Completed);
 

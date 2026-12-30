@@ -79,6 +79,8 @@ export default {
     steamShowAll: 'Mostrar todas',
     steamHidden: 'Conquista escondida',
     steamHiddenText: 'Só se revela quando a ganhares.',
+    detectedByApp: 'Detetada pela app',
+    outsideSteam: 'Este jogo não está na tua conta Steam. A app marca estas conquistas com o registo que o jogo guarda no teu PC.',
     steamMissing: 'Por ganhar',
     steamReading: 'As conquistas da Steam são lidas em segundo plano. Se o jogo as tiver, aparecem aqui daqui a pouco.',
     rarity: '{percent}% dos jogadores',

@@ -40,8 +40,9 @@ public sealed partial class TextsTests
     [MemberData(nameof(Keys))]
     public void No_text_promises_what_comes_in_the_next_versions(TextKey key)
     {
-        // The name of a medal of the site, which counts the saves already read.
-        if (key == TextKey.MedalNameSaves)
+        // The name of a medal of the site, which counts the saves already read; and the approved words for an
+        // achievement that the app already detects.
+        if (key is TextKey.MedalNameSaves or TextKey.DetectedByApp)
         {
             return;
         }

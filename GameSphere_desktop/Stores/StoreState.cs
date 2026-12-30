@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace GameSphere_desktop.Stores;
 
 /// <summary>How the last reading of Steam by the site ended.</summary>
@@ -28,6 +30,9 @@ public sealed record SentHours(int GameId, string Store, int Minutes);
 /// <summary>A game brought from the Epic account that this PC may not have installed.</summary>
 public sealed record BroughtGame(string AppName, string Title, int GameId);
 
+/// <summary>What was sent of the record of a game since the app opened, only as a hash.</summary>
+public sealed record SentRecord(int GameId, int SteamAppId, string Hash);
+
 /// <summary>What is kept about the hours of the stores. All of it belongs to one account of the site.</summary>
 public sealed record StoreState
 {
@@ -53,6 +58,10 @@ public sealed record StoreState
 
     /// <summary>Games that the site no longer has, to which nothing is sent.</summary>
     public IReadOnlyList<int> Missing { get; init; } = [];
+
+    // Never on disk, so that each opening sends each record once.
+    [JsonIgnore]
+    public IReadOnlyList<SentRecord> Records { get; init; } = [];
 
     // A file edited by hand can have nulls where the types say there are none.
     internal bool IsWhole() =>

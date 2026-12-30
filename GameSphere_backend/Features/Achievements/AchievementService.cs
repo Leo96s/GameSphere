@@ -30,15 +30,15 @@ public sealed class AchievementService(
         var steamKey = await SteamAchievementSets.GamesWithSets(context).AnyAsync(found => found.Id == gameId, cancellationToken)
             ? SteamAchievementSets.KeyOf(entry.SteamAppId!.Value)
             : null;
+        var earned = await context.EarnedAchievements
+            .Where(candidate => candidate.LibraryEntryId == gameId)
+            .ToDictionaryAsync(candidate => candidate.GameAchievementId, cancellationToken);
         var achievements = await context.GameAchievements.AsNoTracking()
             .Where(achievement => (achievement.GameKey == key && achievement.Metric != HourLadder.Metric)
                 || (achievement.GameKey == hoursKey && achievement.Metric == HourLadder.Metric)
                 || (achievement.GameKey == steamKey && achievement.Metric == SteamAchievementSets.Metric))
             .OrderBy(achievement => achievement.Metric).ThenBy(achievement => achievement.Tier)
             .ToListAsync(cancellationToken);
-        var earned = await context.EarnedAchievements
-            .Where(candidate => candidate.LibraryEntryId == gameId)
-            .ToDictionaryAsync(candidate => candidate.GameAchievementId, candidate => candidate.EarnedAt, cancellationToken);
         var best = await MetricsOf(gameId, key)
             .GroupBy(metric => metric.Key)
             .Select(group => new { Metric = group.Key, Value = group.Max(metric => metric.Value) })
@@ -60,11 +60,17 @@ public sealed class AchievementService(
             .Select(achievement => AchievementDto.From(
                 achievement,
                 best.GetValueOrDefault(achievement.Metric),
-                earned.TryGetValue(achievement.Id, out var earnedAt) ? earnedAt : null,
+                earned.GetValueOrDefault(achievement.Id)?.EarnedAt,
                 steam.GetValueOrDefault(achievement.Id),
-                revealed.Contains(achievement.Id)))
+                revealed.Contains(achievement.Id),
+                earned.GetValueOrDefault(achievement.Id)?.FromApp ?? false))
             .ToList();
-        return FeatureResponse.Ok(new GameAchievementsDto(items.Count, items.Count(item => item.State == AchievementState.Done), items));
+        var isOutside = entry.HasSteamRecord && items.Any(item => item.Metric == SteamAchievementSets.Metric)
+            && !await SteamAchievementSets.SteamEarned(context).AnyAsync(found => found.LibraryEntryId == gameId, cancellationToken)
+            && (entry.IsInSteamAccount == false
+                || !await context.SteamAccounts.AnyAsync(account => account.UserId == userId, cancellationToken));
+        return FeatureResponse.Ok(new GameAchievementsDto(
+            items.Count, items.Count(item => item.State == AchievementState.Done), items, isOutside));
     }
 
     /// <summary>The last achievements in any game. Among those of the same save, the highest steps come first.</summary>
@@ -76,7 +82,7 @@ public sealed class AchievementService(
             .ThenByDescending(earned => earned.GameAchievement!.Tier)
             .ThenBy(earned => earned.GameAchievementId)
             .Take(RecentCount)
-            .Select(earned => new { earned.LibraryEntryId, earned.LibraryEntry!.Title, earned.GameAchievement, earned.EarnedAt })
+            .Select(earned => new { earned.LibraryEntryId, earned.LibraryEntry!.Title, earned.GameAchievement, earned.EarnedAt, earned.FromApp })
             .ToListAsync(cancellationToken);
         var steam = await SteamDetailsAsync(recent.Select(earned => earned.GameAchievement!), cancellationToken);
         return recent
@@ -84,7 +90,8 @@ public sealed class AchievementService(
                 earned.LibraryEntryId,
                 earned.Title,
                 AchievementDto.From(
-                    earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt, steam.GetValueOrDefault(earned.GameAchievement.Id))))
+                    earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt, steam.GetValueOrDefault(earned.GameAchievement.Id),
+                    fromApp: earned.FromApp)))
             .ToList();
     }
 

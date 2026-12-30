@@ -28,38 +28,13 @@ public sealed class StoreHoursService(
         int? confirmed = null;
         if (steamAppId is { } appId)
         {
-            var owned = await context.LibraryEntries.AsNoTracking()
-                .Where(found => found.Id == gameId && found.UserId == userId)
-                .Select(found => new { found.CatalogGameId })
-                .SingleOrDefaultAsync(cancellationToken);
-            if (owned is null)
+            var confirmation = await ConfirmAsync(userId, gameId, appId, cancellationToken);
+            if (!confirmation.Success)
             {
-                return FeatureResponse.Fail<PlayTimeDto>("NotFound", "game_not_found");
+                return FeatureResponse.Fail<PlayTimeDto>(confirmation.Type!, confirmation.Message!);
             }
 
-            // A site without a catalogue cannot say whose the number is, and that is not the same as another game.
-            if (!catalog.IsEnabled)
-            {
-                return FeatureResponse.Fail<PlayTimeDto>("Unavailable", "catalog_unavailable");
-            }
-
-            if (owned.CatalogGameId is null)
-            {
-                return Mismatch();
-            }
-
-            var found = await catalog.FindBySteamAsync([appId], cancellationToken);
-            if (!found.Success)
-            {
-                return FeatureResponse.Fail<PlayTimeDto>(found.Type!, found.Message!);
-            }
-
-            if (!found.Data!.TryGetValue(appId, out var details) || details.Id != owned.CatalogGameId)
-            {
-                return Mismatch();
-            }
-
-            confirmed = details.Id;
+            confirmed = confirmation.Data;
         }
 
         await using var transaction = await context.LockUserAsync(userId, cancellationToken);
@@ -86,6 +61,43 @@ public sealed class StoreHoursService(
         }
 
         return FeatureResponse.Ok(LibraryEntryDto.From(entry).PlayTime);
+    }
+
+    /// <summary>
+    /// Asks the catalogue if a Steam number is of the game of an entry of this user. The caller must not have a transaction.
+    /// </summary>
+    /// <returns>The catalogue game that was confirmed, which the caller compares again under its lock.</returns>
+    public async Task<ServiceResponse<int>> ConfirmAsync(int userId, int gameId, int appId, CancellationToken cancellationToken)
+    {
+        var owned = await context.LibraryEntries.AsNoTracking()
+            .Where(found => found.Id == gameId && found.UserId == userId)
+            .Select(found => new { found.CatalogGameId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (owned is null)
+        {
+            return FeatureResponse.Fail<int>("NotFound", "game_not_found");
+        }
+
+        // A site without a catalogue cannot say whose the number is, and that is not the same as another game.
+        if (!catalog.IsEnabled)
+        {
+            return FeatureResponse.Fail<int>("Unavailable", "catalog_unavailable");
+        }
+
+        if (owned.CatalogGameId is null)
+        {
+            return FeatureResponse.Fail<int>("BadRequest", "steam_app_mismatch");
+        }
+
+        var found = await catalog.FindBySteamAsync([appId], cancellationToken);
+        if (!found.Success)
+        {
+            return FeatureResponse.Fail<int>(found.Type!, found.Message!);
+        }
+
+        return found.Data!.TryGetValue(appId, out var details) && details.Id == owned.CatalogGameId
+            ? FeatureResponse.Ok(details.Id)
+            : FeatureResponse.Fail<int>("BadRequest", "steam_app_mismatch");
     }
 
     private static ServiceResponse<PlayTimeDto> Mismatch() =>
