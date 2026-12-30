@@ -996,9 +996,10 @@ public sealed class BackgroundWork : IDisposable
 
         byte[]? content;
         SaveFlaw flaw;
+        DateTimeOffset? modifiedAt = null;
         try
         {
-            content = SaveRules.Read(path, out flaw);
+            content = SaveRules.Read(path, out flaw, out modifiedAt);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -1046,7 +1047,7 @@ public sealed class BackgroundWork : IDisposable
             }
 
             _outbox.QueueSave(id, Path.GetFileName(path), copy, _clock.GetUtcNow(), before.Session, Game(id)!.SaveHash,
-                isHeld: generation != _generation);
+                isHeld: generation != _generation, modifiedAt: modifiedAt);
             _state.Update(id, found => found with
             {
                 SaveChoice = found.SaveChoice ?? new SaveChoice(SaveChoiceKind.File, path),
@@ -1141,6 +1142,7 @@ public sealed class BackgroundWork : IDisposable
             (cleared, generation) = (_cleared, _generation);
         }
 
+        DateTimeOffset? modifiedAt;
         SaveCopy copy;
         try
         {
@@ -1162,12 +1164,12 @@ public sealed class BackgroundWork : IDisposable
                 return (SaveAnswer.NotAllowed, SaveFlaw.Type);
             }
 
-            if (SaveRules.Read(path, out var flaw) is not { } read)
+            if (SaveRules.Read(path, out var flaw, out var readAt) is not { } read)
             {
                 return flaw == SaveFlaw.TooLarge && _copies is not null ? KeepBig(id, path) : (SaveAnswer.NotAllowed, flaw);
             }
 
-            content = read;
+            (content, modifiedAt) = (read, readAt);
             copy = _outbox.WriteCopy(content);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -1208,7 +1210,7 @@ public sealed class BackgroundWork : IDisposable
             else
             {
                 _outbox.QueueSave(id, Path.GetFileName(path), copy, _clock.GetUtcNow(), null, game.SaveHash,
-                    isHeld: _link is null || generation != _generation);
+                    isHeld: _link is null || generation != _generation, modifiedAt: modifiedAt);
             }
         }
 

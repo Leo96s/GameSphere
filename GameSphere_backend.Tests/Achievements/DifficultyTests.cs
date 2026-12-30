@@ -95,7 +95,12 @@ public sealed class DifficultyTests : UserAccountTestBase, IClassFixture<Postgre
             var highest = ladder.Steps.Select(step => step.Difficulty).ToList();
             // The counters of the automatic reader have no known maximum either.
             // Of the automatic reader, the level and the best marks but the score end in legendary, and collections in hard.
-            if (metric.StartsWith("auto:set:", StringComparison.Ordinal))
+            // Things found or done, one by one, have a known end.
+            if (metric.StartsWith("auto:found:", StringComparison.Ordinal) || metric.StartsWith("auto:done:", StringComparison.Ordinal))
+            {
+                Assert.True(highest[^1] == AchievementDifficulty.Epic, metric);
+            }
+            else if (metric.StartsWith("auto:set:", StringComparison.Ordinal))
             {
                 Assert.True(highest[^1] == AchievementDifficulty.Hard, metric);
             }

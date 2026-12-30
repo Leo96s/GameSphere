@@ -45,6 +45,8 @@ public static partial class CounterVocabulary
     /// <summary>The most save measures that a game without its own reader has.</summary>
     public const int MaxPerGame = 40;
 
+    internal const string ChaptersKey = "auto:chapters";
+
     private const string Prefix = "auto:";
     internal const int MaxNameLength = 64;
     private const string Done = "completed finished cleared done";
@@ -215,7 +217,7 @@ public static partial class CounterVocabulary
     public static readonly IReadOnlyList<string> Keys =
     [
         SaveMetricKeys.Completion, RecordVocabulary.LevelKey, .. RecordVocabulary.MarkKeys,
-        .. Measured.Select(measure => measure.Key), .. RecordVocabulary.CollectionKeys,
+        .. Measured.Select(measure => measure.Key), .. StoryVocabulary.Keys, .. RecordVocabulary.CollectionKeys,
     ];
 
     private static readonly Dictionary<string, int> Order = Keys.Select((key, index) => (key, index)).ToDictionary(pair => pair.key, pair => pair.index);
@@ -251,7 +253,7 @@ public static partial class CounterVocabulary
     /// </summary>
     internal static Measurement? Measure(NamedNumber number)
     {
-        var (parent, name, value, atTop, isList) = number;
+        var (parent, name, value, atTop, isList, _, _) = number;
         // Before anything else looks at it: many numbers can share one very long name.
         if (name.Length > MaxNameLength)
         {

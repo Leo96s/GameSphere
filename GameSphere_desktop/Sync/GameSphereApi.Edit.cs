@@ -40,8 +40,9 @@ public sealed partial class GameSphereApi : IEditSite
         RemoveAsync($"/api/library/{gameId}", "game_not_found", cancellationToken);
 
     public Task<UploadedSave> SendSaveAsync(
-        int gameId, string fileName, byte[] content, IProgress<double>? progress, CancellationToken cancellationToken) =>
-        UploadSaveAsync(gameId, fileName, content, progress, cancellationToken);
+        int gameId, string fileName, byte[] content, IProgress<double>? progress, CancellationToken cancellationToken,
+        DateTimeOffset? modifiedAt = null) =>
+        PostSaveAsync(gameId, fileName, content, modifiedAt, progress, cancellationToken);
 
     public async Task<byte[]> SaveContentAsync(int gameId, int saveId, CancellationToken cancellationToken) =>
         await SendAsync(HttpMethod.Get, $"/api/library/{gameId}/saves/{saveId}/content", Json(null), UploadTimeLimit, CurrentKey(),

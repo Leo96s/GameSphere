@@ -144,6 +144,13 @@ public static class MetricLadders
             ladders.Add(key, collection);
         }
 
+        // Things found or done, one by one.
+        var marks = new MetricLadder([2, 5, 10], [15, 25], [40, 60], [100]) { FixedTargets = true };
+        foreach (var key in StoryVocabulary.Keys)
+        {
+            ladders.Add(key, marks);
+        }
+
         return ladders;
     }
 }

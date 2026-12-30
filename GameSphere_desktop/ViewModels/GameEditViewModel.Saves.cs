@@ -150,7 +150,7 @@ public sealed partial class GameEditViewModel
 
         var (gameId, title, work) = (GameId, _game!.Title, Current);
         (work.File, _sendError) = (path, null);
-        var (content, flaw) = await Task.Run(() => Read(path));
+        var (content, flaw, modifiedAt) = await Task.Run(() => Read(path));
         if (content is null)
         {
             var why = flaw == SaveFlaw.Empty ? TextKey.FileEmpty : GameDetailViewModel.Why(flaw);
@@ -190,7 +190,7 @@ public sealed partial class GameEditViewModel
         else if (earlier?.Known is not { } known || !IsNewIn(listed!, known))
         {
             var outcome = await _session.Changes.RunAsync(
-                gameId, (site, token) => site.SendSaveAsync(gameId, name, content, progress, token));
+                gameId, (site, token) => site.SendSaveAsync(gameId, name, content, progress, token, modifiedAt));
             if (outcome is null)
             {
                 work.Sending = null;
@@ -261,22 +261,22 @@ public sealed partial class GameEditViewModel
         }
     }
 
-    private static (byte[]? Content, SaveFlaw Flaw) Read(string path)
+    private static (byte[]? Content, SaveFlaw Flaw, DateTimeOffset? ModifiedAt) Read(string path)
     {
         try
         {
             var flaw = SaveRules.Check(path);
             if (flaw != SaveFlaw.None)
             {
-                return (null, flaw);
+                return (null, flaw, null);
             }
 
-            var content = SaveRules.Read(path, out flaw);
-            return (content, flaw);
+            var content = SaveRules.Read(path, out flaw, out var modifiedAt);
+            return (content, flaw, modifiedAt);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return (null, SaveFlaw.Unreadable);
+            return (null, SaveFlaw.Unreadable, null);
         }
     }
 

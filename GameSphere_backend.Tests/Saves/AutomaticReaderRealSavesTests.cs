@@ -640,7 +640,7 @@ public sealed class AutomaticReaderRealSavesTests
     [Fact]
     public void Reading_of_saves_is_redone()
     {
-        Assert.Equal(7, SaveReaderCatalog.Revision);
+        Assert.Equal(8, SaveReaderCatalog.Revision);
     }
 
     private const string Loose = "{stats:{kills:120,},level:5}";

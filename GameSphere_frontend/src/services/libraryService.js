@@ -79,9 +79,10 @@ export const chooseHours = async (gameId, source) =>
 export const searchCatalog = async (title, signal) =>
   (await api.get('/catalog/games', { params: { title }, signal, timeout: CATALOG_TIMEOUT })).data;
 
-const sendFile = async (url, file, { signal, onProgress, method = 'post' } = {}) => {
+const sendFile = async (url, file, { signal, onProgress, method = 'post', fields = {} } = {}) => {
   const body = new FormData();
   body.append('file', file);
+  Object.entries(fields).forEach(([name, value]) => body.append(name, value));
   const response = await api[method](url, body, {
     signal,
     timeout: UPLOAD_TIMEOUT,
@@ -93,7 +94,15 @@ const sendFile = async (url, file, { signal, onProgress, method = 'post' } = {})
 /** Reads a save without storing it, to find out which game it is from. */
 export const identifySave = (file, options) => sendFile('/library/identify-save', file, options);
 
-export const uploadSave = (gameId, file, options) => sendFile(`/library/${gameId}/saves`, file, options);
+/** With the date of the file, which proves what came after what. */
+export const uploadSave = (gameId, file, options) => sendFile(`/library/${gameId}/saves`, file,
+  { ...options, fields: file.lastModified ? { modifiedAt: new Date(file.lastModified).toISOString() } : {} });
+
+export const getUnreadSaves = async (page, signal) =>
+  (await api.get('/admin/unread-saves', { params: { page }, signal, timeout: LIBRARY_TIMEOUT })).data;
+
+export const markUnreadSeen = (id, reason) =>
+  api.post('/admin/unread-saves/seen', { id, reason }, { timeout: LIBRARY_TIMEOUT });
 
 export const importHours = (gameId, file) => sendFile(`/library/${gameId}/hours/import`, file);
 

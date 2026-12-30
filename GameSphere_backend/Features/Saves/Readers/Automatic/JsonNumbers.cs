@@ -74,6 +74,18 @@ internal static class JsonNumbers
                     var isIdentity = priority >= 0 && level.Above?.IsCollection == true;
                     var text = level.IsCollection ? TextOrNull(ref reader) : isPairName || isIdentity ? reader.GetString() : null;
                     Add(level, replaced, Kind.Text, text);
+                    if (key is not null && !level.Refused)
+                    {
+                        if (!level.RefusesMarks && !reader.ValueIsEscaped && (reader.ValueSpan.SequenceEqual("true"u8) || reader.ValueSpan.SequenceEqual("True"u8)))
+                        {
+                            numbers.Add(new NamedNumber(level.Name, key, 0, level.AtTop, IsTrue: true));
+                        }
+                        else if (level.AtTop && StoryVocabulary.IsFurthestChapter(key!) && TextOrNull(ref reader) is { } chapter)
+                        {
+                            numbers.Add(new NamedNumber(level.Name, key, 0, AtTop: true, Text: chapter));
+                        }
+                    }
+
                     if (key is null)
                     {
                         break;
@@ -107,6 +119,11 @@ internal static class JsonNumbers
                     break;
                 case JsonTokenType.True or JsonTokenType.False:
                     Add(level, replaced, Kind.Boolean, reader.TokenType == JsonTokenType.True);
+                    if (key is not null && !level.Refused && !level.RefusesMarks && reader.TokenType == JsonTokenType.True)
+                    {
+                        numbers.Add(new NamedNumber(level.Name, key, 0, level.AtTop, IsTrue: true));
+                    }
+
                     break;
                 case JsonTokenType.Null:
                     Add(level, replaced, Kind.Other, null);
@@ -213,12 +230,14 @@ internal static class JsonNumbers
             if (replaced is not null)
             {
                 Refused = replaced.Refused;
+                RefusesMarks = replaced.RefusesMarks;
                 AtTop = !isList && replaced.AtTop;
                 isCollection = replaced.IsCollection;
             }
             else
             {
                 Refused = above?.Refused == true || (property is not null && CounterVocabulary.Refuses(property));
+                RefusesMarks = above?.RefusesMarks == true || (property is not null && StoryVocabulary.RefusesLevel(property));
                 AtTop = !isList && (above is null || (above.AtTop && property is not null && RecordVocabulary.IsContainer(property)));
                 isCollection = !Refused && property is not null && CounterVocabulary.Collection(property) is not null;
             }
@@ -245,6 +264,8 @@ internal static class JsonNumbers
         public bool IsCollection => _entries is not null;
 
         public bool Refused { get; }
+
+        public bool RefusesMarks { get; }
 
         /// <summary>Whether this and every level above only group data, so that a level here is that of the player.</summary>
         public bool AtTop { get; }

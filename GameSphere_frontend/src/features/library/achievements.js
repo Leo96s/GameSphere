@@ -4,12 +4,12 @@ import { formatNumber, hasText, t } from '@/i18n';
 const counterName = (metric) => {
   const [prefix, concept, kind] = metric.split(':');
   const keys = [`counters.${concept}`, ...(kind ? [`counterKinds.${kind}`] : [])];
-  if (prefix !== 'auto' || !keys.every(hasText)) return metric;
+  if (prefix !== 'auto' || !keys.every(hasText)) return t('metrics.unknown');
   const [name, qualifier] = keys.map((key) => t(key));
   return qualifier ? `${name} (${qualifier})` : name;
 };
 
-/** A metric that the interface does not know yet still shows, with its own key. */
+/** A metric that the interface does not know yet shows with a general name, never with its key. */
 export const metricName = (metric) => (hasText(`metrics.${metric}`) ? t(`metrics.${metric}`) : counterName(metric));
 
 export const groupByMetric = (items) => {

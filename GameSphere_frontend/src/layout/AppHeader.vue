@@ -16,6 +16,10 @@
           v-for="page in ['library', 'medals']" :key="page" :to="`/${page}`"
           class="flex min-h-11 items-center rounded-t-md px-2 font-semibold sm:px-3 hover:bg-muted aria-[current=page]:shadow-[inset_0_-4px_0_var(--primary)]"
         >{{ t(`nav.${page}`) }}</router-link>
+        <router-link
+          v-if="user.role === 1" to="/admin/unread-saves"
+          class="flex min-h-11 items-center rounded-t-md px-2 font-semibold sm:px-3 hover:bg-muted aria-[current=page]:shadow-[inset_0_-4px_0_var(--primary)]"
+        >{{ t('nav.unread') }}</router-link>
       </nav>
 
       <div class="ml-auto flex items-center gap-1 sm:gap-2">

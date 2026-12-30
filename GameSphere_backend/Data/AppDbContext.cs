@@ -25,6 +25,12 @@ public class AppDbContext : DbContext
 
     public DbSet<PlayTimeRecord> PlayTimeRecords { get; set; }
 
+    public DbSet<ChapterSighting> ChapterSightings { get; set; }
+
+    public DbSet<SteamRepeat> SteamRepeats { get; set; }
+
+    public DbSet<UnreadSeen> UnreadSeen { get; set; }
+
     public DbSet<SaveFile> SaveFiles { get; set; }
 
     public DbSet<SaveMetric> SaveMetrics { get; set; }

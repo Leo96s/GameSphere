@@ -13,7 +13,7 @@ namespace GameSphere_backend.Features.Steam;
 /// <summary>Links a Steam account and brings the hours of the games that are in the library.</summary>
 public sealed class SteamService(
     AppDbContext context, SteamClient client, SteamLogin login, LibraryService library, HourAchievements hourAchievements, IOptions<SteamOptions> options,
-    SteamAchievementsSignal achievements, TimeProvider clock, ILogger<SteamService> logger)
+    SteamAchievementsSignal achievements, TimeProvider clock, GameKeys gameKeys, ILogger<SteamService> logger)
 {
     /// <summary>How long the hours stay before they are read again on their own.</summary>
     private static readonly TimeSpan MaxAge = TimeSpan.FromHours(12);
@@ -113,6 +113,7 @@ public sealed class SteamService(
                     && earned.GameAchievement!.Metric == SteamAchievementSets.Metric && earned.GameAchievement.GameKey != key)
                 .ExecuteDeleteAsync(cancellationToken);
             await hourAchievements.SyncAsync(entry.Id, cancellationToken);
+            await SteamRepeats.RefreshEntriesAsync(context, gameKeys, [entry], cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             achievements.Raise();
             return FeatureResponse.Ok(LibraryEntryDto.From(entry));
@@ -186,6 +187,9 @@ public sealed class SteamService(
             account.SyncedAt = Now;
             await context.SaveChangesAsync(cancellationToken);
             await hourAchievements.SyncUserAsync(userId, cancellationToken);
+            var linked = await context.LibraryEntries.Where(entry => entry.UserId == userId && entry.SteamAppId != null)
+                .ToListAsync(cancellationToken);
+            await SteamRepeats.RefreshEntriesAsync(context, gameKeys, linked, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             if (marked)
             {

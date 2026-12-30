@@ -42,6 +42,15 @@ describe('libraryService', () => {
     expect(onProgress).toHaveBeenCalledWith(0.5);
   });
 
+  it('envia a data do ficheiro com o save', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} });
+    const file = new File(['x'], 'game.sav', { lastModified: Date.UTC(2020, 0, 2) });
+
+    await uploadSave(7, file);
+
+    expect(post.mock.calls[0][1].get('modifiedAt')).toBe('2020-01-02T00:00:00.000Z');
+  });
+
   it('junta a base da API só à imagem do próprio utilizador', () => {
     expect(coverSrc({ hasOwnCover: true, coverUrl: '/library/7/cover/abc' })).toBe(`${api.defaults.baseURL}/library/7/cover/abc`);
     expect(coverSrc({ hasOwnCover: false, coverUrl: 'https://images.example/a.jpg' })).toBe('https://images.example/a.jpg');

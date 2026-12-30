@@ -43,9 +43,10 @@ public sealed class SaveFilesController(SaveFileService saves) : FeatureControll
     [AllowDevice]
     [RequestSizeLimit(RequestLimit)]
     [EnableRateLimiting(SavesServiceCollectionExtensions.UploadRateLimit)]
-    public async Task<IActionResult> Upload(int gameId, IFormFile file, CancellationToken cancellationToken)
+    public async Task<IActionResult> Upload(
+        int gameId, IFormFile file, [FromForm] DateTimeOffset? modifiedAt, CancellationToken cancellationToken)
     {
-        var response = await saves.UploadAsync(CurrentUserId, gameId, file, cancellationToken);
+        var response = await saves.UploadAsync(CurrentUserId, gameId, file, modifiedAt, cancellationToken);
         return response.Success
             ? CreatedAtAction(nameof(Download), new { gameId, saveId = response.Data!.Id }, response.Data)
             : ToProblem(response);

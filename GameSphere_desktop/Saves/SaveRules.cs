@@ -150,8 +150,12 @@ public static class SaveRules
 
     /// <summary>The whole content, as it was at one moment. Null when <paramref name="flaw"/> says why not.</summary>
     /// <exception cref="IOException">It could not be read.</exception>
-    internal static byte[]? Read(string path, out SaveFlaw flaw)
+    internal static byte[]? Read(string path, out SaveFlaw flaw) => Read(path, out flaw, out _);
+
+    /// <param name="modifiedAt">The date of the file that was the same before and after the content was read.</param>
+    internal static byte[]? Read(string path, out SaveFlaw flaw, out DateTimeOffset? modifiedAt)
     {
+        modifiedAt = null;
         for (var repeats = 0; repeats <= MaxRepeats; repeats++)
         {
             // Looked at again each time, because a link can have taken its place.
@@ -185,6 +189,7 @@ public static class SaveRules
             if (after.Exists && after.Length == length && after.LastWriteTimeUtc == changed)
             {
                 flaw = IsRefused(content) ? SaveFlaw.Type : SaveFlaw.None;
+                modifiedAt = new DateTimeOffset(changed);
                 return flaw == SaveFlaw.None ? content : null;
             }
         }

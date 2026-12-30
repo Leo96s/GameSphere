@@ -23,6 +23,49 @@ namespace GameSphere_backend.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("GameSphere_backend.Features.Achievements.ChapterSighting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Chapter")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("LibraryEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Previous")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Totals")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Turn")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LibraryEntryId", "FileName", "Chapter")
+                        .IsUnique();
+
+                    b.ToTable("ChapterSightings");
+                });
+
             modelBuilder.Entity("GameSphere_backend.Features.Achievements.EarnedAchievement", b =>
                 {
                     b.Property<int>("LibraryEntryId")
@@ -414,6 +457,9 @@ namespace GameSphere_backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("FileModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -434,6 +480,10 @@ namespace GameSphere_backend.Migrations
 
                     b.Property<Guid>("StorageKey")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("UnreadReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("timestamp with time zone");
@@ -472,6 +522,22 @@ namespace GameSphere_backend.Migrations
                     b.HasKey("SaveFileId", "Key");
 
                     b.ToTable("SaveMetrics");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Saves.UnreadSeen", b =>
+                {
+                    b.Property<string>("Game")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Game");
+
+                    b.ToTable("UnreadSeen");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Steam.SteamAccount", b =>
@@ -562,6 +628,21 @@ namespace GameSphere_backend.Migrations
                     b.HasKey("AppId");
 
                     b.ToTable("SteamGames", (string)null);
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Steam.SteamRepeat", b =>
+                {
+                    b.Property<int>("AppId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GameAchievementId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("AppId", "GameAchievementId");
+
+                    b.HasIndex("GameAchievementId");
+
+                    b.ToTable("SteamRepeats");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Models.BackendModels.User", b =>
@@ -668,6 +749,17 @@ namespace GameSphere_backend.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Achievements.ChapterSighting", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Library.LibraryEntry", "LibraryEntry")
+                        .WithMany()
+                        .HasForeignKey("LibraryEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LibraryEntry");
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Achievements.EarnedAchievement", b =>
@@ -786,6 +878,15 @@ namespace GameSphere_backend.Migrations
                         .IsRequired();
 
                     b.Navigation("GameAchievement");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.Steam.SteamRepeat", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Achievements.GameAchievement", null)
+                        .WithMany()
+                        .HasForeignKey("GameAchievementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.Library.LibraryEntry", b =>

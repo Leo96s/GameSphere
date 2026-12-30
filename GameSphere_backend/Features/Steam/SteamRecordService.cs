@@ -13,7 +13,7 @@ namespace GameSphere_backend.Features.Steam;
 /// edited save is worth, and it only changes the profile of who sends it. Nothing goes to Steam and nothing is taken back.
 /// </summary>
 public sealed class SteamRecordService(
-    AppDbContext context, StoreHoursService storeHours, SteamAchievementSets sets, IOptions<SteamOptions> options, TimeProvider clock)
+    AppDbContext context, StoreHoursService storeHours, SteamAchievementSets sets, IOptions<SteamOptions> options, TimeProvider clock, GameKeys gameKeys)
 {
     public const string RateLimit = "steam-record";
     public const int RequestsPerMinute = 120;
@@ -101,6 +101,7 @@ public sealed class SteamRecordService(
 
         entry.HasSteamRecord |= official.Count > 0;
         await context.SaveChangesAsync(cancellationToken);
+        await SteamRepeats.RefreshEntriesAsync(context, gameKeys, [entry], cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return FeatureResponse.Ok(new SteamRecordDto(added, sent.Count - official.Count));
     }
