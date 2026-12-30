@@ -24,4 +24,13 @@ public interface IDesktop
     void HideWindow();
 
     void MinimiseWindow();
+
+    /// <summary>The person is not looking at the window: it is in the tray or minimised.</summary>
+    bool IsWindowHidden { get; }
+
+    /// <summary>Puts the window in front of the person.</summary>
+    void ShowWindow();
+
+    /// <summary>Closes the app as "Quit" in the tray does.</summary>
+    void Quit();
 }

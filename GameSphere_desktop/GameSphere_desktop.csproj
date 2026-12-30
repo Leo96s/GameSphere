@@ -11,10 +11,21 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The only version of the app: the packages and the releases take it from here. -->
+    <Version>0.1.0</Version>
+    <!-- The packages are self-contained, and the lock file has to cover both. -->
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+    <!-- Where new versions are looked for. Only changed when building, for rehearsals; never while running. -->
+    <UpdateSource Condition="'$(UpdateSource)' == ''">https://github.com/Leo96s/GameSphere</UpdateSource>
   </PropertyGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="UpdateSource" Value="$(UpdateSource)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <EmbeddedResource Include="CHANGES.txt" LogicalName="CHANGES.txt" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +34,7 @@
     <PackageReference Include="Avalonia.Themes.Simple" Version="12.2.2" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
 </Project>

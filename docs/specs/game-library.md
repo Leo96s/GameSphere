@@ -224,6 +224,19 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 166. No Linux, os saves de um jogo juntado à Steam são procurados também na pasta de Windows que o Proton lhe dá, em cada biblioteca da Steam, menos quando o programa é partilhado ou um lançador. No Windows não muda nada.
 167. A app envia ao GameSphere, por cada jogo da biblioteca juntado à Steam, o tempo contado e, só para o confirmar, o número da Steam. Nunca envia o número dado ao jogo juntado, o caminho do programa nem a conta.
 
+### Pacotes, arranque com o sistema e atualizações
+
+168. A app deve instalar-se em Windows e Linux (x64) sem .NET nem permissões de administrador. A versão é uma só e vê-se em Definições. Desinstalar em Windows nunca apaga os dados da app.
+169. Cada versão da app é um GitHub Release com a etiqueta `desktop-v<versão>`, marcado como pre-release, com os mesmos ficheiros que passaram a prova de instalação. Publica-se só a pedido, a partir da `dev` ou da `main`, e uma etiqueta que já exista faz falhar antes de publicar. Estas etiquetas não contam para as versões do site.
+170. A app deve procurar uma versão nova sempre que abre, sem atrasar a janela, e quando a pessoa o pede. Sem ligação ao abrir não mostra erro, só a data da última procura; pedida à mão, diz o erro. Só se atualiza para uma versão mais nova.
+171. Com uma versão nova, a app deve dizê-lo numa nota no topo, na bandeja e em Definições, com o que mudou quando a versão traz essas notas. Nunca descarrega nem instala sem a pessoa carregar em "Atualizar". "Mais tarde" esconde a nota até à próxima abertura. A nota de que há uma versão nova vem depois das de falta de ligação, de envios de uma ligação anterior e de pausa, e antes dos saves por escolher; as de descarregar, esperar e falhar, pedidas pela pessoa, passam à frente das outras. Um PC por ligar vê a mesma nota no ecrã de ligação.
+172. A descarga mostra o progresso e pode ser cancelada. Uma falha de rede, falta de espaço ou um ficheiro diferente do publicado deixa a app na versão atual, diz o que houve e deixa tentar outra vez.
+173. A app só deve reiniciar sem nenhum jogo aberto (confirmado nos processos, também em pausa ou sem ligação), sem um save por ler, uma cópia, um envio, uma procura, uma ligação à conta, uma troca de dados com o site, alterações a meio ou texto escrito por guardar (contacto, review, horas, juntar um jogo e nomes em Validar). Até lá diz porquê e deixa cancelar.
+174. Antes de fechar para atualizar, a app confirma que pode substituir o ficheiro. Volta a abrir com a mesma pasta de dados e na bandeja se a janela estava escondida. Depois de atualizar, diz uma vez a versão nova; se a instalação falhar, abre na versão atual e di-lo.
+175. Uma cópia não instalada mostra a versão, diz que não se atualiza sozinha e não procura.
+176. Abrir com o sistema vem desligado. A app pergunta uma vez, depois de ligar o PC à conta e da primeira procura de jogos, sem se sobrepor a outra caixa; "Agora não" e Esc contam como resposta. Muda-se em Definições, que mostram o que o sistema tem. O que foi desligado fora da app não volta a ser ligado sozinho.
+177. Aberta com o sistema, a app fica na bandeja sem mostrar a janela; sem bandeja, abre minimizada. Se já estiver aberta, não mostra a janela. Se o pacote mudar de sítio, a entrada é corrigida, e desinstalar em Windows retira-a. Só a app instalada, com a pasta de dados por omissão, abre com o sistema.
+
 ## Funções do site e da app
 
 | Função do site | Na app |
@@ -297,6 +310,7 @@ O site não tem um botão para exportar os dados; a cópia pede-se como diz a po
 
 ## Limites conhecidos
 
+- A app procura versões novas só nos 100 releases mais recentes do repositório.
 - Se a pasta da biblioteca do Modrinth for mudada de sítio, a app não a encontra, porque não lê a base de dados dele.
 - O site guarda as últimas 10 versões por jogo, partilhadas por todos os mundos. O progresso usa o melhor valor de cada medida entre as que existem.
 - A versão estável da Steam não conta o tempo dos jogos juntados por fora (só a beta o faz). Sem ela, ficam as horas contadas pela app.
@@ -358,3 +372,4 @@ O site não tem um botão para exportar os dados; a cópia pede-se como diz a po
 - 28/12/2026: aprovado pelo dono o PR da app com as funções do site (critérios 139 a 146, com ajustes aos critérios 90, 118, 120 e 125): mudar e remover jogos, saves, juntar jogos, Steam, contacto e PCs. Uma chave de PC passa a poder mudar e apagar a biblioteca e descarregar saves, com os limites do critério 142. Um jogo removido na app não volta a ser juntado sozinho; ligar ou desligar a Steam e desligar outros PCs só se faz no site. Uma mudança cuja resposta se perdeu é dita como não confirmada.
 - 28/12/2026: aprovados pelo dono os ecrãs e as regras do Minecraft e das cópias completas (critérios 147 a 158, com ajustes aos critérios 99 e 110 a 116): 3 cópias por mundo ou save e 10 GB, que se podem mudar; sem espaço apaga as mais antigas mas nunca a única; saves com mais de 50 MB ficam no PC e só as horas seguem; mudar a pasta não mexe nas cópias já feitas. O arranque com o sistema e os pacotes ficam para o PR seguinte.
 - 29/12/2026: aprovado pelo dono o PR dos jogos juntados à Steam por fora (critérios 159 a 167, com ajustes aos critérios 8, 90, 128 e 130): o jogo juntado à Steam que está na pasta de um jogo conhecido é o mesmo jogo, a app envia o tempo que a Steam contou e, no Linux, procura os saves na pasta do Proton.
+- 30/12/2026: aprovados pelo dono os ecrãs e o contrato dos pacotes, do arranque com o sistema e das atualizações por dentro (critérios 168 a 177). Assinar a app, macOS, arm64, lojas, notificações nativas do Windows, entrada no menu do Linux e atualizar sem a pessoa carregar ficam de fora.

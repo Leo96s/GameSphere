@@ -11,11 +11,16 @@ namespace GameSphere_desktop.Sync;
 /// <param name="CopiesFolder">Where the full copies go. Null is the folder <c>copies</c> of the app.</param>
 /// <param name="CopiesPerItem">How many copies of each world or save are kept.</param>
 /// <param name="CopiesMaxGb">The most space that all the copies can take.</param>
+/// <param name="AutostartAsked">The person already answered whether the app opens with the system.</param>
+/// <param name="KnownVersion">The last version of the app that the person was told about, or the first one.</param>
+/// <param name="UpdatingTo">The version being installed, to know at the next opening whether it was.</param>
+/// <param name="LastUpdateCheck">When a new version was last looked for and the answer came.</param>
 /// <param name="UsedCopyFolders">Folders chosen for the copies, also those left, so that their copies are found again.</param>
 public sealed record AppSettings(
     string? Language, [property: JsonConverter(typeof(ServerAddressConverter))] ServerAddress Address, IReadOnlyList<string> Folders,
     bool TrayNoticeShown = false, bool HasSearched = false, bool NoticesOff = false,
-    string? CopiesFolder = null, int CopiesPerItem = 3, int CopiesMaxGb = 10, IReadOnlyList<string>? UsedCopyFolders = null)
+    string? CopiesFolder = null, int CopiesPerItem = 3, int CopiesMaxGb = 10, IReadOnlyList<string>? UsedCopyFolders = null,
+    bool AutostartAsked = false, string? KnownVersion = null, string? UpdatingTo = null, DateTimeOffset? LastUpdateCheck = null)
 {
     public static AppSettings Default { get; } = new(null, ServerAddress.Default, []);
 }

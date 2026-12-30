@@ -256,9 +256,7 @@ public sealed partial class GameEditViewModel : ObservableObject
 
             if (!_isTimeTyped)
             {
-                var typed = game.PlayTime.Sources.FirstOrDefault(found => found.Source == SitePlayTimeSource.Manual)?.Minutes;
-                _hours = typed is { } total ? (total / 60).ToString(CultureInfo.InvariantCulture) : string.Empty;
-                _minutes = typed is { } rest ? (rest % 60).ToString(CultureInfo.InvariantCulture) : string.Empty;
+                (_hours, _minutes) = Written(game);
             }
         }
 
@@ -272,6 +270,35 @@ public sealed partial class GameEditViewModel : ObservableObject
         ShowSaves(snapshot, isSavesTab);
         RaiseAll();
     }
+
+    /// <summary>A review or hours written and not saved, on the page or kept as a draft of another game.</summary>
+    internal bool HasUnsavedText
+    {
+        get
+        {
+            if (_game is not null && ((_isReviewTyped && IsNewReview(_game, _review, _score))
+                || (_isTimeTyped && IsNewTime(_game, _hours, _minutes))))
+            {
+                return true;
+            }
+
+            var listed = _session.Library.Library?.Games ?? [];
+            return _works.Any(entry => entry.Key != GameId && listed.FirstOrDefault(game => game.Id == entry.Key) is { } game
+                && ((entry.Value.Review is { } review && IsNewReview(game, review.Text, review.Score))
+                    || (entry.Value.Time is { } time && IsNewTime(game, time.Hours, time.Minutes))));
+        }
+    }
+
+    private static bool IsNewReview(SiteGame game, string text, int? score) =>
+        text != (game.Review?.Text ?? string.Empty) || score != game.Review?.Score;
+
+    private static bool IsNewTime(SiteGame game, string hours, string minutes) => (hours, minutes) != Written(game);
+
+    // The hours written by hand, as the two boxes show them.
+    private static (string Hours, string Minutes) Written(SiteGame game) =>
+        game.PlayTime.Sources.FirstOrDefault(found => found.Source == SitePlayTimeSource.Manual)?.Minutes is { } total
+            ? ((total / 60).ToString(CultureInfo.InvariantCulture), (total % 60).ToString(CultureInfo.InvariantCulture))
+            : (string.Empty, string.Empty);
 
     /// <summary>The page is gone, with what was being typed.</summary>
     internal void Close() => Reset(0);

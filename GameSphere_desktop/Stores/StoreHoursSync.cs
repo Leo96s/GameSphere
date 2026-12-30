@@ -81,6 +81,7 @@ public sealed class StoreHoursSync
     private readonly HashSet<(int GameId, int SteamAppId, int Minutes)> _mismatched = [];
     // Sent to import when the site did not have them, with no sure answer yet: it may have added them.
     private readonly HashSet<string> _unanswered = [];
+    private readonly ViewModels.WorkInProgress _work;
     private bool _hasFailed;
     private CancellationToken _link = new(canceled: true);
     // One timer for the reading that waits for its time.
@@ -93,8 +94,9 @@ public sealed class StoreHoursSync
         Func<IStoreSite> site, HeroicSession heroic, EpicPlayTimeClient epic, SteamShortcutHours shortcuts, LocalState state,
         TimeProvider clock, IErrorLog log,
         Action<CancellationToken> refused, Func<IReadOnlyList<SiteGame>?> listed, Func<IReadOnlySet<Guid>> busyHere,
-        Action siteChanged, Action<Action> onUi)
+        Action siteChanged, Action<Action> onUi, ViewModels.WorkInProgress work)
     {
+        _work = work;
         (_site, _heroic, _epic, _shortcuts, _state, _clock, _log) = (site, heroic, epic, shortcuts, state, clock, log);
         (_refused, _listed, _busyHere, _siteChanged, _onUi) = (refused, listed, busyHere, siteChanged, onUi);
     }
@@ -171,6 +173,7 @@ public sealed class StoreHoursSync
     /// <summary>The person asked for Steam to be read now, so the time between readings does not count.</summary>
     public async Task<SteamReading> ReadSteamNowAsync()
     {
+        using var working = _work.Exchange();
         var link = _link;
         if (link.IsCancellationRequested)
         {
@@ -241,6 +244,7 @@ public sealed class StoreHoursSync
     /// <summary>Only after the person confirmed: from here on the session is read.</summary>
     public async Task<EpicLinkResult> LinkEpicAsync()
     {
+        using var working = _work.Exchange();
         var link = _link;
         if (link.IsCancellationRequested)
         {
@@ -273,6 +277,7 @@ public sealed class StoreHoursSync
     /// <returns>What stopped it, and then nothing changed. Null when it was done.</returns>
     public async Task<ApiFailure?> UnlinkEpicAsync()
     {
+        using var working = _work.Exchange();
         var link = _link;
         try
         {
@@ -391,6 +396,7 @@ public sealed class StoreHoursSync
     /// <summary>Adds the picked games to the library, without hours, and then sends their totals as the ones of Epic.</summary>
     public async Task<EpicBrought> BringAsync(IReadOnlyList<EpicPick> picks)
     {
+        using var working = _work.Exchange();
         var link = _link;
         var apps = new List<string>();
         var alreadyThere = new List<string>();

@@ -44,7 +44,7 @@ public sealed class EditTests
         desk.Main.Library.Sheet.Tab = tab;
     }
 
-    private static async Task<(TestDesk Desk, GameEditViewModel Edit)> OpenAsync(GameTab tab)
+    internal static async Task<(TestDesk Desk, GameEditViewModel Edit)> OpenAsync(GameTab tab)
     {
         var desk = await SiteScreens.SheetAsync("Hades", tab);
         return (desk, desk.Main.Library.Sheet.Edit);

@@ -1,0 +1,182 @@
+name: Desktop packages
+
+# Os pacotes da app para PC. Só publica quando é pedido à mão, na dev ou na main, depois de os dois passarem a prova.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publicar o GitHub Release desktop-v<versão>
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - ".github/workflows/desktop-packages.yml"
+      - ".config/dotnet-tools.json"
+      - "GameSphere_desktop/GameSphere_desktop.csproj"
+      - "GameSphere_desktop/packages.lock.json"
+      - "GameSphere_desktop/CHANGES.txt"
+      - "GameSphere_desktop/Program.cs"
+      - "GameSphere_desktop/Updates/**"
+      - "GameSphere_desktop/Startup/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-packages-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Nunca "GameSphere": desinstalar apaga %LocalAppData%\<id>, e os dados da app estão em %LocalAppData%\GameSphere.
+  PACK_ID: GameSphereApp
+
+jobs:
+  package:
+    name: Package (${{ matrix.runtime }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            runtime: linux-x64
+            main: GameSphere
+          - os: windows-latest
+            runtime: win-x64
+            main: GameSphere.exe
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore from the lock file
+        run: |
+          dotnet restore GameSphere_desktop/GameSphere_desktop.csproj --locked-mode
+          dotnet tool restore
+
+      - name: Publish self-contained
+        shell: bash
+        run: dotnet publish GameSphere_desktop/GameSphere_desktop.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained --no-restore --output publish
+
+      # O vpk precisa do mksquashfs para fazer o AppImage.
+      - name: Set up the Linux tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools xvfb libfuse2t64 libice6 libsm6 libfontconfig1
+
+      - name: Pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(dotnet msbuild GameSphere_desktop/GameSphere_desktop.csproj -getProperty:Version)"
+          dotnet tool run vpk -- pack --packId "$PACK_ID" --packTitle GameSphere --packAuthors GameSphere \
+            --packVersion "$version" --packDir publish --mainExe ${{ matrix.main }} --runtime ${{ matrix.runtime }} \
+            --releaseNotes GameSphere_desktop/CHANGES.txt --icon GameSphere_desktop/Assets/${{ runner.os == 'Windows' && 'icon.ico' || 'icon.png' }} \
+            --delta None --outputDir packages
+
+      # A prova corre com o pacote tal como sai, sem .NET à vista.
+      - name: Prove the Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          $env:DOTNET_ROOT = "$env:RUNNER_TEMP\no-dotnet"
+          $env:DOTNET_MULTILEVEL_LOOKUP = '0'
+          if (Get-Command dotnet -ErrorAction SilentlyContinue) { throw '.NET is still on the PATH.' }
+
+          $data = "$env:LOCALAPPDATA\GameSphere"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content "$data\sample.txt" 'sample data'
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $root = "$env:LOCALAPPDATA\$env:PACK_ID"
+
+          $setup = Get-ChildItem packages\*Setup.exe | Select-Object -First 1
+          # Sem -Wait, que esperaria também por tudo o que o instalador deixar aberto.
+          $install = Start-Process $setup.FullName -ArgumentList '--silent' -PassThru
+          if (-not $install.WaitForExit(180000)) { throw 'The installation did not end.' }
+          if (-not (Test-Path "$root\GameSphere.exe")) { throw 'The app was not installed.' }
+          Get-Process GameSphere -ErrorAction SilentlyContinue | Stop-Process -Force
+
+          $app = Start-Process "$root\current\GameSphere.exe" -ArgumentList '--data', "$env:RUNNER_TEMP\trial" -PassThru
+          Start-Sleep -Seconds 20
+          if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)." }
+          Stop-Process -Id $app.Id -Force
+          Start-Sleep -Seconds 5
+
+          # A entrada que a app escreve: desinstalar tem de a retirar.
+          New-ItemProperty -Path $run -Name GameSphere -PropertyType String -Value "`"$root\GameSphere.exe`" --background" -Force | Out-Null
+
+          $uninstall = Start-Process "$root\Update.exe" -ArgumentList '--silent', 'uninstall' -PassThru
+          if (-not $uninstall.WaitForExit(180000)) { throw 'Uninstalling did not end.' }
+          Start-Sleep -Seconds 15
+          if (Test-Path "$root\current\GameSphere.exe") { throw 'The app is still installed.' }
+          if (Get-ItemProperty -Path $run -Name GameSphere -ErrorAction SilentlyContinue) { throw 'The autostart entry stayed.' }
+          if ((Get-Content "$data\sample.txt") -ne 'sample data') { throw 'The data of the app changed.' }
+
+      - name: Prove the Linux package
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A máquina traz o .NET instalado: sai do caminho antes da prova.
+          sudo rm -f /usr/bin/dotnet /usr/local/bin/dotnet
+          if [ -d /usr/share/dotnet ]; then sudo mv /usr/share/dotnet /usr/share/dotnet.off; fi
+          image="$(ls "$PWD"/packages/*.AppImage)"
+          chmod +x "$image"
+          trial="$(mktemp -d)"
+          # Sem .NET: nem no PATH nem por variáveis. Aberta ao fim de 20 segundos, o timeout devolve 124.
+          code=0
+          env -i HOME="$trial" PATH=/usr/bin:/bin DOTNET_ROOT="$trial/no-dotnet" \
+            xvfb-run -a timeout 20 "$image" --data "$trial/data" || code=$?
+          if [ "$code" != 124 ]; then echo "The app closed with code $code."; exit 1; fi
+          test -d "$trial/data"
+
+      - name: Keep the proven packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-${{ matrix.runtime }}
+          path: packages/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish the release
+    needs: package
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # Os mesmos ficheiros que passaram a prova, sem reconstruir.
+      - name: Take the proven packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: desktop-*
+          path: packages
+          merge-multiple: true
+
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(grep -oPm1 '(?<=<Version>)[^<]+' GameSphere_desktop/GameSphere_desktop.csproj)"
+          tag="desktop-v$version"
+          found="$(git ls-remote --tags origin "refs/tags/$tag")"
+          if [ -n "$found" ]; then
+            echo "The tag $tag already exists. Change <Version> before publishing."
+            exit 1
+          fi
+          gh release create "$tag" packages/* --target "$GITHUB_SHA" --prerelease \
+            --title "GameSphere para PC $version" --notes-file GameSphere_desktop/CHANGES.txt

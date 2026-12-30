@@ -20,6 +20,9 @@ public sealed class GameChanges(
 
     public bool IsBusy(int gameId) => _busy.Contains(gameId);
 
+    /// <summary>A change of some game is being saved.</summary>
+    public bool IsAnyBusy => _busy.Count > 0;
+
     /// <returns>
     /// Null when nothing is to be said: another change of the game runs, or the account left meanwhile.
     /// </returns>

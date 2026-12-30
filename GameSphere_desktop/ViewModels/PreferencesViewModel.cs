@@ -55,11 +55,14 @@ public sealed class PreferencesViewModel : ObservableObject
     /// <param name="chooseEpicGames">Shows the games of the Epic account.</param>
     /// <param name="steam">Shows the Steam account.</param>
     /// <param name="pcs">Shows the PCs linked to the account.</param>
+    /// <param name="updates">The version of the app.</param>
+    /// <param name="startup">Opening with the system.</param>
     public PreferencesViewModel(
         AppSession session, Texts texts, IDesktop desktop, Announcer announcer, Action<DialogViewModel> ask, Action unlinked,
-        Action validate, Action chooseEpicGames, Action steam, Action pcs)
+        Action validate, Action chooseEpicGames, Action steam, Action pcs, UpdateViewModel updates, StartupViewModel startup)
     {
         _validate = validate;
+        (Updates, Startup) = (updates, startup);
         (_session, _texts, _desktop, _announcer, _ask, _unlinked) = (session, texts, desktop, announcer, ask, unlinked);
         Language = new LanguageViewModel(session, texts);
         Copies = new CopySettingsViewModel(session, texts, desktop, announcer);
@@ -86,6 +89,10 @@ public sealed class PreferencesViewModel : ObservableObject
         texts.PropertyChanged += (_, _) => Refresh();
         Refresh();
     }
+
+    public UpdateViewModel Updates { get; }
+
+    public StartupViewModel Startup { get; }
 
     public LanguageViewModel Language { get; }
 

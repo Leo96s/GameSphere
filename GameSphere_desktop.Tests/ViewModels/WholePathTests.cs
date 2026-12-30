@@ -54,6 +54,8 @@ public sealed class WholePathTests
             GetIcon = (_, _) => Task.FromResult<string?>(null),
             ClearImages = () => true,
             Cache = new LibraryCache(data.Folder, log),
+            Updater = new FakeUpdater(),
+            Autostart = new FakeAutostart(),
             Clock = new ManualClock { SkipsWaits = false },
             Log = log,
             OnUi = action => dispatcher.Post(action),

@@ -11,14 +11,17 @@ using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Localization;
 using GameSphere_desktop.Notices;
 using GameSphere_desktop.Saves;
+using GameSphere_desktop.Startup;
 using GameSphere_desktop.Storage;
 using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tracking;
+using GameSphere_desktop.Updates;
 using GameSphere_desktop.ViewModels;
 using GameSphere_desktop.Views;
 using GameSphere_desktop.Views.Controls;
 using Tmds.DBus.Protocol;
+using Velopack.Locators;
 
 namespace GameSphere_desktop;
 
@@ -45,6 +48,7 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 _notices?.Dispose();
+                _main?.Updates.Dispose();
                 _session?.Dispose();
             };
             Dispatcher.UIThread.UnhandledException += (_, error) =>
@@ -119,7 +123,17 @@ public partial class App : Application
     {
         var clock = TimeProvider.System;
         var window = new MainWindow();
-        var system = new WindowDesktop(window);
+        // The same for "Quit" in the tray and for an update.
+        void Quit()
+        {
+            _session?.Dispose();
+            desktop.Shutdown();
+        }
+
+        var system = new WindowDesktop(window, Quit);
+        // Set when the app started, which only an installed copy has.
+        var locator = VelopackLocator.Current;
+        var updater = new VelopackUpdater(VelopackUpdater.SourceFor(VelopackUpdater.BuiltSource), locator, log);
         var keys = options.HasOwnFolder ? options.KeysOfFolder(folder, log) : KeyStores.Create(folder, log);
         var covers = new CoverCache(folder, HttpHandlers.ForCovers(), clock, log);
         var icons = new CoverCache(folder, HttpHandlers.ForCovers(), clock, log, "icons", "shared.akamai.steamstatic.com");
@@ -144,6 +158,9 @@ public partial class App : Application
             // Both, even when the first fails.
             ClearImages = () => covers.Clear() & icons.Clear(),
             Cache = new LibraryCache(folder, log),
+            Updater = updater,
+            Autostart = Autostarts.ForThisPc(updater.IsInstalled ? locator.RootAppDir : null, options.HasOwnFolder),
+            RestartArguments = options.RestartArguments,
             Clock = clock,
             Log = log,
             OnUi = OnUi,
@@ -160,14 +177,20 @@ public partial class App : Application
         _notices = NoticeBoard.Follow(_session, Texts.Shared, clock, notifier, log, OnUi);
         window.CloseRequested += async () => _main.CloseWindow(await DesktopFeatures.HasTrayAsync(log));
         window.Activated += (_, _) => _main.ComeBack();
-        AddTray(desktop, window, _main);
+        AddTray(window, _main, Quit);
         Instance?.Listen(() => OnUi(window.BringToFront), log);
-        window.Show();
+        if (!options.IsBackground)
+        {
+            window.Show();
+        }
+
         ReadingCells.IsStill = await DesktopFeatures.WantsLessMotionAsync(log);
-        await _main.StartAsync();
+        var hiding = options.IsBackground ? DesktopFeatures.StayInTrayAsync(window, log, clock) : Task.CompletedTask;
+        await _main.StartAsync(options.IsBackground);
+        await hiding;
     }
 
-    private void AddTray(IClassicDesktopStyleApplicationLifetime desktop, MainWindow window, MainViewModel main)
+    private void AddTray(MainWindow window, MainViewModel main, Action leave)
     {
         var open = new Command(window.BringToFront);
         var saves = new Command(() =>
@@ -175,10 +198,16 @@ public partial class App : Application
             window.BringToFront();
             main.ChooseSavesCommand.Execute(null);
         });
-        var quit = new Command(() =>
+        var quit = new Command(leave);
+        var update = new Command(() =>
         {
-            _session?.Dispose();
-            desktop.Shutdown();
+            window.BringToFront();
+            main.UpdateFromTrayCommand.Execute(null);
+        });
+        var seeUpdate = new Command(() =>
+        {
+            window.BringToFront();
+            main.ShowVersionCommand.Execute(null);
         });
         var menu = new NativeMenu();
         IReadOnlyList<TrayEntry> shown = [];
@@ -226,6 +255,8 @@ public partial class App : Application
                             TrayAction.Search => main.SearchCommand,
                             TrayAction.Site => main.OpenSiteCommand,
                             TrayAction.Pause => main.TogglePauseCommand,
+                            TrayAction.Update => update,
+                            TrayAction.SeeUpdate => seeUpdate,
                             _ => quit,
                         },
                     },

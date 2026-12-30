@@ -1,8 +1,8 @@
 # Modelação de ameaças: app para PC
 
 - Data: 23/12/2026
-- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 167
-- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3), os C da biblioteca na app (PR 4), os D das horas das lojas e saves do Heroic os E das funções do site na app (PR 5) os F do Minecraft e das cópias completas (PR 6) e os G dos jogos juntados à Steam por fora.
+- Especificação: [Biblioteca de jogos e conquistas](../specs/game-library.md), critérios 88 a 177
+- Estado: aprovada com o plano. Os riscos P são do servidor e do site (PR 1); os riscos A são da própria app (PR 2), os B do segundo plano (PR 3), os C da biblioteca na app (PR 4), os D das horas das lojas e saves do Heroic os E das funções do site na app (PR 5) os F do Minecraft e das cópias completas (PR 6) os G dos jogos juntados à Steam por fora e os H dos pacotes, do arranque com o sistema e das atualizações.
 
 ## O que estamos a construir
 
@@ -125,6 +125,19 @@ Fronteiras de confiança novas: `shortcuts.vdf`, `localconfig.vdf` e o `steam_ap
 | G4 | Chave do PC | T | Uma chave roubada sobe horas em nome da Steam | Mitigar em parte | Como as horas do Heroic: dono, limite de minutos e de pedidos; só muda o que a própria pessoa vê | Testes do endpoint |
 | G5 | Mesmo jogo | T | Um programa dentro de uma pasta leva a app a juntar jogos diferentes | Mitigar | Programas partilhados e lançadores não contam; com dois jogos juntados na mesma pasta nenhum conta; nada da biblioteca é apagado nem junto sozinho | Testes da junção |
 
+### Pacotes, arranque e atualizações
+
+Fronteiras de confiança novas: o repositório no GitHub, de onde vem o código que passa a correr no PC, e o que o sistema guarda para abrir programas.
+
+| ID | Componente | STRIDE | Ameaça | Resposta | Mitigação | Verificação |
+|---|---|---|---|---|---|---|
+| H1 | Atualizações | S, T, E | Quem controlar o repositório ou a conta do dono publica código que os PCs instalam | Aceitar em parte | O dono do repositório é a raiz de confiança. Endereço fixo no programa, em https, sem token, trocado só ao compilar; só releases `desktop-v<versão>`; nada é descarregado nem instalado sem a pessoa carregar; publicar é manual, com permissão de escrita só nesse job | Testes da fonte; revisão do workflow |
+| H2 | Pacote | T | O ficheiro descarregado está incompleto ou não é o publicado | Mitigar em parte | Tamanho e SHA-256 do índice, confirmados ao descarregar e de novo antes de instalar; https. No Linux os pacotes esperam numa pasta só da pessoa (0700, na sua cache), recusada se for uma ligação, de outro dono ou aberta a outros. Sobra: o temporário e o registo do Velopack continuam em pastas partilhadas (`/tmp`); o pacote instalado e o bloqueio dos pacotes ficam na pasta da pessoa. Sem assinatura: o índice e o pacote vêm do mesmo sítio, por isso os hashes não protegem contra quem controla o repositório | Teste com um pacote alterado |
+| H3 | Instalação | S | O Windows avisa de "editor desconhecido" e a pessoa habitua-se a aceitar | Aceitar | Sem certificado; o README diz de onde descarregar e o que o aviso significa | Documentação |
+| H4 | Reinício | D | Reiniciar perde uma sessão, um save, um envio, uma cópia ou uma escolha | Mitigar | Só com nenhum jogo aberto (processos lidos de novo) e nada a meio; fecha como o "Sair"; confirma antes que pode substituir o ficheiro | Testes de cada motivo de espera, de uma instalação que não arranca e de um jogo aberto entre as verificações |
+| H5 | Arranque | E | A entrada de arranque abre outro programa, ou volta sozinha depois de desligada | Mitigar | Só na app instalada, desligada de origem, caminho citado, `TryExec` no Linux; o que o sistema desligou não é ligado; corre com os direitos da pessoa | Testes das entradas |
+| H6 | Desinstalação | D | Desinstalar apaga os dados da app | Mitigar | O pacote chama-se `GameSphereApp`, pasta diferente de `GameSphere`; a desinstalação apaga só a do pacote e retira o arranque | Teste dos nomes e prova no CI |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |
@@ -143,6 +156,7 @@ Fronteiras de confiança novas: `shortcuts.vdf`, `localconfig.vdf` e o `steam_ap
 | Tempo que a Steam contou nos jogos juntados por fora | Mostrar as horas jogadas fora da app | Contrato, a pedido da pessoa | Só o dono | Com o jogo | Não |
 | Número da Steam do jogo oficial que o programa diz ser | Confirmar que o tempo é desse jogo | Contrato, a pedido da pessoa | Só o servidor, no pedido | Não é guardado | Ao IGDB, sem identificar a pessoa |
 | Número dado pela Steam ao jogo juntado e caminho do programa | Reconhecer o jogo e ler o tempo e os saves | Contrato | Só a app, no PC | No PC, com o jogo | Não |
+| Endereço IP do PC | Procurar e descarregar versões novas da app | Interesse legítimo (manter a app atualizada) | GitHub | O que o GitHub aplicar; a app não o guarda | Sim, para o GitHub, sem dados da conta nem do PC |
 | Sessão da Epic guardada pelo Heroic | Ler as horas | Consentimento, ao ligar a Epic | Só a app, no PC, enquanto lê | Não é guardada pela app | Só para a Epic Games, que a emitiu; nunca para o GameSphere |
 
 DPIA necessária: não, pelas razões da [análise do envio de saves](save-upload.md).

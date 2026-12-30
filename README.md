@@ -77,12 +77,31 @@ devem ser resolvidos manualmente antes de voltar a aplicá-la.
 
 ## App para PC
 
-A app (Windows e Linux) procura os jogos instalados e junta-os à biblioteca. Precisa do .NET SDK 10
-e de um site a correr, por omissão em `http://localhost:8080`:
+A app (Windows e Linux, x64) procura os jogos instalados e junta-os à biblioteca. Precisa de um site a
+correr, por omissão em `http://localhost:8080`.
+
+### Instalar
+
+As versões da app estão nos [Releases](https://github.com/Leo96s/GameSphere/releases) com a etiqueta
+`desktop-v<versão>`. Não é preciso o .NET nem permissões de administrador.
+
+- **Windows:** descarrega e abre o ficheiro `…Setup.exe`. A app não está assinada, por isso o Windows
+  avisa de "editor desconhecido": confirma que o ficheiro veio desta página antes de escolheres
+  "Mais informações" e "Executar mesmo assim". Desinstalar não apaga os dados da app.
+- **Linux:** descarrega o ficheiro `.AppImage`, guarda-o numa pasta onde possas escrever (para a app se
+  poder atualizar), dá-lhe permissão de execução (`chmod +x`) e abre-o. Precisa do FUSE 2
+  (`fuse2` ou `libfuse2`).
+
+A app procura uma versão nova sempre que abre e só se atualiza quando carregas em "Atualizar". Em
+Definições podes ligar "Abrir com o sistema".
 
 Na bandeja, a app vê que jogos estão abertos e, ao fechar um, envia o tempo jogado e o save: sozinha
 quando não há dúvida sobre qual é, senão pergunta uma vez. No fim avisa das conquistas ganhas (os avisos
 desligam-se em Definições).
+
+### A partir do código
+
+Precisa do .NET SDK 10. Uma cópia compilada assim não procura versões novas nem se atualiza:
 
 ```powershell
 dotnet run --project GameSphere_desktop
@@ -90,7 +109,13 @@ dotnet test GameSphere_desktop.Tests
 ```
 
 Para experimentar sem mexer na instalação de sempre, usa outra pasta de dados:
-`dotnet run --project GameSphere_desktop -- --data <pasta>`. Ainda não há instaladores.
+`dotnet run --project GameSphere_desktop -- --data <pasta>`.
+
+### Publicar uma versão
+
+Muda `<Version>` em `GameSphere_desktop/GameSphere_desktop.csproj` e as notas em
+`GameSphere_desktop/CHANGES.txt` (até 3 linhas de texto simples em `[pt]` e em `[en]`). Depois corre o
+workflow **Desktop packages** na `dev` ou na `main` com `publish` ligado.
 
 ## Ambiente Docker
 

@@ -75,12 +75,19 @@ internal sealed class TestDesk : IDisposable
                 return true;
             },
             Cache = new LibraryCache(Data.Folder, Log),
+            Updater = Updater,
+            Autostart = Autostart,
+            RestartArguments = ["--data", Data.Folder.Path],
             Clock = Clock,
             Log = Log,
             OnUi = OnUi,
         });
         Main = new MainViewModel(Session, Texts, Desktop, Clock, Log, OnUi, "Sala");
     }
+
+    public FakeUpdater Updater { get; } = new();
+
+    public FakeAutostart Autostart { get; } = new();
 
     /// <summary>An empty home folder, until a test puts a Heroic in it.</summary>
     public FakeHeroic Heroic { get; } = new();
@@ -227,6 +234,7 @@ internal sealed class TestDesk : IDisposable
     public void Dispose()
     {
         CopyDisk.Set();
+        Main.Updates.Dispose();
         Session.Dispose();
         Main.Announcer.Dispose();
         Heroic.Dispose();
@@ -348,10 +356,13 @@ internal sealed class FakeServer(LibraryImporter importer) : IServerLink
         return importer.ConfirmAsync(choices, cancellationToken);
     }
 
+    /// <summary>Holds the unlinking in its middle.</summary>
+    public TaskCompletionSource? Unlinking { get; set; }
+
     public Task UnlinkAsync(CancellationToken cancellationToken)
     {
         Unlinks++;
-        return OnUnlink is null ? Task.CompletedTask : Task.FromException(OnUnlink);
+        return Unlinking?.Task ?? (OnUnlink is null ? Task.CompletedTask : Task.FromException(OnUnlink));
     }
 
     public int QueueRounds { get; private set; }
@@ -435,12 +446,33 @@ internal sealed class FakeDesktop : IDesktop
     public Task<string?> SaveFileAsync(string title, string suggestedName)
     {
         Suggested.Add(suggestedName);
-        return Task.FromResult(Destination);
+        return Choosing?.Task ?? Task.FromResult(Destination);
     }
 
     public void HideWindow() => Hidden++;
 
     public void MinimiseWindow() => Minimised++;
+
+    public bool IsWindowHidden { get; set; }
+
+    public int Quits { get; private set; }
+
+    /// <summary>Times the app put its window in front.</summary>
+    public int Shown { get; private set; }
+
+    public void ShowWindow() => Shown++;
+
+    /// <summary>Holds the choice of where to keep a file, as while the person is still choosing.</summary>
+    public TaskCompletionSource<string?>? Choosing { get; set; }
+
+    /// <summary>What closing the app does, before it is counted.</summary>
+    public Action? OnQuit { get; set; }
+
+    public void Quit()
+    {
+        OnQuit?.Invoke();
+        Quits++;
+    }
 }
 
 internal sealed class FakePlaces(params SearchPlace[] places) : IPlaces

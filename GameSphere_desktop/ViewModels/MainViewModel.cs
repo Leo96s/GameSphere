@@ -15,6 +15,10 @@ public enum TrayAction
     Search,
     Site,
     Pause,
+    /// <summary>Installs the new version.</summary>
+    Update,
+    /// <summary>Shows the update that is going on.</summary>
+    SeeUpdate,
     Quit,
 }
 
@@ -26,7 +30,10 @@ public sealed class MainViewModel : ObservableObject
 {
     private readonly AppSession _session;
     private readonly Texts _texts;
+    private static readonly TimeSpan Opening = TimeSpan.FromMinutes(1);
     private readonly IDesktop _desktop;
+    private readonly TimeProvider _clock;
+    private DateTimeOffset? _openedHiddenAt;
     private object? _screen;
     private DialogViewModel? _dialog;
     private DialogViewModel? _trayNotice;
@@ -34,15 +41,21 @@ public sealed class MainViewModel : ObservableObject
     /// <param name="pcName">The first suggestion for the name of this PC.</param>
     public MainViewModel(AppSession session, Texts texts, IDesktop desktop, TimeProvider clock, IErrorLog log, Action<Action> onUi, string pcName)
     {
-        (_session, _texts, _desktop) = (session, texts, desktop);
+        (_session, _texts, _clock) = (session, texts, clock);
+        // Every view asks through this one, so that an open choice of a file counts.
+        _desktop = desktop = session.Busy.Watch(desktop);
         Announcer = new Announcer(clock, onUi);
         var doubts = new DoubtsViewModel(session, texts, Announcer);
+        Updates = new UpdateViewModel(session, texts, desktop, Announcer, onUi, Unsaved, HasUnsavedText, ShowVersion);
+        Startup = new StartupViewModel(session, texts, Announcer);
         Link = new LinkViewModel(session, texts, desktop, Announcer, log, pcName, StartFirstImport, OpenWithoutSearching);
+        Link.Updates = Updates;
         FirstImport = new FirstImportViewModel(session, texts, desktop, doubts, AfterStop, OpenLibrary, ShowValidate);
         Library = new LibraryViewModel(session, texts, desktop, Announcer, doubts, dialog => Dialog = dialog, ShowValidate, ShowAddGame, ShowSteamGameFor,
-            ShowPreferences);
+            ShowPreferences, Updates);
         Preferences = new PreferencesViewModel(
-            session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false), ShowValidate, ShowEpicGames, ShowSteam, ShowPcs);
+            session, texts, desktop, Announcer, dialog => Dialog = dialog, () => ShowLink(wasLost: false), ShowValidate, ShowEpicGames, ShowSteam, ShowPcs,
+            Updates, Startup);
         Preferences.PropertyChanged += ShowUnlinkError;
         Account = new AccountViewModel(session, texts, Announcer, AskToUnlink, ShowContact);
         AddGame = new AddGameViewModel(session, texts, Announcer, ReturnToLibrary, ShowAddedGame);
@@ -60,8 +73,10 @@ public sealed class MainViewModel : ObservableObject
         CancelDialogCommand = new Command(() =>
         {
             // Not while it is being done: it would still happen.
-            if (Dialog is not { IsBusy: true })
+            var dialog = Dialog;
+            if (dialog is not { IsBusy: true })
             {
+                dialog?.Cancelled?.Invoke();
                 Dialog = null;
             }
         });
@@ -74,11 +89,21 @@ public sealed class MainViewModel : ObservableObject
         DismissProblemCommand = new Command(session.DismissProblem);
         SearchCommand = new AsyncCommand(SearchFromTrayAsync, () => session.IsLinked && session.Work == SessionWork.None);
         OpenSiteCommand = new AsyncCommand(OpenSiteAsync);
+        UpdateFromTrayCommand = new Command(() =>
+        {
+            ShowVersion();
+            Updates.UpdateCommand.Execute(null);
+        });
+        ShowVersionCommand = new Command(ShowVersion);
+        Updates.Changed += () => Raise(nameof(TrayEntries));
+        // The question of the start waits for those of the library.
+        Library.PropertyChanged += (_, _) => OfferStartup();
         session.Changed += () =>
         {
             SearchCommand.Refresh();
             Raise(nameof(Problem));
             Raise(nameof(TrayEntries));
+            OfferStartup();
         };
         session.Background.Changed += () =>
         {
@@ -86,7 +111,11 @@ public sealed class MainViewModel : ObservableObject
             Raise(nameof(PauseText));
             Raise(nameof(TrayEntries));
         };
-        session.LinkLost += () => ShowLink(wasLost: true);
+        session.LinkLost += () =>
+        {
+            ShowLink(wasLost: true);
+            ShowIfHidden(_openedHiddenAt is { } opened && clock.GetUtcNow() - opened < Opening);
+        };
         texts.PropertyChanged += OnTextsChanged;
     }
 
@@ -117,6 +146,14 @@ public sealed class MainViewModel : ObservableObject
     public ContactViewModel Contact { get; }
 
     public PcsViewModel Pcs { get; }
+
+    public UpdateViewModel Updates { get; }
+
+    public StartupViewModel Startup { get; }
+
+    public Command UpdateFromTrayCommand { get; }
+
+    public Command ShowVersionCommand { get; }
 
     /// <summary>What the question tried did not work, and it is still there.</summary>
     public event Action? DialogFailed;
@@ -170,6 +207,16 @@ public sealed class MainViewModel : ObservableObject
                 entries.Add(new(TrayAction.Pause, PauseText));
             }
 
+            // Also after it failed, to try again.
+            if (Updates.Step == UpdateStep.Available || (Updates.Step == UpdateStep.Failed && Updates.NewVersionNumber is not null))
+            {
+                entries.Add(new(TrayAction.Update, _texts.With(TextKey.TrayUpdate, Updates.NewVersionNumber!)));
+            }
+            else if (Updates.Step is UpdateStep.Downloading or UpdateStep.Waiting or UpdateStep.Restarting)
+            {
+                entries.Add(new(TrayAction.SeeUpdate, _texts[TextKey.TraySeeUpdate]));
+            }
+
             entries.Add(separator);
             entries.Add(new(TrayAction.Quit, _texts[TextKey.Quit]));
             return entries;
@@ -199,6 +246,7 @@ public sealed class MainViewModel : ObservableObject
                 Raise(nameof(IsLibrary));
                 Raise(nameof(IsAchievements));
                 Raise(nameof(IsPreferences));
+                OfferStartup();
             }
         }
     }
@@ -253,6 +301,8 @@ public sealed class MainViewModel : ObservableObject
             if (Set(ref _dialog, value))
             {
                 Raise(nameof(HasDialog));
+                // The question that waited for another one to close.
+                OfferStartup();
             }
         }
     }
@@ -268,8 +318,13 @@ public sealed class MainViewModel : ObservableObject
     };
 
     /// <summary>Reads the key and shows the first screen.</summary>
-    public async Task StartAsync()
+    public async Task StartAsync(bool inBackground = false)
     {
+        // Opened with the system it stays hidden, unless something of the opening needs the person.
+        _openedHiddenAt = inBackground ? _clock.GetUtcNow() : null;
+        Startup.Repair();
+        // Not awaited: the window never waits for the network.
+        _ = Updates.OpenAsync();
         switch (await _session.StartAsync())
         {
             case LinkState.Linked:
@@ -283,9 +338,11 @@ public sealed class MainViewModel : ObservableObject
             case LinkState.KeyUnreadable:
                 Link.Restart(LinkStep.KeyUnreadable, wasLost: false);
                 Screen = Link;
+                ShowIfHidden(inBackground);
                 break;
             default:
                 ShowLink(wasLost: false);
+                ShowIfHidden(inBackground);
                 break;
         }
     }
@@ -296,6 +353,9 @@ public sealed class MainViewModel : ObservableObject
     public void ComeBack()
     {
         _session.Library.RefreshIfOld();
+        // It may have been changed in the system meanwhile.
+        Startup.Refresh();
+        OfferStartup();
         if (Screen == Steam)
         {
             _ = Steam.ReadQuietlyAsync();
@@ -341,6 +401,52 @@ public sealed class MainViewModel : ObservableObject
         Screen = Pcs;
     }
 
+    private void ShowIfHidden(bool isWanted)
+    {
+        if (isWanted && _desktop.IsWindowHidden)
+        {
+            _desktop.ShowWindow();
+        }
+    }
+
+    // The version is in the preferences; a PC that is not linked has its note on the screen that links it.
+    private void ShowVersion()
+    {
+        if (_session.IsLinked)
+        {
+            ShowPreferences();
+        }
+        else
+        {
+            Screen = Link;
+        }
+    }
+
+    // Once, after linking and after the first search, and never over another question.
+    private void OfferStartup()
+    {
+        if (Startup is null || Library is null || Screen != Library || Dialog is not null
+            || Library.IsAsking || Library.IsAskingPlayer || Library.ShowsHeld || !_session.IsLinked
+            || !_session.Settings.HasSearched || _session.Work != SessionWork.None || _desktop.IsWindowHidden || !Startup.ShouldAsk)
+        {
+            return;
+        }
+
+        Dialog = Startup.Question();
+    }
+
+    // What is being done in the window, which closing the app would cut.
+    private UpdateWait? Unsaved() => _session.IsPairing ? UpdateWait.Link
+        : Library.CopiesPage.IsSaving ? UpdateWait.Copy
+        : _session.Busy.IsInWindow || Dialog is { IsBusy: true } || _session.Changes.IsAnyBusy
+            || Library.Question is { IsBusy: true } || Library.PlayerAsked is { IsBusy: true } || Library.Held is { IsSending: true }
+            ? UpdateWait.Box
+        : null;
+
+    // What the person wrote and is still there to be lost. A page that empties when opened again only counts while open.
+    private bool HasUnsavedText() => (Screen == Contact && Contact.HasUnsavedText) || (Screen == AddGame && AddGame.HasUnsavedText)
+        || Validate.Rows.Any(row => row.IsRenamed) || Library.Sheet.Edit.HasUnsavedText;
+
     private void ShowSteamGameFor(int gameId) => ShowSteamGames(gameId);
 
     // The page that asked for them: the one of the game, which is still open, or the one of Steam.
@@ -371,6 +477,7 @@ public sealed class MainViewModel : ObservableObject
     private void ShowPreferences()
     {
         Screen = Preferences;
+        Startup.Refresh();
         Preferences.Copies.Refresh();
         _ = _session.Stores.LookForSessionAsync();
     }
@@ -500,6 +607,9 @@ public sealed class MainViewModel : ObservableObject
         {
             return;
         }
+
+        // Until it ends, also what is done after the box is gone.
+        using var working = _session.Busy.InWindow();
 
         if (dialog.Attempt is null)
         {

@@ -68,6 +68,9 @@ public sealed class LinkViewModel : ObservableObject
 
     public LanguageViewModel Language { get; }
 
+    /// <summary>The version of the app, whose note also shows here.</summary>
+    public UpdateViewModel? Updates { get; set; }
+
     public AsyncCommand LinkCommand { get; }
 
     public Command CancelCommand { get; }

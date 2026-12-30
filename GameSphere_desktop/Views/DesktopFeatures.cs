@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Avalonia.Controls;
 using Tmds.DBus.Protocol;
 
 namespace GameSphere_desktop.Views;
@@ -10,10 +11,37 @@ internal static class DesktopFeatures
     private const string PortalService = "org.freedesktop.portal.Desktop";
     private const uint GetClientAreaAnimation = 0x1042;
     private static readonly TimeSpan AnswerLimit = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan TrayWait = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan BetweenTrayLooks = TimeSpan.FromSeconds(2);
 
     /// <summary>Windows always has a tray. On Linux it depends on the desktop, and it can start later.</summary>
     public static async Task<bool> HasTrayAsync(IErrorLog log) => !OperatingSystem.IsLinux()
         || await AskAsync(log, "Desktop.Tray", async bus => (await bus.ListServicesAsync()).Contains(TrayService));
+
+    /// <summary>
+    /// Opened with the system, the window is not shown. The tray can appear some time after login; without one, the window
+    /// is opened minimised, so that the app can still be reached.
+    /// </summary>
+    public static async Task StayInTrayAsync(Window window, IErrorLog log, TimeProvider clock)
+    {
+        var since = clock.GetTimestamp();
+        while (!await HasTrayAsync(log))
+        {
+            if (clock.GetElapsedTime(since) >= TrayWait)
+            {
+                // Unless it was opened meanwhile.
+                if (!window.IsVisible)
+                {
+                    window.WindowState = WindowState.Minimized;
+                    window.Show();
+                }
+
+                return;
+            }
+
+            await Task.Delay(BetweenTrayLooks, clock);
+        }
+    }
 
     public static async Task<bool> WantsLessMotionAsync(IErrorLog log)
     {

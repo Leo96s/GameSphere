@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.StartupView" x:DataType="vm:StartupViewModel">
+  <StackPanel Spacing="8">
+    <TextBlock Classes="h3" Text="{l:Text StartTitle}" />
+    <TextBlock Text="{Binding BlockedText}" IsVisible="{Binding IsBlocked}" />
+    <StackPanel Spacing="8" IsVisible="{Binding IsAvailable}">
+      <TextBlock Classes="hint" Text="{l:Text StartHint}" />
+      <Border Classes="seg">
+        <StackPanel Orientation="Horizontal" Spacing="2" AutomationProperties.Name="{l:Text StartTitle}">
+          <RadioButton Classes="seg" GroupName="startup" Content="{l:Text StartOn}" IsChecked="{Binding IsOn}" />
+          <RadioButton Classes="seg" GroupName="startup" Content="{l:Text StartOff}" IsChecked="{Binding IsOff}" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="hint" Text="{l:Text StartOutside}" IsVisible="{Binding IsTurnedOffOutside}" />
+      <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+      <Button Classes="sm" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}"
+              IsVisible="{Binding CanRetry}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

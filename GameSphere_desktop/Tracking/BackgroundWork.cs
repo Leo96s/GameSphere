@@ -152,6 +152,12 @@ public sealed class BackgroundWork : IDisposable
         }
     }
 
+    /// <summary>
+    /// The games that are open, read now: also while paused, not linked or before the first look, when
+    /// <see cref="Playing"/> says nothing.
+    /// </summary>
+    public Task<IReadOnlySet<Guid>> OpenNowAsync() => Task.Run(OpenNow);
+
     /// <summary>The last session, the chosen save and the refusals of each game are in <see cref="LocalGame"/>.</summary>
     public IReadOnlyList<SaveQuestion> Questions =>
         [.. _state.Games.Where(game => game.SaveQuestion is not null).Select(game => new SaveQuestion(game.Id, game.SaveQuestion!))];
@@ -359,6 +365,7 @@ public sealed class BackgroundWork : IDisposable
     public async Task<PlayerAnswer> AnswerPlayerAsync(Guid game, string player)
     {
         var isPruned = false;
+        Interlocked.Increment(ref _busy);
         var answer = await Task.Run(() =>
         {
             lock (_gate)
@@ -380,7 +387,13 @@ public sealed class BackgroundWork : IDisposable
                     return PlayerAnswer.Unreadable;
                 }
             }
-        });
+        }).ContinueWith(
+            found =>
+            {
+                Interlocked.Decrement(ref _busy);
+                return found.GetAwaiter().GetResult();
+            },
+            TaskScheduler.Default);
         if (answer == PlayerAnswer.Kept || isPruned)
         {
             Notify();
@@ -400,7 +413,18 @@ public sealed class BackgroundWork : IDisposable
     /// <param name="refused">Told why the file is not kept.</param>
     public async Task<SaveAnswer> AnswerAsync(Guid game, SaveChoice choice, Action<SaveFlaw>? refused = null)
     {
-        var (answer, flaw) = await Task.Run(() => Answer(game, choice));
+        Interlocked.Increment(ref _busy);
+        SaveAnswer answer;
+        SaveFlaw flaw;
+        try
+        {
+            (answer, flaw) = await Task.Run(() => Answer(game, choice));
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _busy);
+        }
+
         if (answer != SaveAnswer.Kept)
         {
             refused?.Invoke(flaw);

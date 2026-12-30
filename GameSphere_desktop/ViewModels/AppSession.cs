@@ -1,10 +1,12 @@
 using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
+using GameSphere_desktop.Startup;
 using GameSphere_desktop.Storage;
 using GameSphere_desktop.Stores;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tracking;
+using GameSphere_desktop.Updates;
 
 namespace GameSphere_desktop.ViewModels;
 
@@ -80,7 +82,7 @@ public sealed class AppSession : IDisposable
     {
         _parts = parts;
         _link = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
-        _server = Connect();
+        _server = Busy.Watch(Connect());
         Background = new BackgroundWork(
             parts.Programs, parts.SaveFolders, parts.Outbox, parts.State, parts.Clock, parts.Log, parts.OnUi,
             token => _server.SendQueueAsync(token), LoseLink, parts.Minecraft, parts.Copies);
@@ -100,7 +102,7 @@ public sealed class AppSession : IDisposable
             new SteamShortcutHours(parts.Places, () => parts.State.Settings.Folders, parts.Log), parts.State, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
             () => Library.Library?.Games,
             () => Background.Playing.Select(game => game.Game).Concat(Background.Pending.Select(item => item.Game)).ToHashSet(),
-            Library.Invalidate, parts.OnUi);
+            Library.Invalidate, parts.OnUi, Busy);
         Background.Closed += game =>
         {
             Stores.Played(game);
@@ -122,6 +124,9 @@ public sealed class AppSession : IDisposable
 
     public event Action? Changed;
 
+    /// <summary>What is being done now.</summary>
+    public WorkInProgress Busy { get; } = new();
+
     /// <summary>The site no longer accepts this PC. Not raised when the person unlinks it here.</summary>
     public event Action? LinkLost;
 
@@ -132,6 +137,17 @@ public sealed class AppSession : IDisposable
     public CopyService Copies => _parts.Copies;
 
     public AppSettings Settings => _parts.State.Settings;
+
+    public IUpdater Updater => _parts.Updater;
+
+    public IAutostart Autostart => _parts.Autostart;
+
+    public IReadOnlyList<string> RestartArguments => _parts.RestartArguments;
+
+    public IErrorLog Log => _parts.Log;
+
+    /// <summary>A PC is being linked.</summary>
+    public bool IsPairing => !_pairing.IsCompleted;
 
     public TimeProvider Clock => _parts.Clock;
 
@@ -231,7 +247,7 @@ public sealed class AppSession : IDisposable
         // Together, so that no link can start with the old address in between.
         _parts.State.Settings = Settings with { Address = address };
         _server.Dispose();
-        _server = Connect();
+        _server = Busy.Watch(Connect());
         await SaveAsync();
         return await StartAsync();
     }
@@ -589,6 +605,14 @@ public sealed class AppSession : IDisposable
     public void SetLanguage(string language) => RunApart(() => ChangeSettingsAsync(settings => settings with { Language = language }));
 
     public void SetNotices(bool isOn) => RunApart(() => ChangeSettingsAsync(settings => settings with { NoticesOff = !isOn }));
+
+    public Task SetAutostartAskedAsync() => ChangeSettingsAsync(settings => settings with { AutostartAsked = true });
+
+    public Task SetKnownVersionAsync(string version) => ChangeSettingsAsync(settings => settings with { KnownVersion = version });
+
+    public Task SetUpdatingToAsync(string? version) => ChangeSettingsAsync(settings => settings with { UpdatingTo = version });
+
+    public Task SetLastUpdateCheckAsync() => ChangeSettingsAsync(settings => settings with { LastUpdateCheck = Clock.GetUtcNow() });
 
     public Task SetTrayNoticeShownAsync() => ChangeSettingsAsync(settings => settings with { TrayNoticeShown = true });
 

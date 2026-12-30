@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.VersionView" x:DataType="vm:UpdateViewModel">
+  <StackPanel Spacing="8">
+    <TextBlock Classes="h3" Text="{l:Text UpdateTitle}" />
+    <TextBlock Classes="strong" Text="{Binding Version}" />
+
+    <DockPanel HorizontalSpacing="6" IsVisible="{Binding IsNewest}">
+      <c:Icon DockPanel.Dock="Left" Classes="tiny good" Data="{StaticResource IconCheck}" VerticalAlignment="Center" />
+      <TextBlock Text="{l:Text UpdateNewest}" />
+    </DockPanel>
+
+    <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding IsChecking}">
+      <c:ReadingCells VerticalAlignment="Center" />
+      <TextBlock Text="{l:Text UpdateChecking}" AutomationProperties.LiveSetting="Polite" />
+    </WrapPanel>
+
+    <TextBlock Text="{Binding FoundText}" IsVisible="{Binding IsAvailable}" />
+
+    <StackPanel Spacing="4" IsVisible="{Binding IsDownloading}">
+      <WrapPanel ItemSpacing="8">
+        <TextBlock Classes="strong" Text="{Binding DownloadTitle}" />
+        <TextBlock Text="{Binding DownloadAmount}" />
+      </WrapPanel>
+      <c:BlockBar Ratio="{Binding Ratio}" IsEarned="False" AutomationProperties.Name="{Binding DownloadTitle}" />
+      <TextBlock Classes="hint" Text="{l:Text UpdateKeepUsing}" />
+    </StackPanel>
+
+    <StackPanel Spacing="8" IsVisible="{Binding IsWaiting}">
+      <Border Classes="note">
+        <DockPanel HorizontalSpacing="12">
+          <c:Icon DockPanel.Dock="Left" Classes="link" Data="{StaticResource IconInfo}" VerticalAlignment="Top" />
+          <TextBlock Text="{Binding ReadyText}" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+      </Border>
+      <TextBlock Classes="hint" Text="{l:Text UpdateWaitHint}" />
+    </StackPanel>
+
+    <Button Classes="sm" Content="{l:Text Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding ShowsCancel}"
+            AutomationProperties.Name="{l:Text UpdateCancelName}" />
+
+    <WrapPanel ItemSpacing="16" LineSpacing="8" IsVisible="{Binding IsRestarting}">
+      <c:ReadingCells VerticalAlignment="Center" />
+      <TextBlock Text="{l:Text UpdateClosing}" AutomationProperties.LiveSetting="Polite" />
+    </WrapPanel>
+
+    <Border Classes="note" IsVisible="{Binding HasFailed}">
+      <DockPanel HorizontalSpacing="12">
+        <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding FailureText}" AutomationProperties.LiveSetting="Assertive" />
+          <Button Classes="sm" c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <TextBlock Classes="hint" Text="{Binding LastCheck}" IsVisible="{Binding ShowsLastCheck}" />
+
+    <StackPanel Spacing="4" IsVisible="{Binding ShowsChanges}">
+      <TextBlock Classes="label" Text="{Binding ChangesTitle}" />
+      <ItemsControl ItemsSource="{Binding Changes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <DockPanel HorizontalSpacing="8" Margin="4,0,0,4">
+              <TextBlock DockPanel.Dock="Left" Text="&#x2022;" VerticalAlignment="Top" />
+              <TextBlock Text="{Binding}" />
+            </DockPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <StackPanel Spacing="8" IsVisible="{Binding IsAvailable}">
+      <Button Classes="primary" Content="{l:Text UpdateAction}" Command="{Binding UpdateCommand}" />
+      <TextBlock Classes="hint" Text="{l:Text UpdateActionHint}" />
+    </StackPanel>
+
+    <StackPanel Spacing="8" IsVisible="{Binding ShowsCheck}">
+      <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text UpdateCheckNow}" Command="{Binding CheckCommand}" />
+      <TextBlock Classes="hint" Text="{l:Text UpdateAlone}" />
+    </StackPanel>
+
+    <StackPanel Spacing="8" IsVisible="{Binding IsNotInstalled}">
+      <TextBlock Text="{l:Text UpdateNotInstalled}" />
+      <TextBlock Classes="hint" Text="{l:Text UpdateNotInstalledHint}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

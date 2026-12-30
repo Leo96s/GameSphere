@@ -6,8 +6,23 @@ using GameSphere_desktop.ViewModels;
 namespace GameSphere_desktop.Views;
 
 /// <summary>The real window and the real system.</summary>
-internal sealed class WindowDesktop(Window window) : IDesktop
+internal sealed class WindowDesktop(Window window, Action quit) : IDesktop
 {
+    public bool IsWindowHidden => !window.IsVisible || window.WindowState == WindowState.Minimized;
+
+    public void Quit() => quit();
+
+    public void ShowWindow()
+    {
+        window.Show();
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
+    }
+
     public async Task OpenAsync(Uri page)
     {
         // Nothing else may open, whatever the address in the settings.
