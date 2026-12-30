@@ -110,6 +110,8 @@ jobs:
           Start-Sleep -Seconds 5
 
           # A entrada que a app escreve: desinstalar tem de a retirar.
+          # Nem todas as máquinas já têm esta chave.
+          if (-not (Test-Path $run)) { New-Item -Path $run -Force | Out-Null }
           New-ItemProperty -Path $run -Name GameSphere -PropertyType String -Value "`"$root\GameSphere.exe`" --background" -Force | Out-Null
 
           $uninstall = Start-Process "$root\Update.exe" -ArgumentList '--silent', 'uninstall' -PassThru

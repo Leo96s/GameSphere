@@ -116,13 +116,32 @@ jobs:
       - name: Restore from the lock file
         run: dotnet restore GameSphere_desktop.Tests/GameSphere_desktop.Tests.csproj --locked-mode
 
+      # Dois processos ao mesmo tempo: desenhar todos os ecrãs demora tanto como o resto. Se o nome desse teste mudar,
+      # corre com os outros.
       - name: Run desktop tests
-        run: dotnet test GameSphere_desktop.Tests/GameSphere_desktop.Tests.csproj --configuration Release --no-restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build GameSphere_desktop.Tests/GameSphere_desktop.Tests.csproj --configuration Release --no-restore
+          tests=GameSphere_desktop.Tests/bin/Release/net10.0/GameSphere_desktop.Tests
+          screens=GameSphere_desktop.Tests.Views.MainWindowTests.Each_screen_is_drawn_with_no_text_cut
+          "$tests" -noColor -method "$screens" > screens.log 2>&1 &
+          drawing=$!
+          "$tests" -noColor -method- "$screens" > others.log 2>&1 &
+          others=$!
+          code=0
+          wait "$drawing" || code=1
+          wait "$others" || code=1
+          grep -h 'Total:' screens.log others.log
+          exit "$code"
 
       - name: Show the log of the failed tests
         if: failure()
         shell: bash
-        run: find GameSphere_desktop.Tests/bin -path '*TestResults*' -name '*.log' -exec tail -n 200 {} +
+        run: |
+          for log in screens.log others.log; do
+            if [ -f "$log" ]; then echo "== $log"; grep -A 40 '\[FAIL\]' "$log" | head -n 400 || true; tail -n 20 "$log"; fi
+          done
 
       - name: Audit desktop packages
         shell: bash

@@ -110,22 +110,22 @@ internal sealed class TemporaryData : IDisposable
     private static readonly ConcurrentBag<string> Made = [];
 
     // A test that does not dispose, or a write that ends after it did, would leave its folder behind for good: each
-    // run filled the disk of the temporary files a bit more.
-    static TemporaryData() => AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+    // run filled the disk of the temporary files a bit more. TemporaryFolders takes most of them before this.
+    static TemporaryData() => AppDomain.CurrentDomain.ProcessExit += (_, _) => DeleteLeft();
+
+    /// <summary>Deletes the folders that the tests left.</summary>
+    public static void DeleteLeft() => Parallel.ForEach(Made.Where(Directory.Exists), path =>
     {
-        foreach (var path in Made.Where(Directory.Exists))
+        try
         {
-            try
-            {
-                Directory.Delete(path, recursive: true);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // Only this one stays.
-                Console.Error.WriteLine($"A folder of a test stayed: {exception.GetType().Name}");
-            }
+            Directory.Delete(path, recursive: true);
         }
-    };
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Only this one stays.
+            Console.Error.WriteLine($"A folder of a test stayed: {exception.GetType().Name}");
+        }
+    });
 
     public TemporaryData()
     {
