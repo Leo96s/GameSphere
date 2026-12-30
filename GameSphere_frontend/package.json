@@ -1,6 +1,6 @@
 {
   "name": "gamesphere",
-  "version": "0.0.0",
+  "version": "0.38.1",
   "type": "module",
   "overrides": {
     "vue": "$vue",
