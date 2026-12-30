@@ -238,7 +238,7 @@ onUnmounted(() => {
           <template v-if="achievements && saves">
             <template v-if="part === 'achievements' && achievements.total">
               <Notice v-if="!reader" class="mb-5">{{ saveText(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</Notice>
-              <AchievementsTab :items="achievements.items" :reader="reader" />
+              <AchievementsTab :items="achievements.items" :reader="reader" :outside-steam="achievements.isOutsideSteamAccount" />
             </template>
             <SavesTab v-else-if="part === 'saves' && saves.length" :game-id="id" :saves="saves" @changed="load" />
             <div v-else class="grid max-w-2xl gap-3">

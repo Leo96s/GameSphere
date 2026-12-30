@@ -12,17 +12,20 @@ public sealed record AchievementDto(
     long Progress,
     AchievementState State,
     DateTime? EarnedAt,
-    SteamAchievementDto? Steam = null)
+    SteamAchievementDto? Steam = null,
+    string? Source = null)
 {
     public static AchievementDto From(
-        GameAchievement achievement, long best, DateTime? earnedAt, SteamAchievement? steam = null, bool isRevealed = false)
+        GameAchievement achievement, long best, DateTime? earnedAt, SteamAchievement? steam = null, bool isRevealed = false,
+        bool fromApp = false)
     {
         var progress = earnedAt is null ? Math.Min(best, achievement.Target) : achievement.Target;
         var state = earnedAt is not null ? AchievementState.Done : progress > 0 ? AchievementState.InProgress : AchievementState.Locked;
         return new AchievementDto(
             achievement.Id, achievement.Metric, achievement.Tier, achievement.Target, achievement.Difficulty,
             AchievementXp.Of(achievement.Difficulty), progress, state, earnedAt,
-            steam is null ? null : SteamAchievementDto.From(steam, earnedAt is not null, isRevealed || earnedAt is not null));
+            steam is null ? null : SteamAchievementDto.From(steam, earnedAt is not null, isRevealed || earnedAt is not null),
+            achievement.Metric != SteamAchievementSets.Metric || earnedAt is null ? null : fromApp ? "app" : "steam");
     }
 }
 
@@ -51,7 +54,8 @@ public sealed record SteamAchievementDto(SteamTextDto? Name, SteamTextDto? Descr
     }
 }
 
-public sealed record GameAchievementsDto(int Total, int Completed, IReadOnlyList<AchievementDto> Items);
+/// <param name="IsOutsideSteamAccount">The official list comes from the record of a PC, and the game is not in a Steam account.</param>
+public sealed record GameAchievementsDto(int Total, int Completed, IReadOnlyList<AchievementDto> Items, bool IsOutsideSteamAccount = false);
 
 public sealed record RecentAchievementDto(int GameId, string GameTitle, AchievementDto Achievement);
 

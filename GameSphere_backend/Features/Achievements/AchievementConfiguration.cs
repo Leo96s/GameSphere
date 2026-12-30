@@ -18,6 +18,8 @@ public sealed class AchievementConfiguration : IEntityTypeConfiguration<GameAchi
     public void Configure(EntityTypeBuilder<EarnedAchievement> builder)
     {
         builder.HasKey(earned => new { earned.LibraryEntryId, earned.GameAchievementId });
+        // For the rows written in SQL, which say nothing about it.
+        builder.Property(earned => earned.FromApp).HasDefaultValue(false);
         builder.HasOne(earned => earned.LibraryEntry).WithMany().HasForeignKey(earned => earned.LibraryEntryId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(earned => earned.GameAchievement).WithMany().HasForeignKey(earned => earned.GameAchievementId).OnDelete(DeleteBehavior.Cascade);
     }

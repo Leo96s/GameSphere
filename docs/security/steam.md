@@ -43,6 +43,10 @@ Activos: chave da API da Steam, identificador Steam de cada pessoa, horas de jog
 | S11 | API da Steam | T, I | Textos ou endereços de imagem maliciosos vindos da Steam | Baixa | Médio | Mitigar | Textos sem caracteres nulos e cortados; da imagem guarda-se só o identificador de 40 caracteres hexadecimais e o endereço é montado com um prefixo fixo da Valve; SQL com parâmetros | Teste do endereço da imagem |
 | S12 | Conquistas | T | A conta é desligada ou trocada enquanto a Steam responde | Baixa | Médio | Mitigar | Antes de cada grupo de 4 jogos e antes de gravar, sob o bloqueio do utilizador, confirmam-se a mesma conta Steam e o mesmo jogo na ficha. Escolher um jogo, atualizar e importar também só gravam se a conta ligada ainda for a que foi perguntada à Steam | Testes de desligar e trocar de conta durante o pedido |
 
+### Listas oficiais sem conta ligada (30/12/2026)
+
+A lista oficial de um jogo também é lida quando a app de um PC envia o registo dele, com a chave, a validade, os limites e os trincos já descritos. O pedido à Steam não leva dados da pessoa. Nada é enviado para a conta Steam. Cada ficha guarda se o jogo está na conta, decidido só pela lista lida da própria conta. Os riscos do envio estão na secção I da [app do PC](pc-app.md).
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? | Logs/analytics? | Exportar/apagar |

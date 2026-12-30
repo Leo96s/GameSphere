@@ -17,4 +17,7 @@ public sealed class EarnedAchievement
     public GameAchievement? GameAchievement { get; set; }
 
     public DateTime EarnedAt { get; set; }
+
+    /// <summary>An official achievement that the app of a PC gave and that Steam did not give. False is from Steam.</summary>
+    public bool FromApp { get; set; }
 }

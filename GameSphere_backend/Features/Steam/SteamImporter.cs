@@ -53,6 +53,7 @@ public sealed class SteamImporter(AppDbContext context, SteamService steam, Cata
             }
 
             var entry = LibraryEntry.FromCatalog(userId, title, known, game.AppId, now);
+            entry.IsInSteamAccount = true;
             entry.SteamAchievementsDueAt = now;
             entry.SelectedPlayTimeSource = PlayTimeSource.Steam;
             entry.SetPlayTime(PlayTimeSource.Steam, game.Minutes, now);

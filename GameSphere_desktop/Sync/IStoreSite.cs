@@ -1,3 +1,5 @@
+using GameSphere_desktop.Records;
+
 namespace GameSphere_desktop.Sync;
 
 /// <summary>What the app asks of the site about the hours of the stores. Every failure is an <see cref="ApiException"/>.</summary>
@@ -19,6 +21,10 @@ public interface IStoreSite
     Task<SitePlayTime> SendOfficialSteamHoursAsync(int gameId, int steamAppId, int minutes, CancellationToken cancellationToken);
 
     Task RemoveEpicHoursAsync(CancellationToken cancellationToken);
+
+    /// <summary>What the record of a game on this PC says was earned. Sending it again changes nothing.</summary>
+    Task<SteamRecordAnswer> SendSteamRecordAsync(
+        int gameId, int steamAppId, IReadOnlyList<RecordedAchievement> achievements, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<MatchedGame>> MatchAsync(IReadOnlyList<GameToMatch> games, CancellationToken cancellationToken);
 

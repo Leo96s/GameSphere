@@ -17,6 +17,9 @@ public enum LocalGameStatus
     ToValidate,
 }
 
+/// <param name="Program">Next to which the file with the number was found.</param>
+public sealed record RecordNumber(int AppId, string Program);
+
 public sealed record LastSession(DateTimeOffset StartedAt, int Minutes)
 {
     /// <summary>The <see cref="PendingSession.Key"/>, so that what it won is not given to another.</summary>
@@ -65,6 +68,9 @@ public sealed record LocalGame(
 
     /// <summary>How Steam knows it, when the person added it there from outside. Null otherwise.</summary>
     public SteamShortcut? Shortcut { get; init; }
+
+    /// <summary>The number that was found next to a program further in the folder, while the game was open.</summary>
+    public RecordNumber? RecordNumber { get; set; }
 
     /// <summary>The game of the library. Null while it is not there.</summary>
     public int? GameId { get; init; }
@@ -126,7 +132,7 @@ public sealed record LocalGame(
     {
         Status = LocalGameStatus.Skipped, IsRemoved = true, GameId = null, IsNew = null, SaveHash = null, SaveSentAt = null,
         SaveQuestion = null, SessionRefusal = null, SaveRefusal = null, WorldHashes = null, PlayerQuestions = null,
-        WorldsSince = null,
+        WorldsSince = null, RecordNumber = null,
     };
 
     internal static LocalGame From(FoundGame found) => new(

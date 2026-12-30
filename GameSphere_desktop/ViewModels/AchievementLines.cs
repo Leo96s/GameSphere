@@ -28,6 +28,11 @@ public sealed record AchievementRow : AchievementLine
 
     public string? Rarity { get; init; }
 
+    /// <summary>Said of those that the app of a PC detected.</summary>
+    public string? Detected { get; init; }
+
+    public bool IsDetected => Detected is not null;
+
     public required AchievementDifficulty Difficulty { get; init; }
 
     public required string DifficultyName { get; init; }
@@ -59,7 +64,7 @@ public sealed record AchievementRow : AchievementLine
 
     public bool ShowsLock => IsSteam && IsHidden;
 
-    public string Description => string.Join(", ", new[] { Name, Task, Rarity, DifficultyName, Xp, Progress, StateText }.Where(part => part is not null));
+    public string Description => string.Join(", ", new[] { Name, Task, Detected, Rarity, DifficultyName, Xp, Progress, StateText }.Where(part => part is not null));
 }
 
 public sealed record SaveRow(string Version, string Date, string FileName, string Size, string Reader, bool IsNewest);

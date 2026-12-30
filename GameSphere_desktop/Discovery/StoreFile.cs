@@ -59,7 +59,7 @@ internal static partial class StoreFile
     /// JSON can have half of a character written as an escape, and then reading that value, or even looking for another one
     /// next to it, fails. It becomes U+FFFD, as broken bytes already do, so only that value is wrong.
     /// </summary>
-    private static string WithoutHalfCharacters(string json)
+    internal static string WithoutHalfCharacters(string json)
         => json.Contains(@"\ud", StringComparison.OrdinalIgnoreCase)
             ? JsonEscape().Replace(json, escape => escape.Groups["half"].Success ? @"\ufffd" : escape.Value)
             : json;

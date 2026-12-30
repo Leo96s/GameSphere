@@ -1,5 +1,6 @@
 using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Records;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Startup;
 using GameSphere_desktop.Storage;
@@ -103,6 +104,13 @@ public sealed class AppSession : IDisposable
             () => Library.Library?.Games,
             () => Background.Playing.Select(game => game.Game).Concat(Background.Pending.Select(item => item.Game)).ToHashSet(),
             Library.Invalidate, parts.OnUi, Busy);
+        Records = new SteamRecordSync(
+            () => _server.Stores, new SteamRecords(parts.Places, () => parts.State.Settings.Folders, parts.Records, parts.Log),
+            () => parts.State.Games, parts.State, parts.Log, () => Background!.IsPaused, link => RunApart(() => RefuseKeyAsync(link)),
+            (game, earned) => Background!.Tell(new SessionSummary(game, 0, earned)), () => parts.OnUi(() => Library!.Invalidate()),
+            Busy);
+        Background.Looked += Records.Look;
+        Background.Finished += () => Records.Request();
         Background.Closed += game =>
         {
             Stores.Played(game);
@@ -118,6 +126,8 @@ public sealed class AppSession : IDisposable
 
     /// <summary>The hours of Steam, Epic and Heroic.</summary>
     public StoreHoursSync Stores { get; }
+
+    public SteamRecordSync Records { get; }
 
     /// <summary>The library, the achievements and the level of the account, also without a connection.</summary>
     public LibraryReader Library { get; }
@@ -292,6 +302,7 @@ public sealed class AppSession : IDisposable
             await DeliverAsync(_server.ImportAsync);
             // Also without new games: the search may have learnt how Heroic knows one.
             Stores.Request();
+            Records.Request();
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -907,6 +918,8 @@ public sealed class AppSession : IDisposable
         Library.Activate(_link.Token);
         RunApart(Library.RefreshAsync);
         Stores.Activate(_link.Token);
+        Records.Activate(_link.Token);
+        Records.Request();
     }
 
     // The site no longer takes the key with which something was read. A link made meanwhile has another.

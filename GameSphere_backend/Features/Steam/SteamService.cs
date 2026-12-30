@@ -98,7 +98,10 @@ public sealed class SteamService(
                 return LibraryService.NotFound();
             }
 
+            // The proof was of the game that was there before.
+            entry.HasSteamRecord &= entry.SteamAppId == appId;
             entry.SteamAppId = appId;
+            entry.IsInSteamAccount = true;
             entry.SteamAchievementsDueAt = Now;
             entry.SetSteamTime(chosen.Minutes, Now);
             entry.SelectedPlayTimeSource = PlayTimeSource.Steam;
@@ -149,6 +152,12 @@ public sealed class SteamService(
             foreach (var entry in entries)
             {
                 var game = entry.SteamAppId is { } appId ? byId.GetValueOrDefault(appId) : byTitle.GetValueOrDefault(Simplify(entry.Title));
+                // An empty list says nothing about what the account has.
+                if (games.Count > 0 && (game is not null || entry.SteamAppId is not null))
+                {
+                    entry.IsInSteamAccount = game is not null;
+                }
+
                 if (game is null)
                 {
                     if (asked && entry.SteamAppId is not null && !SteamAchievementReader.IsRecent(entry.SteamAchievementsDueAt, Now))
@@ -266,7 +275,9 @@ public sealed class SteamService(
             .ToLookup(session => session.LibraryEntryId);
         foreach (var entry in entries)
         {
-            entry.SteamAppId = null;
+            // A number that a PC proved stays, so that what it gave stays to be seen.
+            entry.SteamAppId = entry.HasSteamRecord ? entry.SteamAppId : null;
+            entry.IsInSteamAccount = null;
             entry.SteamAchievementsDueAt = null;
             entry.PlayTimes.RemoveAll(record => record.Source == PlayTimeSource.Steam);
             var followed = entry.PlayTimes.FirstOrDefault(record => record.FollowsSteam);
@@ -285,7 +296,8 @@ public sealed class SteamService(
 
         await context.SaveChangesAsync(cancellationToken);
         await context.EarnedAchievements
-            .Where(earned => earned.LibraryEntry!.UserId == userId && earned.GameAchievement!.Metric == SteamAchievementSets.Metric)
+            .Where(earned => earned.LibraryEntry!.UserId == userId && earned.GameAchievement!.Metric == SteamAchievementSets.Metric
+                && !earned.FromApp)
             .ExecuteDeleteAsync(cancellationToken);
         await hourAchievements.SyncUserAsync(userId, cancellationToken);
         await context.SteamAccounts.Where(Of(userId)).ExecuteDeleteAsync(cancellationToken);

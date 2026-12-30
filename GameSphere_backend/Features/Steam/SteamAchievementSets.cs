@@ -27,11 +27,20 @@ public sealed class SteamAchievementSets(AppDbContext context, SteamClient clien
     public static string KeyOf(int appId) => $"{Metric}:{appId}";
 
     /// <summary>
-    /// The games that show and count the official achievements: those with a Steam number whose owner linked an
-    /// account. A PC can give the number to someone without one.
+    /// The one place that says which games show and count the whole official list: those of a linked account that are not
+    /// known to be outside it, and those whose record on a PC proved to work. The other games with a Steam number only
+    /// show and count what was already earned in them. Steam answers for a game in which it gave one, whatever its list of
+    /// games says (shared by a family, given back or free), so that one is as a game of the account.
     /// </summary>
     public static IQueryable<LibraryEntry> GamesWithSets(AppDbContext context) => context.LibraryEntries
-        .Where(entry => entry.SteamAppId != null && context.SteamAccounts.Any(account => account.UserId == entry.UserId));
+        .Where(entry => entry.SteamAppId != null && (entry.HasSteamRecord
+            || (entry.IsInSteamAccount != false && context.SteamAccounts.Any(account => account.UserId == entry.UserId))
+            || SteamEarned(context).Any(earned => earned.LibraryEntryId == entry.Id)));
+
+    /// <summary>The achievements that Steam itself gave, of the game that each entry has now.</summary>
+    public static IQueryable<EarnedAchievement> SteamEarned(AppDbContext context) => context.EarnedAchievements
+        .Where(earned => !earned.FromApp && earned.GameAchievement!.Metric == Metric
+            && earned.GameAchievement.GameKey == Metric + ":" + earned.LibraryEntry!.SteamAppId);
 
     /// <summary>
     /// Reads the set of a game when it was never read or is older than <paramref name="maxAge"/>.

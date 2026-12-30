@@ -474,6 +474,11 @@ public sealed class GameSheetViewModel : ObservableObject
         var all = found.Items.Where(item => item.Steam is not null).ToList();
         lines.Add(new AchievementHeading(
             _texts[TextKey.SteamAchievements], $"{Number(all.Count(item => item.State == AchievementState.Done))} / {Number(all.Count)}"));
+        if (found.IsOutsideSteamAccount)
+        {
+            lines.Add(new AchievementSentence(_texts[TextKey.OutsideSteamAccount]));
+        }
+
         lines.AddRange(steam.Take(_showsAllSteam ? steam.Count : FirstSteam).Select(item => Row(item, named: false)));
         if (!_showsAllSteam && steam.Count > FirstSteam)
         {
@@ -494,6 +499,7 @@ public sealed class GameSheetViewModel : ObservableObject
         {
             State = item.State,
             IsSteam = steam is not null,
+            Detected = item.Source == "app" ? _texts[TextKey.DetectedByApp] : null,
             IsHidden = isHidden,
             Name = steam is null ? named ? $"{metric}: {Number(item.Target)}" : Number(item.Target)
                 : Of(steam.Name) ?? _texts[TextKey.HiddenAchievement],

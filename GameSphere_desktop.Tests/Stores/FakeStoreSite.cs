@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using GameSphere_desktop.Records;
 using GameSphere_desktop.Sync;
 
 namespace GameSphere_desktop.Tests.Stores;
@@ -45,6 +46,13 @@ internal sealed class FakeStoreSite : IStoreSite
         await AskAsync($"put {gameId} steam-official {minutes} of {steamAppId}");
         Hours.AddOrUpdate((gameId, "steam-official"), minutes, (_, old) => Math.Max(old, minutes));
         return new SitePlayTime(Hours.Where(hours => hours.Key.Game == gameId).Max(hours => hours.Value));
+    }
+
+    public async Task<SteamRecordAnswer> SendSteamRecordAsync(
+        int gameId, int steamAppId, IReadOnlyList<RecordedAchievement> achievements, CancellationToken cancellationToken)
+    {
+        await AskAsync($"record {gameId} {steamAppId} {string.Join(',', achievements.Select(found => found.Name))}");
+        return new SteamRecordAnswer([new UnlockedAchievement(1, 50)], 0);
     }
 
     public async Task RemoveEpicHoursAsync(CancellationToken cancellationToken)

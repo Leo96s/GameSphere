@@ -376,6 +376,8 @@ public enum TextKey
     Hours,
     LastSave,
     NotReadYet,
+    DetectedByApp,
+    OutsideSteamAccount,
     NoneYet,
     DaysAgo,
     SignPlaying,

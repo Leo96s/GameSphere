@@ -377,6 +377,8 @@ internal static class PortugueseTexts
         [TextKey.Hours] = "Horas",
         [TextKey.LastSave] = "Último save",
         [TextKey.NotReadYet] = "por ler",
+        [TextKey.DetectedByApp] = "Detetada pela app",
+        [TextKey.OutsideSteamAccount] = "Este jogo não está na tua conta Steam. A app marca estas conquistas com o registo que o jogo guarda no teu PC.",
         [TextKey.NoneYet] = "nenhum",
         [TextKey.DaysAgo] = "há {0} dias",
         [TextKey.SignPlaying] = "A jogar",

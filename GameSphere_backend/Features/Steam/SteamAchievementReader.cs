@@ -253,7 +253,8 @@ public sealed class SteamAchievementReader(
                 FROM unnest({entries}) AS played(entry)
                 CROSS JOIN unnest({names}, {times}) AS done(name, at)
                 JOIN "SteamAchievements" achievement ON achievement."AppId" = {appId} AND achievement."ApiName" = done.name
-                ON CONFLICT DO NOTHING
+                ON CONFLICT ("LibraryEntryId", "GameAchievementId") DO UPDATE SET "EarnedAt" = EXCLUDED."EarnedAt", "FromApp" = FALSE
+                    WHERE "EarnedAchievements"."FromApp"
                 """,
                 cancellationToken);
             // A game with an old set is read again soon.

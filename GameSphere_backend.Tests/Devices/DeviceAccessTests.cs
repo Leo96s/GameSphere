@@ -40,6 +40,7 @@ public sealed class DeviceAccessTests(PostgreSqlFixture database) : DeviceTestBa
         "PUT api/library/{gameId:int}/sessions/{key:guid}",
         "PUT api/library/{id:int}/store-hours",
         "DELETE api/library/store-hours/epic",
+        "PUT api/library/{id:int}/steam-record",
         "POST api/steam/sync",
         "POST api/library",
         "PUT api/library/{id:int}/status",

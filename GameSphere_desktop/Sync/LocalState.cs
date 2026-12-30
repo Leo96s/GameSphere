@@ -284,6 +284,7 @@ public sealed class LocalState
         && (game.SaveQuestion?.All(candidate => candidate is { Path: not null }) ?? true)
         && game.Heroic is null or { AppName: not null }
         && game.Shortcut is null or { Program: not null }
+        && game.RecordNumber is null or { Program: not null }
         && (game.WorldHashes?.Values.All(hash => hash is not null) ?? true)
         && (game.Players?.All(player => player is not null) ?? true)
         && (game.PlayerQuestions?.All(question => question is { World: not null, Name: not null, Candidates: not null }

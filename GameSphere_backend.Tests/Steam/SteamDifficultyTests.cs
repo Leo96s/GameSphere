@@ -137,13 +137,16 @@ public sealed partial class SteamTests
         var legendary = Jumps(9, 600_000, AchievementDifficulty.Legendary);
         context.AddRange(
             Jumps(8, 250_000, AchievementDifficulty.Epic),
-            new EarnedAchievement { LibraryEntryId = entryId, GameAchievement = legendary, EarnedAt = DateTime.UtcNow },
+            legendary,
             new SaveFile
             {
                 LibraryEntryId = entryId, Version = 1, FileName = "stats.json", StorageKey = Guid.NewGuid(), UploadedAt = DateTime.UtcNow,
                 SizeBytes = 1, ReaderId = "minecraft", Metrics = [new SaveMetric { Key = "jumps", Value = 10_000_000 }],
             });
         await context.SaveChangesAsync(Token);
+        // By hand too: the old schema does not say where an achievement came from.
+        await context.Database.ExecuteSqlAsync(
+            $"""INSERT INTO "EarnedAchievements" ("LibraryEntryId", "GameAchievementId", "EarnedAt") VALUES ({entryId}, {legendary.Id}, now())""", Token);
         context.ChangeTracker.Clear();
         Task<List<string>> JumpsAsync() => context.GameAchievements.AsNoTracking().Where(goal => goal.Metric == "jumps")
             .OrderBy(goal => goal.Tier).Select(goal => goal.Difficulty.ToString()).ToListAsync(Token);
