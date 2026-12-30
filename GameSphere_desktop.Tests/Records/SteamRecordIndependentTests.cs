@@ -83,6 +83,7 @@ public sealed class SteamRecordIndependentTests : IDisposable
     [InlineData(GameStore.Gog, "drive_c")]
     public void A_heroic_game_has_the_record_of_its_prefix(GameStore store, string drive)
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Only the games of Linux have prefixes.");
         Write("games/mine/steam_appid.txt", $"{App}");
         Write("home/.config/heroic/config.json", $$"""{"defaultSettings":{"winePrefix":"{{At("home/general")}}"},"version":"v0"}""");
         Write("home/.config/heroic/GamesConfig/Sugar.json", $$"""{"Sugar":{"winePrefix":"{{At("prefix")}}"},"version":"v0"}""");
@@ -103,7 +104,10 @@ public sealed class SteamRecordIndependentTests : IDisposable
         var game = Game(At("games/mine"), store);
         var records = Records();
 
-        records.Note(game, [new RunningProgram(1, "/usr/bin/wine", ["wine", "Z:" + program.Replace('/', '\\')])]);
+        // As Wine opens it on Linux.
+        records.Note(game, [OperatingSystem.IsWindows()
+            ? new RunningProgram(1, program, [program])
+            : new RunningProgram(1, "/usr/bin/wine", ["wine", "Z:" + program.Replace('/', '\\')])]);
 
         Assert.Equal(["ONE"], Names(records.Read([game], CancellationToken.None)));
     }
