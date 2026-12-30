@@ -115,7 +115,7 @@ Para experimentar sem mexer na instalação de sempre, usa outra pasta de dados:
 
 Muda `<Version>` em `GameSphere_desktop/GameSphere_desktop.csproj` e as notas em
 `GameSphere_desktop/CHANGES.txt` (até 3 linhas de texto simples em `[pt]` e em `[en]`). Depois corre o
-workflow **Desktop packages** na `dev` ou na `main` com `publish` ligado.
+workflow **Desktop packages** na `main` com `publish` ligado: na `dev` só cria e prova os pacotes.
 
 ## Ambiente Docker
 
