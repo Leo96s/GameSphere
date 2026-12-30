@@ -1,3 +1,7 @@
+## v0.39.1 - 2026-12-30
+* chore(desktop): prepare version 0.2.0 of the PC app
+* feat: earn achievements from the things done and the chapters of a save
+* ci: publish the PC app only from main
 ## v0.38.1 - 2026-12-30
 * test(desktop): keep the Linux cases of the records on Linux
 * feat: mark Steam achievements of games outside the account
