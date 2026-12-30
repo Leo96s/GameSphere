@@ -1,6 +1,6 @@
 name: Desktop packages
 
-# Os pacotes da app para PC. Só publica quando é pedido à mão, na dev ou na main, depois de os dois passarem a prova.
+# Os pacotes da app para PC. Só publica quando é pedido à mão, na main, depois de os dois passarem a prova.
 on:
   workflow_dispatch:
     inputs:
@@ -150,7 +150,7 @@ jobs:
   publish:
     name: Publish the release
     needs: package
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
