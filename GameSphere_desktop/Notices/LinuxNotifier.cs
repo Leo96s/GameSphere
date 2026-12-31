@@ -6,12 +6,14 @@ namespace GameSphere_desktop.Notices;
 /// A notice of the desktop, by the notification specification of freedesktop.org. With no actions. It is followed until
 /// the service closes it, and closed by the app when it must go, so that there are never two.
 /// </summary>
-public sealed class LinuxNotifier(string? busAddress, IErrorLog log, TimeProvider? clock = null) : INotifier
+public sealed class LinuxNotifier(
+    string? busAddress, IErrorLog log, TimeProvider? clock = null, Func<NoticeIcon, Task<string?>>? picture = null) : INotifier
 {
     private const string Service = "org.freedesktop.Notifications";
     private const string ObjectPathName = "/org/freedesktop/Notifications";
     private const int LetTheSystemDecide = -1;
     private static readonly TimeSpan CallLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan PictureLimit = TimeSpan.FromSeconds(3);
     // A bit more than a notice usually stays.
     private static readonly TimeSpan LongestShown = TimeSpan.FromSeconds(12);
 
@@ -22,15 +24,15 @@ public sealed class LinuxNotifier(string? busAddress, IErrorLog log, TimeProvide
             return;
         }
 
+        // First, while still in the thread of the window, where it is drawn.
+        var image = await PictureOfAsync(notice, close);
         try
         {
             using var bus = new DBusConnection(busAddress);
             await bus.ConnectAsync().AsTask().WaitAsync(CallLimit, close);
             var capabilities = await bus.CallMethodAsync(
                 AskCapabilities(bus), static (message, _) => message.GetBodyReader().ReadArrayOfString()).WaitAsync(CallLimit, close);
-            var body = string.Join(' ', new[] { notice.XpText is null ? null : notice.XpText + ".", notice.Body }
-                .Where(part => !string.IsNullOrEmpty(part)));
-            await ShowUntilClosedAsync(bus, notice.Title, Escape(body, capabilities), close);
+            await ShowUntilClosedAsync(bus, notice.Title, Escape(BodyOf(notice), capabilities), image, close);
         }
         catch (Exception exception) when (exception is DBusExceptionBase or TimeoutException or IOException or InvalidOperationException
             or System.Net.Sockets.SocketException)
@@ -39,7 +41,37 @@ public sealed class LinuxNotifier(string? busAddress, IErrorLog log, TimeProvide
         }
     }
 
-    private async Task ShowUntilClosedAsync(DBusConnection bus, string title, string body, CancellationToken close)
+    // The notice goes with or without it.
+    private async Task<string> PictureOfAsync(Notice notice, CancellationToken close)
+    {
+        if (notice.Icon is not { } icon || picture is null)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            return await picture(icon).WaitAsync(PictureLimit, close) ?? string.Empty;
+        }
+        catch (Exception exception) when (!close.IsCancellationRequested)
+        {
+            log.Write("Notices.Picture", exception);
+            return string.Empty;
+        }
+    }
+
+    // One sentence after the other.
+    private static string BodyOf(Notice notice)
+    {
+        string[] parts =
+        [
+            .. new[] { notice.XpText is null ? null : notice.XpText + ".", notice.Body, notice.More, notice.Context }
+                .Where(part => !string.IsNullOrEmpty(part)).Cast<string>(),
+        ];
+        return string.Join(' ', parts.Select((part, index) => index == parts.Length - 1 || part[^1] is '.' or '!' or '?' ? part : part + "."));
+    }
+
+    private async Task ShowUntilClosedAsync(DBusConnection bus, string title, string body, string image, CancellationToken close)
     {
         var gate = new Lock();
         var ended = new HashSet<uint>();
@@ -67,7 +99,7 @@ public sealed class LinuxNotifier(string? busAddress, IErrorLog log, TimeProvide
             ObserverFlags.EmitOnConnectionFailed, emitOnCapturedContext: false).AsTask().WaitAsync(CallLimit, close);
 
         // Not cancelled here, because without the number it could not be closed.
-        var number = await bus.CallMethodAsync(Notify(bus, title, body), static (message, _) => message.GetBodyReader().ReadUInt32())
+        var number = await bus.CallMethodAsync(Notify(bus, title, body, image), static (message, _) => message.GetBodyReader().ReadUInt32())
             .WaitAsync(CallLimit);
         lock (gate)
         {
@@ -115,7 +147,7 @@ public sealed class LinuxNotifier(string? busAddress, IErrorLog log, TimeProvide
         return writer.CreateMessage();
     }
 
-    private static MessageBuffer Notify(DBusConnection bus, string title, string body)
+    private static MessageBuffer Notify(DBusConnection bus, string title, string body, string image)
     {
         var writer = bus.GetMessageWriter();
         try
@@ -123,11 +155,19 @@ public sealed class LinuxNotifier(string? busAddress, IErrorLog log, TimeProvide
             writer.WriteMethodCallHeader(Service, ObjectPathName, Service, "Notify", "susssasa{sv}i");
             writer.WriteString("GameSphere");
             writer.WriteUInt32(0);
-            writer.WriteString(string.Empty);
+            writer.WriteString(image);
             writer.WriteString(title);
             writer.WriteString(body);
             writer.WriteArray(Array.Empty<string>());
-            writer.WriteDictionaryEnd(writer.WriteDictionaryStart());
+            var hints = writer.WriteDictionaryStart();
+            if (image.Length > 0)
+            {
+                writer.WriteDictionaryEntryStart();
+                writer.WriteString("image-path");
+                writer.WriteVariantString(image);
+            }
+
+            writer.WriteDictionaryEnd(hints);
             writer.WriteInt32(LetTheSystemDecide);
             return writer.CreateMessage();
         }

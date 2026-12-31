@@ -150,7 +150,7 @@ test('user adds a game, updates its save and removes it', async () => {
     await page.getByText(/^[1-9]\d*\/\d+$/).waitFor();
 
     await page.getByRole('link', { name: 'Minecraft', exact: true }).click();
-    await page.getByRole('heading', { name: 'Closest to done' }).waitFor();
+    await page.getByRole('heading', { name: /achievements earned/ }).waitFor();
 
     const newer = JSON.stringify({ stats: { 'minecraft:custom': { 'minecraft:jump': 90000 } }, DataVersion: 3955 });
     await page.getByLabel('Upload save').setInputFiles({ name: 'newer.json', mimeType: 'application/json', buffer: Buffer.from(newer) });

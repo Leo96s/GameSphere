@@ -78,18 +78,18 @@ export const Achievements: StoryObj = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Minecraft', level: 1 });
-    await canvas.findByRole('heading', { name: 'Closest to done' });
-    expect(canvas.getByRole('heading', { name: /Blocks mined/, level: 2 })).toBeInTheDocument();
+    await canvas.findByRole('heading', { name: '1 of 4 (25%) achievements earned', level: 2 });
+    expect(canvas.getByRole('heading', { name: 'Not unlocked 3', level: 3 })).toBeInTheDocument();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Locked 1' }));
-    expect(canvas.getByRole('heading', { name: /Ender dragons/i })).toBeInTheDocument();
-    expect(canvas.queryByRole('heading', { name: /Blocks mined/ })).toBeNull();
+    expect(canvas.getByText('Dragon Slayer')).toBeInTheDocument();
+    expect(canvas.queryByText('Mine 100 blocks')).toBeNull();
   },
 };
 
 export const NoSaves: StoryObj = {
   render: page(nothing),
-  play: async ({ canvasElement }) => { await within(canvasElement).findByRole('heading', { name: 'No saves of this game yet' }); },
+  play: async ({ canvasElement }) => { await within(canvasElement).findByRole('heading', { name: 'No achievements in this game yet' }); },
 };
 
 export const MissingReader: StoryObj = {
@@ -112,9 +112,10 @@ export const ProgressFailsAlone: StoryObj = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'Minecraft', level: 1 });
     await canvas.findByRole('alert');
+    canvas.getByRole('heading', { name: 'We could not read the achievements' });
     achievementsDown = false;
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
-    await canvas.findByRole('heading', { name: 'Closest to done' });
+    await canvas.findByRole('heading', { name: '1 of 4 (25%) achievements earned' });
   },
 };
 
@@ -125,7 +126,7 @@ export const UploadShowsWhatWasEarned: StoryObj = {
     await userEvent.upload(await canvas.findByLabelText('Upload save'), new File(['{}'], 'stats.json'));
     const result = await dialog();
     expect(result.getByRole('heading', { name: '1 new achievement' })).toBeInTheDocument();
-    expect(result.getByText(/Blocks mined/)).toBeInTheDocument();
+    expect(result.getByText('Mine 100 blocks')).toBeInTheDocument();
     await userEvent.click(result.getByRole('button', { name: 'Close' }));
   },
 };
@@ -238,7 +239,7 @@ export const HoursEarnAchievements: StoryObj = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: /Hours played/ });
+    await canvas.findByText('Play for 10 hours');
     // Without a save the page still says what one would bring.
     expect(canvas.getByText(/Upload the first save|first save/)).toBeInTheDocument();
     expect(canvas.getByText('0 / 1', { selector: 'dd' })).toBeInTheDocument();
@@ -440,43 +441,43 @@ const withSteam: Routes = {
   'get /library/5/saves': { data: [] },
 };
 const steamSection = async (canvasElement: HTMLElement) =>
-  within(await within(canvasElement).findByRole('region', { name: 'Steam achievements' }));
+  within(await within(canvasElement).findByRole('region', { name: 'Achievements' }));
 
 export const SteamAchievements: StoryObj = {
   render: page(withSteam),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const section = await steamSection(canvasElement);
-    section.getByText('1 / 4');
+    section.getByRole('heading', { name: '2 of 5 (40%) achievements earned' });
     const rows = section.getAllByRole('listitem');
     expect(rows).toHaveLength(4);
-    // Earned first, then the missing ones from the most common to the rarest.
-    expect(rows[0]).toHaveTextContent(/First steps.*About First steps.*Hard\s*250 XP.*82\.6% of players.*Completed on 01\/12\/2026/);
-    expect(rows[1]).toHaveTextContent('A very long name');
-    expect(rows[2]).toHaveTextContent(/Hidden achievement.*It is revealed when you earn it\./);
+    section.getByText('1 hidden achievement remaining');
+    // Earned first, and of the same time the hardest. Then the missing ones from the most common to the rarest.
+    expect(rows[0]).toHaveTextContent(/First steps.*About First steps.*Unlocked 1 Dec 2026 at \d\d:00.*Hard\s*250 XP.*82\.6% of players/);
+    expect(rows[2]).toHaveTextContent('A very long name');
     expect(rows[3]).toHaveTextContent('less than 0.1% of players');
-    expect(within(rows[3]).queryByRole('progressbar')).toBeNull();
-    expect(canvas.queryByRole('heading', { name: /^steam/ })).toBeNull();
-    canvas.getByRole('heading', { name: /Blocks mined/ });
+    expect(within(rows[3]!).queryByRole('progressbar')).toBeNull();
+    expect(canvas.queryByText(/steam:/)).toBeNull();
+    canvas.getByText('Mine 100 blocks');
     canvas.getByText(/first save of this game to also get the achievements/);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 
-    // The image that fails gives its place to a placeholder.
+    // The image that fails leaves the symbol, which is always under it.
     await waitFor(() => expect(rows[0]!.querySelector('img')).toBeNull());
-    const image = rows[3]!.querySelector('img')!;
+    expect(rows[0]!.querySelector('.ic svg')).not.toBeNull();
+    const image = rows[2]!.querySelector('img')!;
     expect(image).toHaveAttribute('alt', '');
     expect(image).toHaveAttribute('referrerpolicy', 'no-referrer');
     expect(image).toHaveAttribute('loading', 'lazy');
-    expect(rows[2]!.querySelector('img')).toBeNull();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Completed 2' }));
-    expect(section.getAllByRole('listitem')).toHaveLength(1);
-    canvas.getByRole('heading', { name: /Blocks mined/ });
+    expect(section.getAllByRole('listitem')).toHaveLength(2);
     await userEvent.click(canvas.getByRole('button', { name: 'In progress 0' }));
-    expect(canvas.queryByRole('region', { name: 'Steam achievements' })).toBeNull();
+    expect(section.queryAllByRole('listitem')).toHaveLength(0);
     canvas.getByText('No achievements in this state.');
     await userEvent.click(canvas.getByRole('button', { name: 'Locked 3' }));
-    expect((await steamSection(canvasElement)).getAllByRole('listitem')).toHaveLength(3);
+    expect(section.getAllByRole('listitem')).toHaveLength(2);
+    canvas.getByText('1 hidden achievement remaining');
     expect(canvas.queryByText('No achievements in this state.')).toBeNull();
   },
 };
@@ -489,14 +490,14 @@ export const ManySteamAchievements: StoryObj = {
   }),
   play: async ({ canvasElement }) => {
     const section = await steamSection(canvasElement);
-    expect(section.getAllByRole('listitem')).toHaveLength(24);
+    expect(section.getAllByRole('listitem')).toHaveLength(12);
     within(canvasElement).getByText(/more achievements show up/);
-    await userEvent.click(section.getByRole('button', { name: 'Show all' }));
+    await userEvent.click(section.getByRole('button', { name: 'Show all 30' }));
     expect(section.getAllByRole('listitem')).toHaveLength(30);
-    const firstNew = section.getAllByRole('listitem')[24]!;
+    const firstNew = section.getAllByRole('listitem')[12]!;
     await waitFor(() => expect(firstNew).toHaveFocus());
     expect(firstNew).toHaveAttribute('tabindex', '-1');
-    expect(section.queryByRole('button', { name: 'Show all' })).toBeNull();
+    expect(section.queryByRole('button', { name: 'Show all 30' })).toBeNull();
   },
 };
 
@@ -523,51 +524,50 @@ export const SteamOnlyGameAndLanguage: StoryObj = {
     const canvas = within(canvasElement);
     let section = await steamSection(canvasElement);
     canvas.getByText(/first save|save of this game/i);
-    expect(canvas.queryByRole('heading', { name: /Blocks mined/ })).toBeNull();
-    expect(canvas.queryByRole('heading', { name: 'Closest to done' })).toBeNull();
+    expect(canvas.queryByText(/Mine \d/)).toBeNull();
     let rows = section.getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Old one');
     expect(rows[0]).toHaveTextContent('100% of players');
-    expect(rows[1]).toHaveTextContent(/No date.*0% of players.*Completed$/);
+    expect(rows[1]).toHaveTextContent(/No date.*Unlocked.*0% of players/);
     expect(rows[1]).not.toHaveTextContent('About');
     expect(rows[2]).toHaveTextContent(/Secret ending.*About Secret ending.*5% of players/);
-    expect(rows[2]).not.toHaveTextContent('Hidden achievement');
-    expect(rows[3]).toHaveTextContent(/Hidden achievement.*It is revealed when you earn it\..*3% of players/);
+    canvas.getByText('1 hidden achievement remaining');
 
     setLocale('pt');
-    await canvas.findByText('Old one pt');
-    section = within(canvas.getByRole('region', { name: 'Conquistas da Steam' }));
+    await canvas.findByText('Old one pt', { selector: 'strong' });
+    section = within(canvas.getByRole('region', { name: 'Conquistas' }));
     rows = section.getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent(/Old one pt.*Sobre Old one.*100% dos jogadores/);
     expect(rows[2]).toHaveTextContent('Secret ending pt');
-    expect(rows[3]).toHaveTextContent('Conquista escondida');
+    canvas.getByText('mais 1 conquista escondida');
 
     setLocale('en');
-    await canvas.findByText('Old one');
+    await canvas.findByText('Old one', { selector: 'strong' });
     await userEvent.click(canvas.getByRole('button', { name: 'In progress 0' }));
-    expect(canvas.queryByRole('region', { name: 'Steam achievements' })).toBeNull();
+    expect(section.queryAllByRole('listitem')).toHaveLength(0);
     canvas.getByText('No achievements in this state.');
   },
 };
 
 const manySteam = (count: number) => Array.from({ length: count }, (_, index) => steam(200 + index, `Step ${index + 1}`, 50, 'locked'));
 
-export const ExactlyTwentyFourSteamAchievements: StoryObj = {
-  render: page(onlySteam(manySteam(24))),
+export const ExactlyTwelveSteamAchievements: StoryObj = {
+  render: page(onlySteam(manySteam(12))),
   play: async ({ canvasElement }) => {
     const section = await steamSection(canvasElement);
-    expect(section.getAllByRole('listitem')).toHaveLength(24);
-    expect(section.queryByRole('button', { name: 'Show all' })).toBeNull();
+    expect(section.getAllByRole('listitem')).toHaveLength(12);
+    expect(section.queryByRole('button', { name: /Show all/ })).toBeNull();
   },
 };
 
-export const TwentyFiveSteamAchievements: StoryObj = {
-  render: page(onlySteam(manySteam(25))),
+export const ThirteenSteamAchievements: StoryObj = {
+  render: page(onlySteam(manySteam(13))),
   play: async ({ canvasElement }) => {
     const section = await steamSection(canvasElement);
-    expect(section.getAllByRole('listitem')).toHaveLength(24);
-    await userEvent.click(section.getByRole('button', { name: 'Show all' }));
-    expect(section.getAllByRole('listitem')).toHaveLength(25);
+    expect(section.getAllByRole('listitem')).toHaveLength(12);
+    await userEvent.click(section.getByRole('button', { name: 'Show all 13' }));
+    expect(section.getAllByRole('listitem')).toHaveLength(13);
   },
 };
 
@@ -626,13 +626,13 @@ const unread = steamItems.map((item) => (item === done ? item : { ...item, state
 const goOnUntilEarned = async (canvas: ReturnType<typeof within>) => {
   await userEvent.click(canvas.getByRole('tab', { name: 'Achievements' }));
   await timers.run();
-  const section = within(await canvas.findByRole('region', { name: 'Steam achievements' }));
-  section.getByText('0 / 4');
+  const section = within(await canvas.findByRole('region', { name: 'Achievements' }));
+  section.getByRole('heading', { name: /^1 of 5 / });
   expect(timers.delays()).toEqual([5000]);
   canvas.getByText(/are read in the background/);
   arrived = 'earned';
   await timers.run();
-  await section.findByText('1 / 4');
+  await section.findByRole('heading', { name: /^2 of 5 / });
   expect(timers.delays()).toEqual([12_000]);
   await timers.run();
   expect(timers.delays()).toEqual([]);
@@ -801,7 +801,8 @@ export const BigTotalsAreGrouped: StoryObj = {
     await canvas.findByText('1,001 / 1,001', { selector: 'dd' });
     canvas.getByRole('button', { name: 'All 1,001' });
     canvas.getByRole('button', { name: 'Completed 1,001' });
-    expect(canvas.getByRole('heading', { name: /Blocks mined/ })).toHaveTextContent('1,001 / 1,001');
+    canvas.getByRole('heading', { name: 'Unlocked 1,001' });
+    canvas.getByRole('button', { name: 'Show all 1,001' });
   },
 };
 

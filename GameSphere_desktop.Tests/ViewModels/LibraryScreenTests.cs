@@ -156,14 +156,15 @@ public sealed class LibraryScreenTests
 
         Assert.Equal(("Hades", "A jogar, ação, rpg", "1,5 h", "2/5", "100"),
             (sheet.Title, sheet.Meta, sheet.Hours, sheet.Achievements, sheet.Xp));
-        Assert.Equal(["Todas 5", "Em curso 1", "Concluídas 2", "Bloqueadas 2"], sheet.Filters.Select(filter => filter.Text));
-        var near = sheet.Lines.OfType<AchievementRow>().First();
-        Assert.Equal(("Horas jogadas: 20", "Média", "100 XP"), (near.Name, near.DifficultyName, near.Xp));
-        Assert.Contains(sheet.Lines.OfType<AchievementHeading>(), heading => heading.Text == "Conquistas da Steam" && heading.Count == "1 / 2");
-        Assert.Contains(sheet.Lines.OfType<AchievementHeading>(), heading => heading.Text == "Peixes apanhados");
+        Assert.Equal(["Todas 5", "Em progresso 1", "Concluídas 2", "Bloqueadas 2"], sheet.Filters.Select(filter => filter.Text));
+        var near = sheet.Lines.OfType<AchievementRow>().First(row => !row.IsDone);
+        Assert.Equal(("Veterano", "Média", "100 XP"), (near.Name, near.DifficultyName, near.Xp));
+        Assert.Equal([("Obtidas", "2"), ("Por obter", "2")],
+            sheet.Lines.OfType<AchievementHeading>().Select(heading => (heading.Text, heading.Count!)));
 
         sheet.Filter = sheet.Filters.Single(filter => filter.Value == "Locked");
-        Assert.Equal(2, sheet.Lines.OfType<AchievementRow>().Count(row => !row.IsNear));
+        Assert.Single(sheet.Lines.OfType<AchievementRow>());
+        Assert.Single(sheet.Lines.OfType<AchievementHidden>());
 
         sheet.Tab = GameTab.Saves;
         var save = Assert.Single(sheet.Saves);

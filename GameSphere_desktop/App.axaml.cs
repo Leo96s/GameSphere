@@ -175,8 +175,11 @@ public partial class App : Application
             {
                 window.BringToFront();
                 _main.OpenNotice(notice);
-            })
-            : new LinuxNotifier(DBusAddress.Session, log);
+            }, _session.GetIconAsync)
+            : new LinuxNotifier(
+                DBusAddress.Session, log,
+                // Beside the images of Steam, so that unlinking deletes them too.
+                picture: new NoticePictures(folder.FilePath("icons"), _session.GetIconAsync, log).FileAsync);
         _notices = NoticeBoard.Follow(_session, Texts.Shared, clock, notifier, log, OnUi);
         window.CloseRequested += async () => _main.CloseWindow(await DesktopFeatures.HasTrayAsync(log));
         window.Activated += (_, _) => _main.ComeBack();

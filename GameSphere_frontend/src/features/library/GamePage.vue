@@ -46,6 +46,10 @@ const earnedXp = computed(() => (achievements.value?.items ?? [])
   .reduce((sum: number, item: Achievement) => sum + (item.state === "done" ? item.xp : 0), 0))
 const reader = computed(() => saves.value?.find((save: { reader: string | null }) => save.reader)?.reader ?? null)
 const partError = computed(() => achievementsRequest.error.value ?? savesRequest.error.value)
+/** When the achievements on the page were read, which is what is said when a new read fails. */
+const readAt = ref<Date | null>(null)
+watch(() => achievementsRequest.data.value, () => { readAt.value = new Date() })
+const fileInput = ref<HTMLInputElement | null>(null)
 const hasSteam = computed(() => Boolean(achievements.value?.items.some((item: Achievement) => item.metric === "steam")))
 /** What a save brings is said another way when the game already has the achievements of Steam. */
 const saveText = (key: string) => t(hasSteam.value ? `${key}Steam` : key)
@@ -205,7 +209,7 @@ onUnmounted(() => {
             <ProgressCells v-if="achievements?.total" class="!h-7 max-w-xl" :ratio="achievements.completed / achievements.total" />
             <div class="flex flex-wrap items-center gap-3">
               <div>
-                <input :id="uploadId" type="file" class="peer sr-only" :disabled="uploaded !== null" @change="send">
+                <input :id="uploadId" ref="fileInput" type="file" class="peer sr-only" :disabled="uploaded !== null" @change="send">
                 <label :for="uploadId" :class="[buttonVariants({ size: 'lg' }), 'upload h-11 cursor-pointer peer-focus-visible:outline-solid peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-disabled:opacity-60']">
                   <UploadIcon aria-hidden="true" />{{ t('game.upload') }}
                 </label>
@@ -231,22 +235,36 @@ onUnmounted(() => {
       <Notice v-if="isReadingSteam" class="mt-5 mb-3">{{ t('game.steamReading') }}</Notice>
 
       <Tabs v-model="tab" :tabs="tabs" :label="t('game.sections')">
-        <template v-for="part in ['achievements', 'saves']" :key="part" #[part]>
+        <template #achievements>
+          <Notice v-if="savesRequest.error.value" variant="error" class="mb-5">
+            {{ t('game.progressError') }} {{ errorMessage(savesRequest.error.value) }}
+            <template #action><Button variant="outline" @click="load">{{ t('actions.retry') }}</Button></template>
+          </Notice>
+          <!-- Rocket League counts from its matches and typed totals, so no save is asked for here. -->
+          <RocketLeagueTotals v-if="game.rocketLeague" :game-id="id" :rocket-league="game.rocketLeague" @changed="load" />
+          <template v-if="achievements && (saves || savesRequest.error.value)">
+            <Notice v-if="achievements.items.length && saves && !reader && !game.rocketLeague" class="mb-5">{{ saveText(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</Notice>
+            <AchievementsTab
+              :items="achievements.items" :reader="reader" :outside-steam="achievements.isOutsideSteamAccount"
+              :error="achievementsRequest.error.value" :read-at="readAt" :missing-reader="Boolean(saves?.length)" :can-upload="!game.rocketLeague"
+              @retry="load" @upload="fileInput?.click()"
+            />
+          </template>
+          <AchievementsTab
+            v-else-if="achievementsRequest.error.value || achievementsRequest.isSlow.value || savesRequest.isSlow.value"
+            :items="null" :reader="null" :error="achievementsRequest.error.value" @retry="load"
+          />
+        </template>
+        <template #saves>
           <Notice v-if="partError" variant="error" class="mb-5">
             {{ t('game.progressError') }} {{ errorMessage(partError) }}
             <template #action><Button variant="outline" @click="load">{{ t('actions.retry') }}</Button></template>
           </Notice>
-          <!-- Rocket League counts from its matches and typed totals, so no save is asked for here. -->
-          <RocketLeagueTotals v-if="part === 'achievements' && game.rocketLeague" :game-id="id" :rocket-league="game.rocketLeague" @changed="load" />
           <template v-if="achievements && saves">
-            <template v-if="part === 'achievements' && (achievements.total || game.rocketLeague)">
-              <Notice v-if="!reader && !game.rocketLeague" class="mb-5">{{ saveText(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</Notice>
-              <AchievementsTab :items="achievements.items" :reader="reader" :outside-steam="achievements.isOutsideSteamAccount" />
-            </template>
-            <SavesTab v-else-if="part === 'saves' && saves.length" :game-id="id" :saves="saves" @changed="load" />
+            <SavesTab v-if="saves.length" :game-id="id" :saves="saves" @changed="load" />
             <div v-else class="grid max-w-2xl gap-3">
-              <h2 class="text-2xl font-extrabold">{{ saves.length ? t('game.missingTitle') : t('game.emptyTitle') }}</h2>
-              <p>{{ saveText(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</p>
+              <h2 class="text-2xl font-extrabold">{{ t('game.emptyTitle') }}</h2>
+              <p>{{ saveText('game.emptyBody') }}</p>
               <p class="text-sm text-muted-foreground">{{ t('add.limit') }}</p>
             </div>
           </template>
@@ -262,9 +280,11 @@ onUnmounted(() => {
 
     <Dialog v-model:open="isResultOpen" :title="resultTitle">
       <template v-if="result">
-        <ul v-if="result.unlocked.length" class="max-h-72 divide-y overflow-y-auto" :aria-label="resultTitle">
-          <AchievementRow v-for="item in result.unlocked" :key="item.id" :achievement="item" named />
-        </ul>
+        <div v-if="result.unlocked.length" class="ach">
+          <ul class="ach-rows max-h-72 overflow-y-auto p-2" :aria-label="resultTitle">
+            <AchievementRow v-for="item in result.unlocked" :key="item.id" :achievement="item" />
+          </ul>
+        </div>
         <p v-else>{{ result.reader ? t('game.nothingNew') : saveText('game.missingBody') }}</p>
         <p v-if="levelledUp && player" class="text-lg font-extrabold">{{ t('game.levelUp', { level: player.level }) }}</p>
         <LevelBar v-if="player" :level="player.level" :xp-in-level="player.xpInLevel" :xp-for-next-level="player.xpForNextLevel" />

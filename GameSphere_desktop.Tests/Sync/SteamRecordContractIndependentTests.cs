@@ -41,7 +41,8 @@ public sealed class SteamRecordContractIndependentTests
         Assert.Equal(Fields("SteamRecordRequest"), body.RootElement.EnumerateObject().Select(field => field.Name).Order());
         Assert.All(body.RootElement.GetProperty("achievements").EnumerateArray(), item =>
             Assert.Equal(Fields("SteamRecordAchievement"), item.EnumerateObject().Select(field => field.Name).Order()));
-        Assert.Equal(new UnlockedAchievement(3, 50), Assert.Single(answer.Earned));
+        var earned = Assert.Single(answer.Earned);
+        Assert.Equal((3, 50, "steam"), (earned.Id, earned.Xp, earned.Metric));
         Assert.Equal(1, answer.Ignored);
     }
 

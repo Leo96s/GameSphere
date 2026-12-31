@@ -70,7 +70,12 @@ public sealed record SiteSteamAchievement(SiteText? Name, SiteText? Description,
 
 public sealed record SiteAchievement(
     int Id, string Metric, int Tier, long Target, AchievementDifficulty Difficulty, int Xp, long Progress, AchievementState State,
-    DateTimeOffset? EarnedAt, SiteSteamAchievement? Steam, string? Source = null);
+    DateTimeOffset? EarnedAt, SiteSteamAchievement? Steam, string? Source = null,
+    // Zero from a server, or a cache, of before they were sent.
+    int Position = 0, int Positions = 0);
+
+/// <summary>One of the last achievements of the account, with the game it is of.</summary>
+public sealed record SiteRecentAchievement(int GameId, string GameTitle, SiteAchievement Achievement);
 
 public sealed record SiteGameAchievements(
     int Total, int Completed, IReadOnlyList<SiteAchievement> Items, bool IsOutsideSteamAccount = false);
@@ -113,7 +118,11 @@ public sealed record SitePc(int Id, string Name, string Platform, DateTimeOffset
 /// <summary>The whole library as it was read at <see cref="ReadAt"/>.</summary>
 public sealed record LibrarySnapshot(
     DateTimeOffset ReadAt, SiteAccount? Account, SiteProgress Progress, IReadOnlyList<SiteGame> Games, IReadOnlyList<SiteMedal> Medals,
-    IReadOnlyList<SiteGeneralAchievement> General);
+    IReadOnlyList<SiteGeneralAchievement> General)
+{
+    /// <summary>The last achievements in any game, or null when they did not arrive.</summary>
+    public IReadOnlyList<SiteRecentAchievement>? Recent { get; init; }
+}
 
 /// <summary>What the page of one game shows.</summary>
 public sealed record GameSnapshot(

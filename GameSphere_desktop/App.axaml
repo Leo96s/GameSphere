@@ -10,5 +10,6 @@
   <Application.Styles>
     <SimpleTheme />
     <StyleInclude Source="avares://GameSphere/Views/Styles/Look.axaml" />
+    <StyleInclude Source="avares://GameSphere/Views/Styles/Achievements.axaml" />
   </Application.Styles>
 </Application>

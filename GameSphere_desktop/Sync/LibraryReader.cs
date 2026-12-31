@@ -160,7 +160,11 @@ public sealed class LibraryReader
 
         if (Library is { } library)
         {
-            Library = library with { Games = [.. library.Games.Where(game => game.Id != gameId)] };
+            Library = library with
+            {
+                Games = [.. library.Games.Where(game => game.Id != gameId)],
+                Recent = library.Recent?.Where(found => found.GameId != gameId).ToList(),
+            };
         }
 
         Notify();
@@ -284,7 +288,8 @@ public sealed class LibraryReader
             }
 
             var site = _site();
-            var read = await Task.Run(() => ReadAllAsync(site, link), link);
+            var recent = Library?.Recent;
+            var read = await Task.Run(() => ReadAllAsync(site, recent, link), link);
             if (changes != _changes)
             {
                 // Read again, because something was changed meanwhile.
@@ -334,7 +339,8 @@ public sealed class LibraryReader
         }
     }
 
-    private async Task<LibrarySnapshot> ReadAllAsync(ILibrarySite site, CancellationToken link)
+    private async Task<LibrarySnapshot> ReadAllAsync(
+        ILibrarySite site, IReadOnlyList<SiteRecentAchievement>? recent, CancellationToken link)
     {
         var account = (await site.CheckAsync(link)).Account;
         // By id, because a game added meanwhile moves the others from one page to the next.
@@ -355,7 +361,25 @@ public sealed class LibraryReader
 
         return new LibrarySnapshot(
             _clock.GetUtcNow(), account, await site.ProgressAsync(link), [.. games.Values], await site.MedalsAsync(link),
-            await site.GeneralAchievementsAsync(link));
+            await site.GeneralAchievementsAsync(link))
+        {
+            Recent = await ReadRecentAsync(site, recent, link),
+        };
+    }
+
+    // Without them the rest is still shown, with what was read of them before.
+    private async Task<IReadOnlyList<SiteRecentAchievement>?> ReadRecentAsync(
+        ILibrarySite site, IReadOnlyList<SiteRecentAchievement>? recent, CancellationToken link)
+    {
+        try
+        {
+            return await site.RecentAchievementsAsync(link);
+        }
+        catch (ApiException exception) when (exception.Kind != ApiFailure.Unauthorized && !link.IsCancellationRequested)
+        {
+            _log.Write("LibraryReader.Recent", exception);
+            return recent;
+        }
     }
 
     private async Task ReadGameAsync()

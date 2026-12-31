@@ -22,6 +22,10 @@ public sealed partial class GameSphereApi : ILibrarySite
         ReadAsync<SiteGameAchievements, SiteGameAchievements>(
             $"/api/library/{gameId}/achievements", SiteDataRules.Clean, cancellationToken);
 
+    public Task<IReadOnlyList<SiteRecentAchievement>> RecentAchievementsAsync(CancellationToken cancellationToken) =>
+        ReadAsync<List<SiteRecentAchievement>, IReadOnlyList<SiteRecentAchievement>>(
+            "/api/library/achievements/recent", SiteDataRules.CleanRecent, cancellationToken);
+
     public Task<IReadOnlyList<SiteGeneralAchievement>> GeneralAchievementsAsync(CancellationToken cancellationToken) =>
         ReadAsync<List<SiteGeneralAchievement>, IReadOnlyList<SiteGeneralAchievement>>(
             "/api/library/achievements/general", SiteDataRules.CleanGeneral, cancellationToken);

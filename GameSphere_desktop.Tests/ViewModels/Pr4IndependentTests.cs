@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
+using GameSphere_desktop.Localization;
 using GameSphere_desktop.Sync;
 using GameSphere_desktop.Tests.Sync;
 using GameSphere_desktop.Tests.Views;
@@ -150,14 +151,15 @@ public sealed class Pr4IndependentTests
                 1, "steam", 1, 1, AchievementDifficulty.Hard, 250, 0, AchievementState.Locked, null,
                 new SiteSteamAchievement(null, null, null, 3.5, IsHidden: true)));
         });
+        desk.Texts.Language = Language.Portuguese;
         var library = desk.Main.Library;
         library.OpenCard(library.Cards.Single(card => card.Title == SiteScreens.Away));
         await TestDesk.Until(() => !desk.Session.Library.IsReadingGame);
 
-        var row = Assert.Single(library.Sheet.Lines.OfType<AchievementRow>());
+        var hidden = Assert.Single(library.Sheet.Lines.OfType<AchievementHidden>());
 
-        Assert.True(row.IsHidden);
-        Assert.False(row.Icon.HasUrl);
+        Assert.Equal("mais 1 conquista escondida", hidden.Text);
+        Assert.Empty(library.Sheet.Lines.OfType<AchievementRow>());
         Assert.Empty(desk.Icons);
     }
 

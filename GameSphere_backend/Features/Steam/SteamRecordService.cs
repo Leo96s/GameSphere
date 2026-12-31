@@ -96,7 +96,8 @@ public sealed class SteamRecordService(
             {
                 LibraryEntryId = gameId, GameAchievementId = achievement.GameAchievementId, EarnedAt = at, FromApp = true,
             });
-            added.Add(AchievementDto.From(achievement.GameAchievement!, 1, at, achievement, fromApp: true));
+            added.Add(AchievementDto.From(
+                achievement.GameAchievement!, 1, at, AchievementPosition.Alone, achievement, fromApp: true));
         }
 
         entry.HasSteamRecord |= official.Count > 0;

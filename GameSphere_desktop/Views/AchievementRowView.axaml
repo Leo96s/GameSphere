@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.AchievementRowView" x:DataType="vm:AchievementRow">
+  <UserControl.Styles>
+    <Style Selector="StackPanel.side">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="MaxWidth" Value="240" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="StackPanel.side TextBlock">
+      <Setter Property="TextAlignment" Value="Right" />
+    </Style>
+    <Style Selector="StackPanel.side WrapPanel">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="ItemsAlignment" Value="End" />
+    </Style>
+    <!-- Narrow, what is said at the side goes below. -->
+    <ContainerQuery Name="achLine" Query="max-width:600">
+      <Style Selector="StackPanel.side">
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+        <Setter Property="MaxWidth" Value="10000" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+      </Style>
+      <Style Selector="StackPanel.side TextBlock">
+        <Setter Property="TextAlignment" Value="Left" />
+      </Style>
+      <Style Selector="StackPanel.side WrapPanel">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="ItemsAlignment" Value="Start" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+
+  <Panel Container.Name="achLine" Container.Sizing="Width">
+    <Border Name="row" Classes="achRow" Classes.todo="{Binding IsNotDone}" Focusable="True" IsTabStop="False"
+            AutomationProperties.Name="{Binding Description}" AutomationProperties.ControlTypeOverride="ListItem">
+      <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="8">
+        <c:AchievementIcon Width="64" Height="64" Margin="4" VerticalAlignment="Top" Symbol="{Binding Symbol}" Difficulty="{Binding Difficulty}"
+                           IsDone="{Binding IsDone}" Path="{Binding Icon.Path}" />
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="achName" Text="{Binding Name}" />
+          <TextBlock Classes="achSoft" Text="{Binding Task}" IsVisible="{Binding HasTask}" />
+          <TextBlock Classes="achSoft" Text="{Binding Detected}" IsVisible="{Binding IsDetected}" />
+          <!-- The bar grows up to its width and stays at the left. -->
+          <Grid Margin="0,4,0,0" IsVisible="{Binding HasProgress}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1000*" MaxWidth="420" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <c:FlatBar Ratio="{Binding Ratio}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="xs achSoft" Margin="12,0,0,0" Text="{Binding Progress}" TextWrapping="NoWrap" />
+          </Grid>
+          <TextBlock Classes="xs achSoft" Text="{Binding GameTitle}" IsVisible="{Binding HasGameTitle}" />
+        </StackPanel>
+        <StackPanel Classes="side" Spacing="4">
+          <TextBlock Classes="xs achSoft" Text="{Binding EarnedText}" IsVisible="{Binding HasEarnedText}" />
+          <WrapPanel ItemSpacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:DifficultyDot Difficulty="{Binding Difficulty}" VerticalAlignment="Center" />
+              <TextBlock Classes="xs achSoft" Text="{Binding DifficultyName}" />
+            </StackPanel>
+            <TextBlock Classes="xs achSoft" Text="{Binding Xp}" />
+            <TextBlock Classes="xs achSoft" Text="{Binding Rarity}" IsVisible="{Binding HasRarity}" />
+          </WrapPanel>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

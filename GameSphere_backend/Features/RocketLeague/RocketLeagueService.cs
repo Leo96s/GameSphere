@@ -126,11 +126,14 @@ public sealed class RocketLeagueService(
         var before = await earned.Select(candidate => candidate.GameAchievementId).ToListAsync(cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         await achievements.SyncAsync(gameId, isRocketLeague: true, cancellationToken);
-        return (await earned.Where(candidate => !before.Contains(candidate.GameAchievementId))
+        var unlocked = await earned.Where(candidate => !before.Contains(candidate.GameAchievementId))
                 .OrderBy(candidate => candidate.GameAchievement!.Metric).ThenBy(candidate => candidate.GameAchievement!.Tier)
                 .Select(candidate => new { candidate.GameAchievement, candidate.EarnedAt })
-                .ToListAsync(cancellationToken))
-            .Select(item => AchievementDto.From(item.GameAchievement!, item.GameAchievement!.Target, item.EarnedAt)).ToList();
+                .ToListAsync(cancellationToken);
+        var position = await AchievementPositions.ReadAsync(
+            context, unlocked.Select(item => (gameId, item.GameAchievement!)), cancellationToken);
+        return unlocked.Select(item => AchievementDto.From(
+            item.GameAchievement!, item.GameAchievement!.Target, item.EarnedAt, position(gameId, item.GameAchievement))).ToList();
     }
 
     /// <summary>A feat that the numbers of the match do not allow is dropped, and the match stays.</summary>

@@ -74,6 +74,24 @@
   <BoxShadows x:Key="DangerEdge">0 3 0 0 #74140F</BoxShadows>
   <BoxShadows x:Key="FieldShape">inset 0 -5 0 0 #520E1011</BoxShadows>
 
+  <!-- The panel of the achievements, dark in both themes. -->
+  <SolidColorBrush x:Key="AchPanel" Color="#17222F" />
+  <SolidColorBrush x:Key="AchPanelTop" Color="#1E2D3E" />
+  <SolidColorBrush x:Key="AchRow" Color="#223346" />
+  <SolidColorBrush x:Key="AchRowTodo" Color="#1B2836" />
+  <SolidColorBrush x:Key="AchLine" Color="#34495F" />
+  <SolidColorBrush x:Key="AchControl" Color="#64809B" />
+  <SolidColorBrush x:Key="AchText" Color="#F5F9FC" />
+  <SolidColorBrush x:Key="AchTextSoft" Color="#ABBDCD" />
+  <SolidColorBrush x:Key="AchTextTodo" Color="#C0CCD7" />
+  <SolidColorBrush x:Key="AchTextTodoSoft" Color="#97A9BA" />
+  <SolidColorBrush x:Key="AchBar" Color="#4FB3F2" />
+  <SolidColorBrush x:Key="AchBarTrack" Color="#0C131B" />
+  <SolidColorBrush x:Key="AchOnBar" Color="#0C1620" />
+  <SolidColorBrush x:Key="AchFocus" Color="#A5DBFF" />
+  <SolidColorBrush x:Key="AchSkeleton" Color="#2C4056" />
+  <Thickness x:Key="AchPadding">16</Thickness>
+
   <!-- The colours of the memory cards. White is readable on all of them. -->
   <Color x:Key="CardColourPc">#1F46D8</Color>
   <Color x:Key="CardColour0">#0E7C9B</Color>

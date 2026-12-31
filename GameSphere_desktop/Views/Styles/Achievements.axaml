@@ -1,0 +1,124 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:GameSphere_desktop.Views.Controls">
+
+  <!-- The panel of the achievements. Dark in both themes. -->
+  <Style Selector="Border.ach">
+    <Setter Property="Background" Value="{StaticResource AchPanel}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="TextElement.Foreground" Value="{StaticResource AchText}" />
+  </Style>
+  <Style Selector="Border.achTop">
+    <Setter Property="Background" Value="{StaticResource AchPanelTop}" />
+    <Setter Property="Padding" Value="{StaticResource AchPadding}" />
+  </Style>
+  <Style Selector="Border.ach :is(Control)">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-2" BorderThickness="3" BorderBrush="{StaticResource AchFocus}" CornerRadius="{StaticResource RadiusSm}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TextBlock.achSoft">
+    <Setter Property="Foreground" Value="{StaticResource AchTextSoft}" />
+    <Setter Property="FontSize" Value="{StaticResource TextSm}" />
+    <Setter Property="LineHeight" Value="20" />
+  </Style>
+  <Style Selector="c|FlatBar">
+    <Setter Property="Height" Value="6" />
+    <Setter Property="Fill" Value="{StaticResource AchBar}" />
+    <Setter Property="Track" Value="{StaticResource AchBarTrack}" />
+  </Style>
+  <Style Selector="c|FlatBar.big">
+    <Setter Property="Height" Value="12" />
+  </Style>
+  <Style Selector="c|DifficultyDot">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+  </Style>
+
+  <!-- A line -->
+  <Style Selector="Border.achRow">
+    <Setter Property="Background" Value="{StaticResource AchRow}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+    <Setter Property="Padding" Value="{StaticResource BoxPadding}" />
+  </Style>
+  <Style Selector="Border.achRow.todo">
+    <Setter Property="Background" Value="{StaticResource AchRowTodo}" />
+  </Style>
+  <Style Selector="TextBlock.achName">
+    <Setter Property="FontFamily" Value="{StaticResource FontBold}" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="LineHeight" Value="22" />
+  </Style>
+  <Style Selector="Border.achRow.todo TextBlock.achName">
+    <Setter Property="FontFamily" Value="{StaticResource FontSemiBold}" />
+    <Setter Property="Foreground" Value="{StaticResource AchTextTodo}" />
+  </Style>
+  <Style Selector="Border.achRow.todo TextBlock.achSoft">
+    <Setter Property="Foreground" Value="{StaticResource AchTextTodoSoft}" />
+  </Style>
+
+  <!-- Buttons of the panel: outlined, and filled for what to do next. -->
+  <Style Selector="Button.ach">
+    <Setter Property="MinHeight" Value="{StaticResource Hit}" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="FontSize" Value="{StaticResource TextSm}" />
+    <Setter Property="Foreground" Value="{StaticResource AchText}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource AchControl}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+  </Style>
+  <Style Selector="Button.ach:pointerover">
+    <Setter Property="Background" Value="{StaticResource AchRow}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AchText}" />
+  </Style>
+  <Style Selector="Button.ach /template/ Border#face">
+    <Setter Property="BoxShadow" Value="{StaticResource NoShadow}" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Button.ach.act">
+    <Setter Property="Background" Value="{StaticResource AchBar}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AchBar}" />
+    <Setter Property="Foreground" Value="{StaticResource AchOnBar}" />
+  </Style>
+
+  <!-- The small window of a notice of an achievement. -->
+  <Style Selector="Border.notice.ach">
+    <Setter Property="Background" Value="{StaticResource AchPanel}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AchLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.notice.ach TextBlock.kind">
+    <Setter Property="Foreground" Value="{StaticResource AchTextSoft}" />
+  </Style>
+
+  <!-- A filter -->
+  <Style Selector="RadioButton.achFilter">
+    <Setter Property="MinHeight" Value="{StaticResource Hit}" />
+    <Setter Property="Padding" Value="16,4" />
+    <Setter Property="FontFamily" Value="{StaticResource FontSemiBold}" />
+    <Setter Property="FontSize" Value="{StaticResource TextSm}" />
+    <Setter Property="Foreground" Value="{StaticResource AchText}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource AchControl}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusSm}">
+          <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.achFilter:pointerover">
+    <Setter Property="BorderBrush" Value="{StaticResource AchText}" />
+  </Style>
+  <Style Selector="RadioButton.achFilter:checked">
+    <Setter Property="Background" Value="{StaticResource AchBar}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AchBar}" />
+    <Setter Property="Foreground" Value="{StaticResource AchOnBar}" />
+  </Style>
+</Styles>

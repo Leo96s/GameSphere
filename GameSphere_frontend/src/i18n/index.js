@@ -37,8 +37,9 @@ export const t = (key, params = {}) => {
 
 export const hasText = (key) => t(key) !== key;
 
+/** Always grouped, because Portuguese would leave "1000" but write "10 000", and the app writes "1 000". */
 export const formatNumber = (value, digits = 0) =>
-  new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: digits }).format(value);
+  new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: digits, useGrouping: 'always' }).format(value);
 
 /** Text with a number, from the keys "<key>_one" and "<key>_other". */
 export const tn = (key, count) => t(`${key}_${count === 1 ? 'one' : 'other'}`, { count: formatNumber(count) });
@@ -46,6 +47,14 @@ export const tn = (key, count) => t(`${key}_${count === 1 ? 'one' : 'other'}`, {
 export const formatDate = (value) =>
   new Intl.DateTimeFormat(intlLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: value.length === 10 ? 'UTC' : undefined })
     .format(new Date(value));
+
+/** Such as "31 Dec 2026 at 21:40". */
+export const formatDateTime = (value) => {
+  const date = new Date(value);
+  const time = [date.getHours(), date.getMinutes()].map((part) => String(part).padStart(2, '0')).join(':');
+  const month = t('common.months').split(' ')[date.getMonth()];
+  return t('common.dateTime', { date: `${date.getDate()} ${month} ${date.getFullYear()}`, time });
+};
 
 export const formatHours = (minutes) => `${formatNumber((minutes ?? 0) / 60, 1)} h`;
 

@@ -2,7 +2,38 @@
              xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
              xmlns:v="using:GameSphere_desktop.Views"
              x:Class="GameSphere_desktop.Views.GameSheetView" x:DataType="vm:LibraryViewModel">
-  <Border Classes="line">
+  <UserControl.Styles>
+    <Style Selector="Border.bone">
+      <Setter Property="Background" Value="{StaticResource AchSkeleton}" />
+      <Setter Property="CornerRadius" Value="{StaticResource RadiusSm}" />
+    </Style>
+    <!-- Nothing flashes when the answer is quick. -->
+    <Style Selector="Border.skeleton">
+      <Style.Animations>
+        <Animation Duration="0:0:0.2" Delay="0:0:0.3" FillMode="Both">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+    <Style Selector="WrapPanel.latest">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.Row" Value="0" />
+    </Style>
+    <ContainerQuery Name="sheet" Query="max-width:700">
+      <Style Selector="WrapPanel.latest">
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+
+  <Border Classes="line" Container.Name="sheet" Container.Sizing="Width">
     <ScrollViewer>
       <StackPanel>
         <StackPanel Classes="page app" MaxWidth="1200" IsVisible="{Binding Sheet.IsBlocked}">
@@ -125,77 +156,124 @@
 
           <v:RocketLeagueTotalsView DataContext="{Binding Rocket}" />
 
-          <StackPanel Spacing="4" IsVisible="{Binding Sheet.HasNoAchievements}">
-            <TextBlock Classes="h2" Text="{l:Text NoAchievementsTitle}" />
-            <TextBlock Classes="body" Text="{l:Text NoAchievementsBody}" />
-          </StackPanel>
-          <StackPanel Spacing="12" IsVisible="{Binding Sheet.ShowsAchievements}">
-            <WrapPanel ItemSpacing="12" LineSpacing="8">
-              <ItemsControl ItemsSource="{Binding Sheet.Filters}" AutomationProperties.Name="{l:Text FilterAchievements}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <WrapPanel ItemSpacing="4" LineSpacing="4" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:FilterOption">
-                    <RadioButton Classes="seg" GroupName="achievements" Content="{Binding Text}" IsChecked="{Binding IsChosen}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Classes="hint" Text="{Binding Sheet.Source}" IsVisible="{Binding Sheet.HasSource}" VerticalAlignment="Center" />
-            </WrapPanel>
-            <ItemsControl ItemsSource="{Binding Sheet.Lines}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <VirtualizingStackPanel CacheLength="1" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.DataTemplates>
-                <DataTemplate DataType="vm:AchievementHeading">
-                  <DockPanel HorizontalSpacing="12" Margin="0,16,0,8">
-                    <TextBlock DockPanel.Dock="Right" Classes="label" Text="{Binding Count}" VerticalAlignment="Center" />
-                    <TextBlock Classes="h3" Text="{Binding Text}" />
-                  </DockPanel>
-                </DataTemplate>
-                <DataTemplate DataType="vm:AchievementSentence">
-                  <TextBlock Classes="body" Text="{Binding Text}" />
-                </DataTemplate>
-                <DataTemplate DataType="vm:AchievementShowAll">
-                  <Button Classes="sm" Content="{l:Text ShowAll}" Command="{Binding Command}" Margin="0,8" />
-                </DataTemplate>
-                <DataTemplate DataType="vm:AchievementRow">
-                  <Border Classes="line" Padding="0,8">
-                    <DockPanel HorizontalSpacing="12">
-                      <Panel DockPanel.Dock="Left" Width="40" Height="40" VerticalAlignment="Top" IsVisible="{Binding IsSteam}">
-                        <c:Icon Data="{StaticResource IconTrophy}" IsVisible="{Binding ShowsTrophy}" />
-                        <c:Icon Data="{StaticResource IconLock}" IsVisible="{Binding ShowsLock}" />
-                        <c:CoverImage Path="{Binding Icon.Path}" />
-                      </Panel>
-                      <StackPanel Spacing="2">
-                        <DockPanel HorizontalSpacing="6">
-                          <c:Icon DockPanel.Dock="Left" Classes="tiny good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsDone}" />
-                          <TextBlock Classes="strong" Text="{Binding Name}" />
+          <!-- The shape of what comes, shown only when the reading takes a while. -->
+          <Border Classes="ach skeleton" IsVisible="{Binding Sheet.ShowsSkeleton}">
+            <StackPanel Spacing="4">
+              <Border Classes="achTop">
+                <StackPanel Spacing="12">
+                  <TextBlock Text="{l:Text Loading}" AutomationProperties.LiveSetting="Polite" />
+                  <Border Classes="bone" Height="12" />
+                </StackPanel>
+              </Border>
+              <StackPanel Spacing="4" Margin="16">
+                <Border Classes="bone" Height="88" />
+                <Border Classes="bone" Height="88" />
+                <Border Classes="bone" Height="88" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Classes="ach" IsVisible="{Binding Sheet.ShowsAchievementsFailed}">
+            <StackPanel Spacing="12" Margin="24">
+              <TextBlock Classes="h2" Text="{l:Text AchFailedTitle}" AutomationProperties.LiveSetting="Assertive" />
+              <TextBlock Classes="body" Text="{l:Text AchFailedBody}" />
+              <Button Classes="ach act" Content="{l:Text TryAgain}" Command="{Binding Sheet.RetryCommand}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="ach" IsVisible="{Binding Sheet.HasNoAchievements}">
+            <StackPanel Spacing="12" Margin="24">
+              <TextBlock Classes="h2" Text="{l:Text NoAchievementsTitle}" />
+              <TextBlock Classes="body" Text="{l:Text NoAchievementsBody}" />
+              <Button Classes="ach act" Content="{l:Text SendSave}" Command="{Binding Sheet.SendSaveCommand}"
+                      IsEnabled="{Binding Sheet.Edit.CanChange}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="ach" IsVisible="{Binding Sheet.ShowsAchievements}" AutomationProperties.Name="{l:Text AchPanel}">
+            <StackPanel>
+              <Border Classes="achTop">
+                <Grid Name="summary" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="24" RowSpacing="12">
+                  <StackPanel Spacing="12" VerticalAlignment="Center">
+                    <TextBlock Classes="h3" Text="{Binding Sheet.Summary}" />
+                    <c:FlatBar Classes="big" Ratio="{Binding Sheet.Ratio}" />
+                  </StackPanel>
+                  <WrapPanel Classes="latest" ItemSpacing="12" LineSpacing="8" VerticalAlignment="Bottom"
+                             IsVisible="{Binding Sheet.HasLatest}" AutomationProperties.Name="{l:Text AchLatest}">
+                    <ItemsControl ItemsSource="{Binding Sheet.Latest}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel ItemSpacing="12" LineSpacing="8" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AchievementRow">
+                          <Border Background="Transparent" Padding="4" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}"
+                                  AutomationProperties.ControlTypeOverride="Image" AutomationProperties.AccessibilityView="Content">
+                            <c:AchievementIcon Width="48" Height="48" Symbol="{Binding Symbol}" Difficulty="{Binding Difficulty}"
+                                               Path="{Binding Icon.Path}" />
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="ach" Content="{Binding Sheet.More}" IsVisible="{Binding Sheet.HasMore}" Command="{Binding Sheet.SeeDoneCommand}"
+                            AutomationProperties.Name="{Binding Sheet.MoreName}" VerticalAlignment="Center" />
+                  </WrapPanel>
+                </Grid>
+              </Border>
+              <StackPanel Spacing="8" Margin="16">
+                <WrapPanel ItemSpacing="12" LineSpacing="8">
+                  <ItemsControl ItemsSource="{Binding Sheet.Filters}" AutomationProperties.Name="{l:Text FilterAchievements}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel ItemSpacing="8" LineSpacing="8" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:FilterOption">
+                        <RadioButton Classes="achFilter" GroupName="achievements" Content="{Binding Text}" IsChecked="{Binding IsChosen}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="achSoft" Text="{Binding Sheet.Source}" IsVisible="{Binding Sheet.HasSource}" VerticalAlignment="Center" />
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding Sheet.Lines}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <VirtualizingStackPanel CacheLength="1" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.DataTemplates>
+                    <DataTemplate DataType="vm:AchievementHeading">
+                      <WrapPanel ItemSpacing="8" Margin="0,16,0,8">
+                        <TextBlock Classes="strong" Text="{Binding Text}" AutomationProperties.HeadingLevel="3" />
+                        <TextBlock Classes="achSoft" Text="{Binding Count}" />
+                      </WrapPanel>
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:AchievementSentence">
+                      <TextBlock Classes="body" Text="{Binding Text}" Margin="0,8" />
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:AchievementShowAll">
+                      <Button Classes="ach" Content="{Binding Text}" Command="{Binding Command}" Margin="0,8" />
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:AchievementHidden">
+                      <Border Classes="achRow todo" Margin="0,4,0,0">
+                        <DockPanel HorizontalSpacing="16">
+                          <c:AchievementIcon DockPanel.Dock="Left" Width="64" Height="64" Margin="4" Symbol="lock" IsDone="False"
+                                             VerticalAlignment="Top" />
+                          <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Classes="achName" Text="{Binding Text}" />
+                            <TextBlock Classes="achSoft" Text="{Binding Body}" />
+                          </StackPanel>
                         </DockPanel>
-                        <TextBlock Classes="hint" Text="{Binding Task}" IsVisible="{Binding HasTask}" />
-                        <TextBlock Classes="hint" Text="{Binding Detected}" IsVisible="{Binding IsDetected}" />
-                        <TextBlock Classes="hint" Text="{Binding Rarity}" IsVisible="{Binding HasRarity}" />
-                        <DockPanel HorizontalSpacing="8" IsVisible="{Binding HasProgress}">
-                          <TextBlock DockPanel.Dock="Right" Classes="xs strong" Text="{Binding Progress}" />
-                          <c:BlockBar Ratio="{Binding Ratio}" IsEarned="{Binding IsDone}" HorizontalAlignment="Left" MaxWidth="240" />
-                        </DockPanel>
-                        <WrapPanel ItemSpacing="12">
-                          <c:DifficultyChip Difficulty="{Binding Difficulty}" />
-                          <TextBlock Classes="xs strong" Text="{Binding Xp}" />
-                          <TextBlock Classes="xs muted" Text="{Binding StateText}" />
-                        </WrapPanel>
-                      </StackPanel>
-                    </DockPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.DataTemplates>
-            </ItemsControl>
-          </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                    <DataTemplate DataType="vm:AchievementRow">
+                      <v:AchievementRowView Margin="0,0,0,4" />
+                    </DataTemplate>
+                  </ItemsControl.DataTemplates>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Border>
 
           <StackPanel Spacing="4" IsVisible="{Binding Sheet.HasNoVersions}">
             <TextBlock Classes="h2" Text="{l:Text NoVersionsTitle}" />

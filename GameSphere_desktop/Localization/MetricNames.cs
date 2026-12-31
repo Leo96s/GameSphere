@@ -505,10 +505,13 @@ internal static class MetricNames
     };
 
     /// <summary>A metric that the app does not know yet shows with a general name, never with its key.</summary>
-    public static string Of(string metric, Language language)
+    public static string Of(string metric, Language language) =>
+        Find(metric, language) ?? (language == Language.Portuguese ? "Outra medida" : "Other measure");
+
+    /// <summary>Null when the app has no name for the metric.</summary>
+    public static string? Find(string metric, Language language)
     {
         var isPortuguese = language == Language.Portuguese;
-        var other = isPortuguese ? "Outra medida" : "Other measure";
         if ((isPortuguese ? PortugueseMetrics : EnglishMetrics).TryGetValue(metric, out var name))
         {
             return name;
@@ -518,7 +521,7 @@ internal static class MetricNames
         if (parts.Length is not (2 or 3) || parts[0] != "auto"
             || !(isPortuguese ? PortugueseCounters : EnglishCounters).TryGetValue(parts[1], out var counter))
         {
-            return other;
+            return null;
         }
 
         if (parts.Length == 2)
@@ -526,7 +529,7 @@ internal static class MetricNames
             return counter;
         }
 
-        return (isPortuguese ? PortugueseKinds : EnglishKinds).TryGetValue(parts[2], out var kind) ? $"{counter} ({kind})" : other;
+        return (isPortuguese ? PortugueseKinds : EnglishKinds).TryGetValue(parts[2], out var kind) ? $"{counter} ({kind})" : null;
     }
 
     public static string Reader(string reader, Language language) =>

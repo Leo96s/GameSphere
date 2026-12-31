@@ -4,13 +4,27 @@
         Title="GameSphere" Icon="avares://GameSphere/Assets/icon.png" Width="440" SizeToContent="Height" CanResize="False"
         WindowDecorations="None" ShowActivated="False" ShowInTaskbar="False" Topmost="True"
         Background="Transparent" TransparencyLevelHint="Transparent">
-  <Border Classes="notice" BorderBrush="{Binding ColourNumber, Converter={x:Static c:CardColours.ToBrush}}">
-    <Grid ColumnDefinitions="70,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="12">
-      <c:MemoryCard Width="66" ColourNumber="{Binding ColourNumber}" VerticalAlignment="Center" />
+  <Window.Styles>
+    <Style Selector="Border.notice.card" x:DataType="vm:NoticeViewModel">
+      <Setter Property="BorderBrush" Value="{Binding ColourNumber, Converter={x:Static c:CardColours.ToBrush}}" />
+    </Style>
+  </Window.Styles>
+  <!-- That of an achievement has the look of their panel, without the colour of the card of a game. -->
+  <Border Classes="notice" Classes.card="{Binding HasNoIcon}" Classes.ach="{Binding HasIcon}">
+    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="12">
+      <c:MemoryCard Width="66" ColourNumber="{Binding ColourNumber}" VerticalAlignment="Center" IsVisible="{Binding HasNoIcon}" />
+      <c:AchievementIcon Width="64" Height="64" Margin="4" VerticalAlignment="Center" IsVisible="{Binding HasIcon}" Symbol="{Binding Symbol}"
+                         Difficulty="{Binding Difficulty}" Path="{Binding Icon.Path}" />
       <StackPanel Grid.Column="1" VerticalAlignment="Center">
+        <WrapPanel ItemSpacing="12" IsVisible="{Binding HasIcon}">
+          <TextBlock Classes="sm kind" Text="{Binding Kind}" />
+          <TextBlock Classes="sm xp" Text="{Binding XpText}" />
+        </WrapPanel>
         <TextBlock Classes="h3" Text="{Binding Title}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Classes="sm" Text="{Binding Body}" IsVisible="{Binding HasBody}" />
-        <TextBlock Classes="xp" Text="{Binding XpText}" IsVisible="{Binding HasXp}" />
+        <TextBlock Classes="sm" Text="{Binding More}" IsVisible="{Binding HasMore}" />
+        <TextBlock Classes="sm kind" Text="{Binding Context}" IsVisible="{Binding HasContext}" />
+        <TextBlock Classes="xp" Text="{Binding XpText}" IsVisible="{Binding ShowsXpBelow}" />
       </StackPanel>
       <Button Grid.Column="2" Classes="ghost sm only" c:Look.Icon="{StaticResource IconClose}" AutomationProperties.Name="{l:Text Close}"
               VerticalAlignment="Top" Command="{Binding CloseCommand}" />
