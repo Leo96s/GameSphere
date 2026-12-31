@@ -138,9 +138,31 @@ internal sealed class TemporaryData : IDisposable
     public string[] Files => Directory.GetFiles(Folder.Path, "*", SearchOption.AllDirectories);
 
     /// <summary>The names of the files where a text can be read.</summary>
-    public string[] FilesWith(string text) =>
-        [.. Files.Where(file => Encoding.Latin1.GetString(File.ReadAllBytes(file)).Contains(text, StringComparison.Ordinal))
-            .Select(file => Path.GetFileName(file)!)];
+    public string[] FilesWith(string text)
+    {
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return [.. Files.Where(file => TextOf(file).Contains(text, StringComparison.Ordinal)).Select(file => Path.GetFileName(file)!)];
+            }
+            catch (IOException) when (watch.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                // One of them was being written or took the place of another, so all are read again.
+                Thread.Sleep(10);
+            }
+        }
+    }
+
+    /// <summary>Reads without getting in the way of the app, which Windows would refuse to write a file that is being read.</summary>
+    /// <exception cref="IOException">The app is writing it now, on Windows.</exception>
+    public static string TextOf(string file)
+    {
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream, Encoding.Latin1, detectEncodingFromByteOrderMarks: false);
+        return reader.ReadToEnd();
+    }
 
     // A write that had already started can still end in another thread, and Windows does not delete a file in use.
     public void Dispose()

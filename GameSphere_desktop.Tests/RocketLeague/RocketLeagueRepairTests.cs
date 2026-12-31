@@ -651,7 +651,18 @@ public sealed class RocketLeagueRepairAppTests
         Assert.Equal(desk.Texts[TextKey.RlNextTime], rocket.Status);
         Assert.False(rocket.IsCounting);
         Looks();
-        await TestDesk.Until(() => File.ReadAllText(ini).Contains("PacketSendRate=1"));
+        await TestDesk.Until(() =>
+        {
+            try
+            {
+                return TemporaryData.TextOf(ini).Contains("PacketSendRate=1");
+            }
+            catch (IOException)
+            {
+                // The app is writing it, which Windows does not let others read.
+                return false;
+            }
+        });
 
         // Too large to be read, so it cannot be written.
         File.WriteAllText(ini, RocketLeagueScreens.Ini + new string('\n', 70_000));
