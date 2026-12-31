@@ -314,6 +314,7 @@ public sealed class MainViewModel : ObservableObject
         SessionProblem.Storage => _texts[TextKey.ProblemStorage],
         SessionProblem.Key => _texts[TextKey.ProblemKey],
         SessionProblem.Unexpected => _texts[TextKey.ProblemUnexpected],
+        SessionProblem.GameFile => _texts[TextKey.RlOffFailed],
         _ => null,
     };
 
@@ -426,7 +427,7 @@ public sealed class MainViewModel : ObservableObject
     private void OfferStartup()
     {
         if (Startup is null || Library is null || Screen != Library || Dialog is not null
-            || Library.IsAsking || Library.IsAskingPlayer || Library.ShowsHeld || !_session.IsLinked
+            || Library.IsAsking || Library.IsAskingPlayer || Library.ShowsHeld || Library.ShowsRocketQuestion || !_session.IsLinked
             || !_session.Settings.HasSearched || _session.Work != SessionWork.None || _desktop.IsWindowHidden || !Startup.ShouldAsk)
         {
             return;

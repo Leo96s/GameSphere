@@ -79,7 +79,8 @@ describe('achievements', () => {
     + 'rdr2Kills rdr2Headshots rdr2Hits rdr2Disarms rdr2Hatshots rdr2Executions rdr2MeleeHits rdr2Counters rdr2Throws '
     + 'rdr2FurthestKill rdr2DeadEye rdr2Lassoed rdr2Hogtied rdr2Skinned '
     + 'rdr2Tracked rdr2Fish rdr2FishWeight rdr2Plants rdr2Crafted rdr2Provisions rdr2Medicine rdr2Ridden rdr2Walked '
-    + 'rdr2Looted rdr2Ambushes rdr2UniqueEncounters rdr2Freefalls rdr2Shacks').split(' '))('tem texto para %s', (metric) => {
+    + 'rdr2Looted rdr2Ambushes rdr2UniqueEncounters rdr2Freefalls rdr2Shacks '
+    + 'rl:wins rl:goals rl:mvps rl:saves rl:shots rl:assists rl:demos rl:overtimeWins rl:hatTricks rl:epicSaves rl:aerialGoals rl:overtimeGoals rl:bicycleHits rl:matchGoals rl:matchSaves rl:matchAssists rl:matchScore rl:matchDemos').split(' '))('tem texto para %s', (metric) => {
     expect(hasText(`metrics.${metric}`), t(`metrics.${metric}`)).toBe(true);
   });
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using GameSphere_desktop.RocketLeague;
 
 namespace GameSphere_desktop.Sync;
 
@@ -20,7 +21,8 @@ public sealed record AppSettings(
     string? Language, [property: JsonConverter(typeof(ServerAddressConverter))] ServerAddress Address, IReadOnlyList<string> Folders,
     bool TrayNoticeShown = false, bool HasSearched = false, bool NoticesOff = false,
     string? CopiesFolder = null, int CopiesPerItem = 3, int CopiesMaxGb = 10, IReadOnlyList<string>? UsedCopyFolders = null,
-    bool AutostartAsked = false, string? KnownVersion = null, string? UpdatingTo = null, DateTimeOffset? LastUpdateCheck = null)
+    bool AutostartAsked = false, string? KnownVersion = null, string? UpdatingTo = null, DateTimeOffset? LastUpdateCheck = null,
+    RocketLeagueSettings? RocketLeague = null)
 {
     public static AppSettings Default { get; } = new(null, ServerAddress.Default, []);
 }

@@ -39,7 +39,8 @@ public static class SteamRepeats
 
         await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({gameKey}, 0))", cancellationToken);
         var goals = await context.GameAchievements.AsNoTracking()
-            .Where(goal => goal.GameKey == gameKey && goal.Metric != HourLadder.Metric && goal.Metric != SteamAchievementSets.Metric)
+            .Where(goal => goal.GameKey == gameKey && goal.Metric != HourLadder.Metric && goal.Metric != SteamAchievementSets.Metric
+                && !goal.Metric.StartsWith(RocketLeague.RocketLeagueLadder.Prefix))
             .ToListAsync(cancellationToken);
         var asked = texts.Select(Ask).OfType<(string Key, long Number)>().ToList();
         var ids = goals.Select(goal => goal.Id).ToList();

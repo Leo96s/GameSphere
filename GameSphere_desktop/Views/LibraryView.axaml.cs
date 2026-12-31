@@ -57,7 +57,8 @@ public partial class LibraryView : UserControl
     private void GiveBack() => Dispatcher.UIThread.Post(
         () => (Sub() ?? Before())?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
 
-    private Control? Sub() => _model is { IsAsking: true } ? asking
+    private Control? Sub() => _model is { ShowsRocketQuestion: true } ? askingRocket
+        : _model is { IsAsking: true } ? asking
         : _model is { IsAskingPlayer: true } ? askingPlayer
         : _model is { ShowsHeld: true } ? held
         : null;

@@ -314,21 +314,28 @@ public sealed class PreferencesViewModel : ObservableObject
         UnlinkError = null;
         var pending = _session.Background.Pending;
         var (minutes, saves) = (pending.Sum(item => item.Minutes), pending.Sum(item => item.Saves));
-        var loses = minutes > 0 || saves > 0;
+        var matches = pending.Sum(item => item.Matches);
+        var loses = minutes > 0 || saves > 0 || matches > 0;
         _ask(new DialogViewModel(
             () => _texts[TextKey.UnlinkTitle], () => _texts[loses ? TextKey.UnlinkPendingBody : TextKey.UnlinkBody],
             () => _texts[loses ? TextKey.UnlinkAndDelete : TextKey.Disconnect], () => _texts[TextKey.Cancel], UnlinkAsync)
         {
             IsDangerous = true,
-            LeadText = loses ? () => Waiting(minutes, saves) : null,
+            LeadText = loses ? () => Waiting(minutes, saves, matches) : null,
         });
     }
 
-    private string Waiting(int minutes, int saves)
+    private string Waiting(int minutes, int saves, int matches)
     {
         var copies = _texts.Count(saves, TextKey.SavesOne, TextKey.SavesMany);
+        if (matches > 0)
+        {
+            var played = _texts.Count(matches, TextKey.MatchesOne, TextKey.MatchesMany);
+            copies = saves == 0 ? played : _texts.With(TextKey.TimeAndSaves, copies, played);
+        }
+
         return minutes == 0 ? _texts.With(TextKey.PendingSavesOnly, copies)
-            : saves == 0 ? _texts.With(TextKey.PendingPlay, _texts.Duration(minutes))
+            : saves == 0 && matches == 0 ? _texts.With(TextKey.PendingPlay, _texts.Duration(minutes))
             : _texts.With(TextKey.PendingBoth, _texts.Duration(minutes), copies);
     }
 

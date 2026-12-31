@@ -315,6 +315,22 @@ public sealed class SteamSource(IErrorLog log) : GameSource(log)
     private static string? ProgramPath(string? text)
         => text is ['"', .. var rest] ? rest.Split('"')[0] : text;
 
+    /// <summary>The 64 bit numbers of the accounts that Steam says are in use.</summary>
+    public IReadOnlyList<string> AccountsInUse(IReadOnlyList<SearchPlace> places, CancellationToken cancellationToken)
+    {
+        const ulong FirstAccount = 76561197960265728;
+        var (scopes, installs) = FindAllInstalls(places, cancellationToken);
+        return installs.Count == 0
+            ? []
+            : [.. installs
+                .Select(install => install.Folder.File("config/loginusers.vdf") is { } file
+                    ? Attempt("loginusers.vdf", scopes[0], () => ReadAccounts(file)) ?? []
+                    : [])
+                .SelectMany(accounts => accounts.Where(account => account.MostRecent))
+                .Select(account => (FirstAccount + uint.Parse(account.Id)).ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Distinct()];
+    }
+
     /// <summary>
     /// Every library, and the folder of the account in use of every install, for what games keep outside their folders.
     /// </summary>

@@ -12,6 +12,7 @@
                   Command="{Binding BackToLibraryCommand}" IsVisible="{Binding !CanSeeGame}" />
         </Panel>
         <v:LibraryNotesView />
+        <v:RocketLeagueBlockView DataContext="{Binding Rocket}" />
 
               <Border CornerRadius="{StaticResource RadiusMd}" Padding="16" BoxShadow="{StaticResource FieldShape}"
                       Background="{Binding Selected.ColourNumber, Converter={x:Static c:CardColours.ToBrush}, FallbackValue=Transparent}"

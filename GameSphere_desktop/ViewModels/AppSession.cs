@@ -1,3 +1,4 @@
+using GameSphere_desktop.RocketLeague;
 using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Records;
@@ -38,6 +39,8 @@ public enum SessionProblem
     /// <summary>The system did not delete the key.</summary>
     Key,
     Unexpected,
+    /// <summary>A file of a game that the app changed could not be put back.</summary>
+    GameFile,
 }
 
 /// <summary>The person says that a game found outside the stores is one.</summary>
@@ -110,6 +113,42 @@ public sealed class AppSession : IDisposable
             (game, earned) => Background!.Tell(new SessionSummary(game, 0, earned)), () => parts.OnUi(() => Library!.Invalidate()),
             Busy);
         Background.Looked += Records.Look;
+        var steam = new SteamSource(parts.Log);
+        RocketLeague = new RocketLeagueLink(new RocketLeagueParts(
+            () => parts.State.Settings.RocketLeague,
+            async settings =>
+            {
+                if (!await SaveRocketLeagueAsync(settings))
+                {
+                    throw new IOException("The choice about Rocket League could not be saved.");
+                }
+            },
+            () => [.. parts.State.Games.Where(game => game.Status == LocalGameStatus.InLibrary
+                && Library.Library?.Games.Any(found => found.Id == game.GameId && found.CatalogId == RocketLeagueCatalogId) == true)],
+            game => parts.SaveFolders.Of(game).Select(folder => folder.Path),
+            game => game.Store == GameStore.Steam
+                ? steam.AccountsInUse(
+                    [.. parts.Places.Current(), .. parts.State.Settings.Folders.Select(folder => new SearchPlace(folder, PlaceKind.Folder))],
+                    CancellationToken.None).Select(id => $"Steam|{id}")
+                : parts.Heroic.AccountId() is { } epic ? [$"Epic|{epic}"] : [],
+            () => IsLinked && !Background.IsPaused,
+            (game, match) => Background.Queue(game, match),
+            parts.RocketLeagueBackups, parts.Clock, parts.Log)
+        {
+            OpenNow = () => Background.OpenNowAsync(),
+            OnUi = parts.OnUi,
+            SaveQuietly = async settings =>
+            {
+                if (!await SaveRocketLeagueAsync(settings, isSaid: false))
+                {
+                    throw new IOException("The choice about Rocket League could not be saved.");
+                }
+            },
+        });
+        Background.Looked += (open, _) => RocketLeague.Look(open);
+        RocketLeague.Changed += () => parts.OnUi(() => RocketLeagueChanged?.Invoke());
+        RunApart(RocketLeague.RecoverAsync);
+        Background.Paused += RocketLeague.Pause;
         Background.Finished += () => Records.Request();
         Background.Closed += game =>
         {
@@ -123,6 +162,14 @@ public sealed class AppSession : IDisposable
 
     /// <summary>What the person asks of the catalogue, Steam, the contact and the PCs.</summary>
     public AccountCalls Account { get; }
+
+    internal const int RocketLeagueCatalogId = 11198;
+
+    /// <summary>In the thread of the window.</summary>
+    public event Action? RocketLeagueChanged;
+
+    /// <summary>The link to Rocket League while it is open.</summary>
+    public RocketLeagueLink RocketLeague { get; }
 
     /// <summary>The hours of Steam, Epic and Heroic.</summary>
     public StoreHoursSync Stores { get; }
@@ -566,6 +613,8 @@ public sealed class AppSession : IDisposable
             return exception.Kind;
         }
 
+        // While the account is still here: the file of the game does not stay changed.
+        await PutGameFilesBackAsync();
         EndLink();
         // The person was told how much was still to be sent.
         await Task.Run(Background.Clear);
@@ -675,6 +724,7 @@ public sealed class AppSession : IDisposable
         if (!_closing.IsCancellationRequested)
         {
             _closing.Cancel();
+            RocketLeague.Dispose();
             Background.Dispose();
             _server.Dispose();
         }
@@ -947,6 +997,8 @@ public sealed class AppSession : IDisposable
         _lastListed = Library.Library?.Games;
         IsLinked = false;
         Failure = null;
+        // Also when the site ended the link.
+        RunApart(PutGameFilesBackAsync);
         _delay.Reset();
         _link.Cancel();
         ForgetAccount();
@@ -965,6 +1017,38 @@ public sealed class AppSession : IDisposable
         if (_parts.State.ForgetStores())
         {
             RunApart(SaveAsync);
+        }
+    }
+
+    private async Task PutGameFilesBackAsync()
+    {
+        if (await RocketLeague.DisableAsync() != RocketLeagueAnswer.Done)
+        {
+            Report(SessionProblem.GameFile);
+        }
+    }
+
+    /// <returns>False when it could not be written, and then the one of before stays.</returns>
+    private async Task<bool> SaveRocketLeagueAsync(RocketLeagueSettings settings, bool isSaid = true)
+    {
+        var before = _parts.State.Settings.RocketLeague;
+        _parts.State.Settings = _parts.State.Settings with { RocketLeague = settings };
+        Notify();
+        try
+        {
+            await Task.Run(_parts.State.Save);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _parts.Log.Write("Session.Save", exception);
+            _parts.State.Settings = _parts.State.Settings with { RocketLeague = before };
+            if (isSaid)
+            {
+                Report(SessionProblem.Storage);
+            }
+
+            return false;
         }
     }
 

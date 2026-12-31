@@ -39,3 +39,5 @@ public sealed record UploadedSave(IReadOnlyList<UnlockedAchievement> Unlocked);
 /// <summary>A version of a save that the server has.</summary>
 public sealed record ServerSave(
     int Version, string FileName, long SizeBytes, DateTimeOffset UploadedAt, int Id = 0, string? Reader = null);
+
+public sealed record MatchAnswer(IReadOnlyList<UnlockedAchievement> Unlocked);

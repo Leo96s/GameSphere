@@ -60,6 +60,7 @@ export const deleteReview = async (gameId) =>
 /** An own image has an address relative to the API, which in development is on another port. */
 export const coverSrc = (game) => (game.hasOwnCover ? `${api.defaults.baseURL}${game.coverUrl}` : game.coverUrl);
 
+export const saveCareer = (gameId, totals) => change(`/library/${gameId}/career`, totals);
 export const deleteGame = (gameId) => api.delete(`/library/${gameId}`, { timeout: LIBRARY_TIMEOUT });
 
 export const deleteSave = (gameId, saveId) =>

@@ -120,13 +120,18 @@ public sealed class LibraryReader
         {
             Library = library with
             {
-                Games = [.. library.Games.Select(game => game.Id == answer.Id ? answer with { Progress = game.Progress } : game)],
+                Games =
+                [
+                    .. library.Games.Select(game => game.Id == answer.Id
+                        ? answer with { Progress = game.Progress, RocketLeague = game.RocketLeague }
+                        : game),
+                ],
             };
         }
 
         if (Game is { } open && open.Game.Id == answer.Id)
         {
-            Game = open with { Game = answer with { Progress = open.Game.Progress } };
+            Game = open with { Game = answer with { Progress = open.Game.Progress, RocketLeague = open.Game.RocketLeague } };
         }
 
         Notify();

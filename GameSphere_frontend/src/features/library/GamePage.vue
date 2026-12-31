@@ -21,6 +21,7 @@ import CoverUpload from "./CoverUpload.vue"
 import DetailsTab from "./DetailsTab.vue"
 import GameSwitcher from "./GameSwitcher.vue"
 import HoursTab from "./HoursTab.vue"
+import RocketLeagueTotals from "./RocketLeagueTotals.vue"
 import SavesTab from "./SavesTab.vue"
 import StatusSelect from "./StatusSelect.vue"
 
@@ -235,9 +236,11 @@ onUnmounted(() => {
             {{ t('game.progressError') }} {{ errorMessage(partError) }}
             <template #action><Button variant="outline" @click="load">{{ t('actions.retry') }}</Button></template>
           </Notice>
+          <!-- Rocket League counts from its matches and typed totals, so no save is asked for here. -->
+          <RocketLeagueTotals v-if="part === 'achievements' && game.rocketLeague" :game-id="id" :rocket-league="game.rocketLeague" @changed="load" />
           <template v-if="achievements && saves">
-            <template v-if="part === 'achievements' && achievements.total">
-              <Notice v-if="!reader" class="mb-5">{{ saveText(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</Notice>
+            <template v-if="part === 'achievements' && (achievements.total || game.rocketLeague)">
+              <Notice v-if="!reader && !game.rocketLeague" class="mb-5">{{ saveText(saves.length ? 'game.missingBody' : 'game.emptyBody') }}</Notice>
               <AchievementsTab :items="achievements.items" :reader="reader" :outside-steam="achievements.isOutsideSteamAccount" />
             </template>
             <SavesTab v-else-if="part === 'saves' && saves.length" :game-id="id" :saves="saves" @changed="load" />

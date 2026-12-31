@@ -12,6 +12,8 @@ public sealed class DialogViewModel(Func<string> title, Func<string> body, Func<
 
     public string Body => body();
 
+    public bool HasBody => Body.Length > 0;
+
     /// <summary>What matters most, above the rest. Null when there is none.</summary>
     public Func<string>? LeadText { get; init; }
 
@@ -50,6 +52,11 @@ public sealed class DialogViewModel(Func<string> title, Func<string> body, Func<
     }
 
     public bool IsReady => !IsBusy;
+
+    /// <summary>Why it cannot be accepted now.</summary>
+    public Func<bool>? IsBlocked { get; init; }
+
+    public bool CanConfirm => !IsBusy && IsBlocked?.Invoke() != true;
 
     public string? Error => _error?.Invoke();
 

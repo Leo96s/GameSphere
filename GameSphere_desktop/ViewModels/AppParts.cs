@@ -29,6 +29,9 @@ public sealed class AppParts
     /// <summary>What Heroic keeps in this PC.</summary>
     public required HeroicSession Heroic { get; init; }
 
+    /// <summary>Where the copies of the files of games that the app changes are kept.</summary>
+    public string RocketLeagueBackups { get; init; } = Path.Combine(Path.GetTempPath(), "gamesphere-rocket-league");
+
     public required EpicPlayTimeClient Epic { get; init; }
 
     public required ISaveFolders SaveFolders { get; init; }

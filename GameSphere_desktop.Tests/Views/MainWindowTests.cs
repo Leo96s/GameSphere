@@ -68,6 +68,8 @@ public sealed class MainWindowTests
                 {
                     "Nome deste PC", "Endereço do GameSphere", "Procurar jogo", "Horas", "Minutos", "O que achaste", "Título do jogo",
                     "Título", "Data de lançamento (opcional)", "Procurar nos teus jogos da Steam", "Mensagem",
+                    // The career totals of Rocket League.
+                    "Vitórias", "Golos", "Defesas", "Assistências", "Remates", "MVP",
                 });
         });
         Assert.All(shown.Visible<TextBlock>().Select(text => text.Text ?? "").Where(text => text.Contains("palavra-passe")),

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.RocketLeagueBlockView" x:DataType="vm:RocketLeagueViewModel">
+  <StackPanel Spacing="8" IsVisible="{Binding ShowsBlock}">
+    <TextBlock Classes="h3" Text="{l:Text RlBlock}" />
+    <TextBlock Classes="hint" Text="{l:Text RlIntro}" />
+    <Border Classes="line" Padding="0,8">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="strong" Text="Rocket League" />
+        <DockPanel HorizontalSpacing="8">
+          <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsWarning}" />
+          <c:Icon DockPanel.Dock="Left" Classes="good" Data="{StaticResource IconCheck}" IsVisible="{Binding IsCounting}" />
+          <TextBlock Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Name="rocketOn" Classes="primary sm" Content="{l:Text RlTurnOn}" Command="{Binding TurnOnCommand}" IsVisible="{Binding CanTurnOn}" />
+          <Button Name="rocketOff" Classes="sm" Content="{l:Text RlTurnOff}" Command="{Binding TurnOffCommand}" IsVisible="{Binding CanTurnOff}" />
+          <Button Classes="sm" Content="{l:Text RlNotMe}" Command="{Binding ForgetCommand}" IsVisible="{Binding CanForget}" />
+        </WrapPanel>
+        <TextBlock Classes="hint" Text="{l:Text RlUninstall}" IsVisible="{Binding CanTurnOff}" />
+      </StackPanel>
+    </Border>
+    <StackPanel Spacing="4" IsVisible="{Binding HasLastMatch}">
+      <TextBlock Classes="h3" Text="{l:Text RlLastMatch}" />
+      <TextBlock Text="{Binding LastMatch}" />
+      <TextBlock Classes="hint" Text="{Binding Counted}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

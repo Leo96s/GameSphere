@@ -110,14 +110,17 @@ public sealed class LibraryScreensTests
     }
 
     [AvaloniaFact]
-    public async Task The_gear_is_on_the_cover_of_a_game_of_this_pc_and_opens_its_page_with_the_way_back()
+    public async Task The_gear_is_at_the_end_of_the_numbers_of_a_game_of_this_pc_and_opens_its_page_with_the_way_back()
     {
         using var shown = await ShownWindow.OpenAsync("site, game");
         var gear = Assert.Single(shown.Visible<Button>(), button => button.Classes.Contains("gear"));
         Assert.Equal("Definições de Dave the Diver neste PC", ShownWindow.NameOf(gear));
         var cover = Assert.Single(shown.Visible<GameSphere_desktop.Views.Controls.MemoryCard>(), card => card.Width == 200 || card.Width == 150);
         var (button, card) = (shown.PlaceOf(gear), shown.PlaceOf(cover));
-        Assert.True(button.Right > card.Center.X && button.Top < card.Center.Y, $"{button} on {card}");
+        Assert.False(button.Intersects(card), $"{button} on {card}");
+        var hours = shown.PlaceOf(shown.Visible<TextBlock>().First(text => text.Text == "Horas" && text.Classes.Contains("label")));
+        var xp = shown.PlaceOf(shown.Visible<TextBlock>().First(text => text.Text == "XP ganho"));
+        Assert.True(button.Left > xp.Right && Math.Abs(button.Top - hours.Top) < 12, $"{button}, {hours}, {xp}");
 
         gear.Focus(NavigationMethod.Tab);
         shown.Press(Key.Enter);
@@ -125,6 +128,22 @@ public sealed class LibraryScreensTests
         Assert.True(shown.Desk.Main.Library.ShowsPc);
         Assert.Contains("Voltar à ficha", shown.Visible<Button>().Select(ShownWindow.NameOf));
         Assert.Contains("Escolher o save", shown.Visible<Button>().Select(ShownWindow.NameOf));
+    }
+
+    [AvaloniaFact]
+    public async Task Before_the_first_search_the_page_offers_it_instead_of_saying_that_the_game_is_not_here()
+    {
+        using var shown = await ShownWindow.OpenAsync("site, game, not searched");
+
+        Assert.DoesNotContain("Este jogo não está instalado neste PC.", shown.Visible<TextBlock>().Select(text => text.Text));
+        Assert.Contains("A app ainda não procurou os teus jogos neste PC.", shown.Visible<TextBlock>().Select(text => text.Text));
+        var search = Assert.Single(shown.Visible<Button>(), button => ShownWindow.NameOf(button) == "Procurar jogos");
+        search.Focus(NavigationMethod.Tab);
+        shown.Press(Key.Enter);
+        await TestDesk.Until(() => shown.Desk.State.Settings.HasSearched && shown.Desk.Session.Work == SessionWork.None);
+        shown.Settle();
+
+        Assert.DoesNotContain("A app ainda não procurou os teus jogos neste PC.", shown.Visible<TextBlock>().Select(text => text.Text));
     }
 
     [AvaloniaFact]

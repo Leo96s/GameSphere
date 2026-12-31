@@ -41,46 +41,49 @@
 
             <DockPanel Classes="heroGrid" HorizontalSpacing="32">
               <StackPanel Classes="heroCover">
-                <Panel>
-                  <c:MemoryCard Classes="heroCard" ColourNumber="{Binding Sheet.ColourNumber}">
-                    <Border Background="{StaticResource Paper}" CornerRadius="{StaticResource RadiusSm}" ClipToBounds="True">
-                      <Panel>
-                        <TextBlock Classes="cardTitle" Text="{Binding Sheet.Title}" TextTrimming="CharacterEllipsis" />
-                        <c:CoverImage Path="{Binding Sheet.Cover.Path}" />
-                      </Panel>
-                    </Border>
-                  </c:MemoryCard>
-                  <Button Classes="gear" c:Look.Icon="{StaticResource IconGear}" IsVisible="{Binding Sheet.HasGear}" Command="{Binding GearCommand}"
-                          HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4"
-                          AutomationProperties.Name="{Binding Sheet.GearName}" ToolTip.Tip="{Binding Sheet.GearName}" />
-                </Panel>
+                <c:MemoryCard Classes="heroCard" ColourNumber="{Binding Sheet.ColourNumber}">
+                  <Border Background="{StaticResource Paper}" CornerRadius="{StaticResource RadiusSm}" ClipToBounds="True">
+                    <Panel>
+                      <TextBlock Classes="cardTitle" Text="{Binding Sheet.Title}" TextTrimming="CharacterEllipsis" />
+                      <c:CoverImage Path="{Binding Sheet.Cover.Path}" />
+                    </Panel>
+                  </Border>
+                </c:MemoryCard>
               </StackPanel>
               <StackPanel Spacing="12" VerticalAlignment="Center" Margin="0,12,0,0">
                 <TextBlock Classes="h1" Text="{Binding Sheet.Title}" />
                 <TextBlock Text="{Binding Sheet.Meta}" />
-                <WrapPanel ItemSpacing="24" LineSpacing="8">
-                  <StackPanel>
-                    <TextBlock Classes="label" Text="{l:Text Hours}" />
-                    <TextBlock Classes="h3" Text="{Binding Sheet.Hours}" />
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock Classes="label" Text="{l:Text AchievementsTitle}" />
-                    <TextBlock Classes="h3" Text="{Binding Sheet.Achievements}" />
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock Classes="label" Text="{l:Text XpEarned}" />
-                    <TextBlock Classes="h3" Text="{Binding Sheet.Xp}" />
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock Classes="label" Text="{l:Text LastSave}" />
-                    <TextBlock Classes="h3" Text="{Binding Sheet.LastSave}" />
-                  </StackPanel>
-                </WrapPanel>
+                <DockPanel HorizontalSpacing="12">
+                  <Button DockPanel.Dock="Right" Classes="gear" c:Look.Icon="{StaticResource IconGear}" IsVisible="{Binding Sheet.HasGear}" Command="{Binding GearCommand}"
+                          VerticalAlignment="Top" AutomationProperties.Name="{Binding Sheet.GearName}" ToolTip.Tip="{Binding Sheet.GearName}" />
+                  <WrapPanel ItemSpacing="24" LineSpacing="8">
+                    <StackPanel>
+                      <TextBlock Classes="label" Text="{l:Text Hours}" />
+                      <TextBlock Classes="h3" Text="{Binding Sheet.Hours}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Classes="label" Text="{l:Text AchievementsTitle}" />
+                      <TextBlock Classes="h3" Text="{Binding Sheet.Achievements}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Classes="label" Text="{l:Text XpEarned}" />
+                      <TextBlock Classes="h3" Text="{Binding Sheet.Xp}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Classes="label" Text="{l:Text LastSave}" />
+                      <TextBlock Classes="h3" Text="{Binding Sheet.LastSave}" />
+                    </StackPanel>
+                  </WrapPanel>
+                </DockPanel>
                 <c:BlockBar Ratio="{Binding Sheet.Ratio}" Height="22" HorizontalAlignment="Left" MaxWidth="520" IsVisible="{Binding Sheet.HasBlocks}" />
                 <DockPanel HorizontalSpacing="8" IsVisible="{Binding Sheet.IsNotHere}">
                   <c:Icon DockPanel.Dock="Left" Data="{StaticResource IconInfo}" />
                   <TextBlock Classes="strong" Text="{l:Text NotInstalled}" />
                 </DockPanel>
+                <WrapPanel ItemSpacing="12" LineSpacing="8" IsVisible="{Binding Sheet.IsNotSearched}">
+                  <TextBlock Classes="strong" Text="{l:Text NotSearched}" VerticalAlignment="Center" />
+                  <Button Classes="onColour" c:Look.Icon="{StaticResource IconSearch}" Content="{l:Text FindGames}" Command="{Binding SearchCommand}" />
+                </WrapPanel>
                 <WrapPanel ItemSpacing="12" LineSpacing="8">
                   <ComboBox Width="200" ItemsSource="{Binding Sheet.Edit.Statuses}" SelectedItem="{Binding Sheet.Edit.Status}"
                             DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}" IsEnabled="{Binding Sheet.Edit.CanChange}"
@@ -119,6 +122,8 @@
             <TextBlock Classes="body" Text="{l:Text ProgressFailed}" />
             <Button Classes="sm" Content="{l:Text TryAgain}" Command="{Binding Sheet.RetryCommand}" />
           </StackPanel>
+
+          <v:RocketLeagueTotalsView DataContext="{Binding Rocket}" />
 
           <StackPanel Spacing="4" IsVisible="{Binding Sheet.HasNoAchievements}">
             <TextBlock Classes="h2" Text="{l:Text NoAchievementsTitle}" />

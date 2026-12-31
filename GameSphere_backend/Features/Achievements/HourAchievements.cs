@@ -1,6 +1,7 @@
 using GameSphere_backend.Data;
 using GameSphere_backend.Features.Catalog;
 using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.RocketLeague;
 using GameSphere_backend.Features.Shared;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +15,8 @@ namespace GameSphere_backend.Features.Achievements;
 /// <see cref="SyncUserAsync"/> expect the caller to hold that lock and own the transaction; the
 /// other methods take it for each user, one transaction at a time.
 /// </summary>
-public sealed class HourAchievements(AppDbContext context, GameKeys gameKeys, TimeProvider clock, ILogger<HourAchievements> logger)
+public sealed class HourAchievements(
+    AppDbContext context, GameKeys gameKeys, RocketLeagueAchievements rocketLeague, TimeProvider clock, ILogger<HourAchievements> logger)
 {
     /// <summary>A catalogue game has its own goals. Any other shares them with the games of the same title.</summary>
     public string KeyOf(int? catalogGameId, string title) => catalogGameId is { } id ? $"igdb:{id}" : gameKeys.FromTitle(title);
@@ -82,6 +84,21 @@ public sealed class HourAchievements(AppDbContext context, GameKeys gameKeys, Ti
         if (batch.Count > 0)
         {
             await SyncBatchAsync(batch, cancellationToken);
+        }
+
+        // The other games only have something to take back when they were Rocket League before.
+        var ids = batch.Select(entry => entry.Id).ToList();
+        var unlinked = await context.EarnedAchievements
+            .Where(earned => ids.Contains(earned.LibraryEntryId) && earned.GameAchievement!.Metric.StartsWith(RocketLeagueLadder.Prefix)
+                && earned.LibraryEntry!.CatalogGameId != RocketLeagueLadder.CatalogGameId)
+            .Select(earned => earned.LibraryEntryId).Distinct().ToListAsync(cancellationToken);
+        foreach (var entry in batch)
+        {
+            var isRocketLeague = entry.Game?.Id == RocketLeagueLadder.CatalogGameId;
+            if (isRocketLeague || unlinked.Contains(entry.Id))
+            {
+                await rocketLeague.SyncAsync(entry.Id, isRocketLeague, cancellationToken);
+            }
         }
     }
 

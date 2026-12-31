@@ -1,4 +1,5 @@
 using GameSphere_backend.Features.Catalog;
+using GameSphere_backend.Features.RocketLeague;
 
 namespace GameSphere_backend.Features.Library;
 
@@ -30,6 +31,9 @@ public sealed record LibraryEntryDto(
 {
     /// <summary>Only filled when the library is read. Null in the answers to changes.</summary>
     public GameProgressDto? Progress { get; init; }
+
+    /// <summary>Only filled when one Rocket League is read.</summary>
+    public RocketLeagueDto? RocketLeague { get; init; }
 
     public static LibraryEntryDto From(LibraryEntry entry) => new(
         entry.Id,

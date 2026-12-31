@@ -36,6 +36,11 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
                 await SendAsync(save, cancellationToken);
             }
 
+            foreach (var match in outbox.Matches.Where(match => !match.IsHeld))
+            {
+                await SendAsync(match, cancellationToken);
+            }
+
             return new SendSummary(Delivered: _delivered);
         }
         catch (ApiException exception)
@@ -87,6 +92,33 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
             {
                 outbox.DropSession(session.Key);
                 Note(session.Game, game => game with { SessionRefusal = exception.Code });
+            }
+        }
+    }
+
+    private async Task SendAsync(PendingMatch match, CancellationToken cancellationToken)
+    {
+        if (GameId(match.Game) is not { } gameId)
+        {
+            return;
+        }
+
+        try
+        {
+            var answer = await api.ReportMatchAsync(gameId, match.Result, cancellationToken);
+            _delivered = true;
+            outbox.AcceptMatch(match, answer.Unlocked);
+        }
+        catch (ApiException exception) when (IsAboutItem(exception))
+        {
+            log.Write("OutboxSender.Match", exception);
+            if (exception.Code == GameNotFound)
+            {
+                outbox.DropGame(match.Game);
+            }
+            else if (exception.Code is "match_invalid" or "not_rocket_league")
+            {
+                outbox.DropMatch(match.Result.Key);
             }
         }
     }

@@ -88,7 +88,7 @@
                 <TextBlock Classes="h2" Text="{Binding Title}" AutomationProperties.LiveSetting="Assertive" />
                 <TextBlock Classes="body strong" Text="{Binding Lead}" IsVisible="{Binding Lead, Converter={x:Static ObjectConverters.IsNotNull}}"
                            AutomationProperties.LiveSetting="Assertive" />
-                <TextBlock Classes="body" Text="{Binding Body}" AutomationProperties.LiveSetting="Assertive" />
+                <TextBlock Classes="body" Text="{Binding Body}" IsVisible="{Binding HasBody}" AutomationProperties.LiveSetting="Assertive" />
                 <ItemsControl ItemsSource="{Binding Facts}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
@@ -104,7 +104,7 @@
                   <Button c:Look.FocusWhenShown="{Binding CanCancel}" Content="{Binding CancelText}" IsVisible="{Binding CanCancel}" IsEnabled="{Binding IsReady}"
                           Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CancelDialogCommand}" />
                   <Button c:Look.FocusWhenShown="{Binding !CanCancel}" Classes="primary" Classes.danger="{Binding IsDangerous}" Classes.delete="{Binding IsDelete}"
-                          Content="{Binding ConfirmText}" IsEnabled="{Binding IsReady}"
+                          Content="{Binding ConfirmText}" IsEnabled="{Binding CanConfirm}"
                           Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ConfirmDialogCommand}" />
                 </WrapPanel>
               </StackPanel>
