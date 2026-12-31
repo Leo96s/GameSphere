@@ -152,7 +152,8 @@ public sealed class RocketLeagueLinkTests : IDisposable
         var clock = new ManualClock();
         using var stop = new CancellationTokenSource();
         var reading = StatsReader.RunAsync(port, new MatchTracker(clock), () => [], (_, _) => { }, clock, stop.Token);
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        // Windows takes about two seconds to refuse each connection.
+        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         while (clock.Waits.Count < 7)
         {
             await Task.Delay(5, limit.Token);
