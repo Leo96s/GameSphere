@@ -56,6 +56,10 @@ public sealed partial class HeroicSession(string home, TimeProvider clock, IErro
     /// <summary>There is a session file. It is not opened.</summary>
     public bool Exists() => Installs().Any(found => found.Folder.File(SessionFile) is not null);
 
+    /// <summary>The Epic account, also with an expired session: only the number is used, on this PC.</summary>
+    public string? AccountId() => Installs().Select(found => ReadSession(found.Folder)).OfType<(HeroicLogin Login, DateTimeOffset Until)>()
+        .OrderByDescending(session => session.Until).Select(session => session.Login.AccountId).FirstOrDefault();
+
     /// <summary>The session that lasts the longest, of all the installs.</summary>
     public HeroicSessionRead Read()
     {
@@ -159,7 +163,7 @@ public sealed partial class HeroicSession(string home, TimeProvider clock, IErro
             var file = StoreFile.ReadJson(path);
             var (token, account, expires) = (file.Text("access_token"), file.Text("account_id"), file.Text("expires_at"));
             return token is { Length: > 0 and <= MaxTokenLength } && !token.Any(letter => letter is <= ' ' or > '~')
-                && account is not null && AccountId().IsMatch(account)
+                && account is not null && AccountIdPattern().IsMatch(account)
                 && DateTimeOffset.TryParse(expires, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until)
                 ? (new HeroicLogin(account, token), until)
                 : null;
@@ -213,7 +217,7 @@ public sealed partial class HeroicSession(string home, TimeProvider clock, IErro
     }
 
     [GeneratedRegex(@"\A[0-9a-fA-F]{32}\z")]
-    private static partial Regex AccountId();
+    private static partial Regex AccountIdPattern();
 
     [GeneratedRegex(@"\bHeroic: (\d{1,4})\.\d+\.\d+")]
     private static partial Regex VersionLine();

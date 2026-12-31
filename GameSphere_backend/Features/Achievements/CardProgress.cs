@@ -1,4 +1,5 @@
 using GameSphere_backend.Data;
+using GameSphere_backend.Features.RocketLeague;
 using GameSphere_backend.Features.Steam;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,12 +25,14 @@ public sealed class CardProgress(AppDbContext context, GameKeys gameKeys, HourAc
         var usedKeys = keys.Values.Distinct().ToList();
         var usedHourKeys = hourKeys.Values.Distinct().ToList();
         var hourTotals = await context.GameAchievements
-            .Where(achievement => usedHourKeys.Contains(achievement.GameKey) && achievement.Metric == HourLadder.Metric)
+            .Where(achievement => usedHourKeys.Contains(achievement.GameKey)
+                && (achievement.Metric == HourLadder.Metric || achievement.Metric.StartsWith(RocketLeagueLadder.Prefix)))
             .GroupBy(achievement => achievement.GameKey)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);
         var totals = await context.GameAchievements
-            .Where(achievement => usedKeys.Contains(achievement.GameKey) && achievement.Metric != HourLadder.Metric)
+            .Where(achievement => usedKeys.Contains(achievement.GameKey) && achievement.Metric != HourLadder.Metric
+                && !achievement.Metric.StartsWith(RocketLeagueLadder.Prefix))
             .GroupBy(achievement => achievement.GameKey)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, cancellationToken);

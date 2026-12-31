@@ -51,7 +51,10 @@ internal static class SiteScreens
         all["site, game, saves"] = () => SheetAsync("Hades", GameTab.Saves);
         all["site, game, hours"] = () => SheetAsync("Hades", GameTab.Hours);
         all["site, game, details"] = () => SheetAsync("Hades", GameTab.Details);
-        all["site, game, not here"] = () => SheetAsync(Away, GameTab.Achievements);
+        all["site, game, not here"] = () => SheetAsync(
+            Away, GameTab.Achievements, desk => desk.State.Settings = desk.State.Settings with { HasSearched = true });
+        all["site, game, not searched"] = () => SheetAsync(
+            Away, GameTab.Achievements, desk => desk.State.Settings = desk.State.Settings with { HasSearched = false });
         all["site, game, empty"] = () => SheetAsync("Celeste", GameTab.Saves, desk => desk.Server.Site.Saves.Clear());
         all["site, game, offline"] = () => SheetAsync(
             "Hades", GameTab.Achievements,

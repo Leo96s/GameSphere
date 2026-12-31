@@ -149,6 +149,19 @@ A app lê um ficheiro que o próprio jogo guarda e envia o número da Steam, os 
 | Caminhos ou conteúdo pessoais a sair do PC | Só saem número, nomes e datas; os registos da app só têm o tipo do erro; fica guardado só um hash do que foi enviado | Revisão do código |
 | Pedidos em massa ou enormes | 120 por minuto, corpo até 128 KB, 500 conquistas por pedido | Testes do servidor; o limite do corpo não é aplicado no servidor de teste |
 
+### J. Rocket League com o jogo aberto (31/12/2026)
+
+A app muda uma linha em ficheiros do jogo, volta a pô-la sozinha depois de uma atualização do jogo, liga-se a `127.0.0.1` na porta desses ficheiros e só lê.
+
+| Ameaça | Mitigação | Verificação |
+|---|---|---|
+| Outro programa na porta finge ser o jogo e dá conquistas | Risco aceite, igual ao do save editado: só afeta o próprio perfil. Tem de ser revisto antes dos perfis públicos | Máximos por campo e datas limitadas no servidor |
+| Mensagens feitas para atacar a app (enormes, cortadas, lixo) | 1 MB por mensagem, a leitura recomeça no início da mensagem seguinte, bytes que não são UTF-8 substituídos, erros descartados sem registar o conteúdo, ligação só de leitura | Testes de `RocketLeague` |
+| Ficheiro do jogo estragado, ou deixado mudado | Só uma linha, cópia antes, escrita atómica, sem ligações nem ficheiros só de leitura, intenção guardada antes de escrever (sem isso, nada muda), reposto ao desligar e ao desligar o PC; o que não puder ser reposto é avisado e fica guardado para outra tentativa | Testes com ficheiros em pastas temporárias. Desinstalar a app não repõe: o ecrã avisa |
+| Escrever sem a pessoa pedir: por cima de uma atualização a meio, com o jogo aberto, sem parar, ou ao mesmo tempo que ligar ou desligar | Só sem pausa e com o jogo fechado, visto outra vez depois de guardar e antes de escrever; só quando data e tamanho são iguais em duas voltas; um só escritor de cada vez; cópia antes e mudança guardada antes; se a escrita falhar, ou a linha voltar a desaparecer pouco depois, esperas crescentes até 5 minutos | `RocketLeagueRepairTests` |
+| Dados dos outros jogadores guardados ou enviados | Deitados fora na leitura; nomes só em memória para "Quem és tu?"; o número da partida vai num hash com a conta | Teste do `MatchTracker` |
+| Partidas ou totais na ficha de outra pessoa, ou em massa | Só fichas próprias e do jogo do catálogo; 60 pedidos por minuto; corpo até 4 KB; chave única por ficha | Testes do servidor; o limite do corpo não é aplicado no servidor de teste |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |
@@ -168,6 +181,8 @@ A app lê um ficheiro que o próprio jogo guarda e envia o número da Steam, os 
 | Número da Steam do jogo oficial que o programa diz ser | Confirmar que o tempo é desse jogo | Contrato, a pedido da pessoa | Só o servidor, no pedido | Não é guardado | Ao IGDB, sem identificar a pessoa |
 | Número dado pela Steam ao jogo juntado e caminho do programa | Reconhecer o jogo e ler o tempo e os saves | Contrato | Só a app, no PC | No PC, com o jogo | Não |
 | Endereço IP do PC | Procurar e descarregar versões novas da app | Interesse legítimo (manter a app atualizada) | GitHub | O que o GitHub aplicar; a app não o guarda | Sim, para o GitHub, sem dados da conta nem do PC |
+| Números de cada partida de Rocket League, data, modo, feitos e totais escritos | Conquistas e totais | Consentimento, ao ligar o jogo; contrato nos totais escritos | Só o dono | Com o jogo | Não |
+| Identificador da pessoa no Rocket League | Saber qual é o jogador da pessoa | Consentimento | Só a app, no PC | No PC, até "Não sou eu" ou apagar os dados da app | Não |
 | Sessão da Epic guardada pelo Heroic | Ler as horas | Consentimento, ao ligar a Epic | Só a app, no PC, enquanto lê | Não é guardada pela app | Só para a Epic Games, que a emitiu; nunca para o GameSphere |
 
 DPIA necessária: não, pelas razões da [análise do envio de saves](save-upload.md).

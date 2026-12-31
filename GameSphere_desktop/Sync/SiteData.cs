@@ -55,7 +55,11 @@ public sealed record SiteCardProgress(int Completed, int Total, DateTimeOffset? 
 public sealed record SiteGame(
     int Id, string Title, string? Description, IReadOnlyList<string> Genres, DateOnly? ReleaseDate, SiteCardColor CardColor,
     SiteGameStatus Status, int? CatalogId, string? CoverUrl, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, SiteGameHours PlayTime,
-    SiteGameLength? Length, bool HasOwnCover, SiteReview? Review, SiteCardProgress? Progress);
+    SiteGameLength? Length, bool HasOwnCover, SiteReview? Review, SiteCardProgress? Progress)
+{
+    /// <summary>Only for a Rocket League that is read alone.</summary>
+    public SiteRocketLeague? RocketLeague { get; init; }
+}
 
 public sealed record SitePage(IReadOnlyList<SiteGame> Items, int Total, int Page, int PageSize);
 
@@ -114,3 +118,20 @@ public sealed record LibrarySnapshot(
 /// <summary>What the page of one game shows.</summary>
 public sealed record GameSnapshot(
     DateTimeOffset ReadAt, SiteGame Game, SiteGameAchievements Achievements, IReadOnlyList<ServerSave> Saves);
+
+public sealed record SiteRocketTotal(int? Written, long Matches, long Total, DateTimeOffset? WrittenAt);
+
+public sealed record SiteRocketTotals(
+    SiteRocketTotal Wins, SiteRocketTotal Goals, SiteRocketTotal Mvps, SiteRocketTotal Saves, SiteRocketTotal Shots,
+    SiteRocketTotal Assists, SiteRocketTotal Demos, SiteRocketTotal OvertimeWins, SiteRocketTotal HatTricks, SiteRocketTotal EpicSaves);
+
+public sealed record SiteRocketMatch(
+    DateTimeOffset EndedAt, bool Won, bool Overtime, int Goals, int Shots, int Assists, int Saves, int Demos, int Score, bool Mvp,
+    bool Left = false);
+
+public sealed record SiteRocketLeague(SiteRocketTotals Totals, int Matches, DateTimeOffset? Since, SiteRocketMatch? LastMatch);
+
+/// <summary>The totals that the person types. Null is one they did not type.</summary>
+public sealed record CareerTotals(int? Wins, int? Goals, int? Mvps, int? Saves, int? Shots, int? Assists);
+
+public sealed record CareerAnswer(SiteRocketLeague Career);

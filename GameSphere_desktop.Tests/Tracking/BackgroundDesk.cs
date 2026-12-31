@@ -172,7 +172,7 @@ internal sealed class BackgroundDesk : IDisposable
         [.. Library.Handler.Requests.Where(request => request.Method == method && request.Path.Contains(part))];
 
     private HttpResponseMessage? Answer(SentRequest request) =>
-        request.Path.Contains("/sessions/") || request.Path.EndsWith("/saves")
+        request.Path.Contains("/sessions/") || request.Path.Contains("/matches/") || request.Path.EndsWith("/saves")
             ? Site?.Invoke(request) ?? (request.Method == HttpMethod.Get ? FakeHandler.Json("[]") : Sent())
             : null;
 }

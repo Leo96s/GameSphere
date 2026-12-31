@@ -123,4 +123,10 @@ internal sealed class FakeEditSite(FakeSite site) : IEditSite
 
         return Before(what);
     }
+
+    public async Task<CareerAnswer> WriteCareerAsync(int gameId, CareerTotals totals, CancellationToken cancellationToken)
+    {
+        await AskAsync($"career {gameId}");
+        return new CareerAnswer(site.Games.First(game => game.Id == gameId).RocketLeague!);
+    }
 }

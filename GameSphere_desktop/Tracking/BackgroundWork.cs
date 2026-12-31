@@ -1,5 +1,6 @@
 using GameSphere_desktop.Copies;
 using GameSphere_desktop.Discovery;
+using GameSphere_desktop.RocketLeague;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Sync;
 
@@ -25,7 +26,11 @@ public sealed record SessionSummary(Guid Game, int Minutes, IReadOnlyList<Unlock
 /// <param name="Saves">How many copies of saves.</param>
 /// <param name="IsHeld">From an earlier link.</param>
 /// <param name="Since">When the oldest of it happened.</param>
-public sealed record PendingGame(Guid Game, int Minutes, int Saves, bool IsHeld, DateTimeOffset Since);
+public sealed record PendingGame(Guid Game, int Minutes, int Saves, bool IsHeld, DateTimeOffset Since)
+{
+    /// <summary>How many matches of Rocket League.</summary>
+    public int Matches { get; init; }
+}
 
 public enum SaveAnswer
 {
@@ -181,6 +186,7 @@ public sealed class BackgroundWork : IDisposable
     public IReadOnlyDictionary<Guid, int> Queued =>
         _outbox.Sessions.Where(session => session.Minutes > session.SentMinutes).Select(session => session.Game)
             .Concat(_outbox.Saves.Select(save => save.Game))
+            .Concat(_outbox.Matches.Select(match => match.Game))
             .GroupBy(game => game)
             .ToDictionary(group => group.Key, group => group.Count());
 
@@ -191,10 +197,12 @@ public sealed class BackgroundWork : IDisposable
             .Select(session => new PendingGame(
                 session.Game, session.Minutes - Math.Max(0, session.SentMinutes), 0, session.IsHeld, session.StartedAt))
             .Concat(_outbox.Saves.Select(save => new PendingGame(save.Game, 0, 1, save.IsHeld, save.TakenAt)))
+            .Concat(_outbox.Matches.Select(match => new PendingGame(match.Game, 0, 0, match.IsHeld, match.Result.EndedAt) { Matches = 1 }))
             .GroupBy(item => (item.Game, item.IsHeld))
             .Select(group => new PendingGame(
                 group.Key.Game, group.Sum(item => item.Minutes), group.Sum(item => item.Saves), group.Key.IsHeld,
-                group.Min(item => item.Since))),
+                group.Min(item => item.Since))
+            { Matches = group.Sum(item => item.Matches) }),
     ];
 
     /// <summary>The closed games whose save is still being looked for.</summary>
@@ -214,6 +222,13 @@ public sealed class BackgroundWork : IDisposable
 
     /// <summary>Each session and save that waits.</summary>
     public IReadOnlyList<QueuedItem> Items => _outbox.Items;
+
+    /// <summary>A finished match of Rocket League, to be sent.</summary>
+    public void Queue(Guid game, MatchResult match)
+    {
+        _outbox.QueueMatch(game, match);
+        _ = SendAsync();
+    }
 
     public bool HasArrived(Guid id) => _outbox.HasArrived(id);
 
@@ -356,8 +371,12 @@ public sealed class BackgroundWork : IDisposable
     }
 
     /// <summary>Nothing is followed until <see cref="Resume"/>. The open sessions end, without reading saves.</summary>
+    /// <summary>The person paused the app.</summary>
+    public event Action? Paused;
+
     public void Pause()
     {
+        Paused?.Invoke();
         lock (_gate)
         {
             _isPaused = true;
@@ -1289,7 +1308,8 @@ public sealed class BackgroundWork : IDisposable
             .Select(game => game.Id)
             .ToHashSet();
         return _outbox.Sessions.Any(session => !session.IsHeld && session.Minutes > session.SentMinutes && ready.Contains(session.Game))
-            || _outbox.Saves.Any(save => !save.IsHeld && ready.Contains(save.Game));
+            || _outbox.Saves.Any(save => !save.IsHeld && ready.Contains(save.Game))
+            || _outbox.Matches.Any(match => !match.IsHeld && ready.Contains(match.Game));
     }
 
     private async Task SendLaterAsync(TimeSpan wait, CancellationToken link)

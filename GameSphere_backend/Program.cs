@@ -24,6 +24,7 @@ using Microsoft.OpenApi.Models;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
+using GameSphere_backend.Features.RocketLeague;
 using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -123,6 +124,7 @@ builder.Services.AddContactFeature(config);
 builder.Services.AddDevicesFeature();
 builder.Services.AddInstalledGamesFeature();
 builder.Services.AddPlaySessionsFeature();
+builder.Services.AddRocketLeagueFeature();
 builder.Services.AddStoreHoursFeature();
 
 builder.Services.AddRateLimiter(options =>

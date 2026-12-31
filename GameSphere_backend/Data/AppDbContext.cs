@@ -8,6 +8,7 @@ using GameSphere_backend.Features.Steam;
 using GameSphere_backend.Models.BackendModels;
 using Microsoft.EntityFrameworkCore;
 
+using GameSphere_backend.Features.RocketLeague;
 namespace GameSphere_backend.Data;
 
 /// <summary>
@@ -50,6 +51,10 @@ public class AppDbContext : DbContext
     public DbSet<DevicePairing> DevicePairings { get; set; }
 
     public DbSet<PlaySession> PlaySessions { get; set; }
+
+    public DbSet<RocketLeagueMatch> RocketLeagueMatches { get; set; }
+
+    public DbSet<RocketLeagueCareer> RocketLeagueCareers { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);

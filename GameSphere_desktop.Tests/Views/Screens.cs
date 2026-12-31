@@ -169,6 +169,7 @@ internal static class Screens
 
     static Screens()
     {
+        RocketLeagueScreens.AddTo(All);
         BackgroundScreens.AddTo(All);
         SiteScreens.AddTo(All);
         StoreScreens.AddTo(All);

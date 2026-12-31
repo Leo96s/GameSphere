@@ -44,6 +44,11 @@
       </ContentControl>
     </Border>
 
+    <Border Name="askingRocket" Classes="line" Focusable="True" IsVisible="{Binding ShowsRocketQuestion}"
+            AutomationProperties.Name="{Binding Rocket.WhoTitle}">
+      <v:RocketLeagueWhoView DataContext="{Binding Rocket}" />
+    </Border>
+
     <Border Name="held" Classes="line" Focusable="True" IsVisible="{Binding ShowsHeld}" AutomationProperties.Name="{Binding Held.Title}">
       <ContentControl Content="{Binding Held}">
         <ContentControl.ContentTemplate>

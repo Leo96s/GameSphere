@@ -274,6 +274,12 @@ public sealed class HeldViewModel : ObservableObject
         var what = item.Saves == 0 ? _texts.Duration(item.Minutes)
             : item.Minutes == 0 ? saves
             : _texts.With(TextKey.TimeAndSaves, _texts.Duration(item.Minutes), saves);
+        if (item.Matches > 0)
+        {
+            var matches = _texts.Count(item.Matches, TextKey.MatchesOne, TextKey.MatchesMany);
+            what = item.Saves == 0 && item.Minutes == 0 ? matches : _texts.With(TextKey.TimeAndSaves, what, matches);
+        }
+
         return $"{_texts.Date(TimeZoneInfo.ConvertTime(item.Since, _session.Clock.LocalTimeZone))}, {what}";
     }
 

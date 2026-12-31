@@ -66,6 +66,10 @@ public sealed partial class GameSphereApi : IEditSite
         }
     }
 
+    public Task<CareerAnswer> WriteCareerAsync(int gameId, CareerTotals totals, CancellationToken cancellationToken) =>
+        SendAsync<CareerAnswer>(HttpMethod.Put, $"/api/library/{gameId}/career", totals, CurrentKey(), Repeat.Always,
+            answer => answer.Career?.Totals is not null, cancellationToken);
+
     private async Task<SiteGame> ChangeAsync(
         HttpMethod method, int gameId, string what, object? body, CancellationToken cancellationToken) =>
         SiteDataRules.Clean(await SendAsync<SiteGame>(

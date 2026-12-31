@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             x:Class="GameSphere_desktop.Views.RocketLeagueTotalsView" x:DataType="vm:RocketLeagueViewModel">
+  <StackPanel Spacing="12" IsVisible="{Binding ShowsNumbers}">
+    <TextBlock Classes="h3" Text="{l:Text RlNumbers}" />
+    <ItemsControl ItemsSource="{Binding Numbers}" AutomationProperties.Name="{l:Text RlNumbers}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:RocketNumber">
+          <StackPanel Margin="0,0,0,8">
+            <TextBlock Classes="strong" Text="{Binding Title}" />
+            <TextBlock Classes="hint" Text="{Binding From}" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Spacing="4" IsVisible="{Binding HasOnly}">
+      <TextBlock Classes="h3" Text="{l:Text RlOnly}" />
+      <ItemsControl ItemsSource="{Binding Only}" AutomationProperties.Name="{l:Text RlOnly}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{Binding}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Classes="hint" Text="{l:Text RlOnlyHint}" />
+    </StackPanel>
+    <TextBlock Classes="h3" Text="{l:Text RlCareer}" />
+    <TextBlock Classes="hint" Text="{l:Text RlCareerHint}" />
+    <ItemsControl ItemsSource="{Binding Fields}" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{l:Text RlCareer}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel ItemSpacing="16" LineSpacing="8" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:RocketField">
+          <StackPanel Spacing="4" Width="180">
+            <TextBlock Classes="label" Text="{Binding Label}" />
+            <TextBox Text="{Binding Text}" MaxLength="9" AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Error}" />
+            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" AutomationProperties.LiveSetting="Assertive" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button Name="rocketSave" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}" HorizontalAlignment="Left" />
+    <TextBlock Classes="error" Text="{l:Text RlSaveFailed}" IsVisible="{Binding SaveFailed}" AutomationProperties.LiveSetting="Assertive" />
+    <TextBlock Classes="hint" Text="{l:Text RlReplace}" />
+  </StackPanel>
+</UserControl>

@@ -6,10 +6,12 @@ using GameSphere_backend.ServicesResponses;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
+using GameSphere_backend.Features.RocketLeague;
 namespace GameSphere_backend.Features.Library;
 
 /// <summary>Creates, lists and changes the games of one user.</summary>
-public sealed class LibraryService(AppDbContext context, CatalogService catalog, HourAchievements hourAchievements, CardProgress cardProgress, TimeProvider clock)
+public sealed class LibraryService(AppDbContext context, CatalogService catalog, HourAchievements hourAchievements, CardProgress cardProgress,
+    RocketLeagueAchievements rocketLeague, TimeProvider clock)
 {
     public async Task<PagedResponse<LibraryEntryDto>> ListAsync(int userId, LibraryQuery query, CancellationToken cancellationToken)
     {
@@ -28,7 +30,15 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
     public async Task<ServiceResponse<LibraryEntryDto>> GetAsync(int userId, int id, CancellationToken cancellationToken)
     {
         var entry = await FindOwnedAsync(userId, id, cancellationToken);
-        return entry is null ? NotFound() : FeatureResponse.Ok((await WithProgressAsync([entry], cancellationToken))[0]);
+        if (entry is null)
+        {
+            return NotFound();
+        }
+
+        var dto = (await WithProgressAsync([entry], cancellationToken))[0];
+        return FeatureResponse.Ok(entry.CatalogGameId != RocketLeagueLadder.CatalogGameId
+            ? dto
+            : dto with { RocketLeague = (await rocketLeague.ReadAsync(id, cancellationToken)).View });
     }
 
     public async Task<ServiceResponse<LibraryEntryDto>> CreateAsync(int userId, LibraryEntryRequest request, CancellationToken cancellationToken)

@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using GameSphere_desktop.Discovery;
 
+using GameSphere_desktop.RocketLeague;
 namespace GameSphere_desktop.Sync;
 
 /// <summary>The requests to the server. Every failure is an <see cref="ApiException"/>.</summary>
@@ -63,6 +64,10 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         int gameId, Guid session, DateTimeOffset startedAt, int minutes, CancellationToken cancellationToken) =>
         SendAsync<SessionAnswer>(HttpMethod.Put, $"/api/library/{gameId}/sessions/{session}", new { startedAt, minutes }, CurrentKey(),
             Repeat.Always, answer => IsValid(answer.Unlocked) && answer.PlayTime?.Minutes is null or >= 0, cancellationToken);
+
+    public Task<MatchAnswer> ReportMatchAsync(int gameId, MatchResult match, CancellationToken cancellationToken) =>
+        SendAsync<MatchAnswer>(HttpMethod.Put, $"/api/library/{gameId}/matches/{match.Key}", match, CurrentKey(),
+            Repeat.Always, answer => IsValid(answer.Unlocked), cancellationToken);
 
     /// <param name="fileName">Only the name, without folders.</param>
     public Task<UploadedSave> UploadSaveAsync(int gameId, string fileName, byte[] content, CancellationToken cancellationToken) =>

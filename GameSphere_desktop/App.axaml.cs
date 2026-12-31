@@ -147,6 +147,7 @@ public partial class App : Application
             Records = RecordFolders.Current(),
             Heroic = new HeroicSession(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), clock, log),
             Epic = new EpicPlayTimeClient(HttpHandlers.ForEpic(), clock),
+            RocketLeagueBackups = folder.FilePath("rocket-league"),
             SaveFolders = new SystemSaveFolders(places, () => state.Settings.Folders, UserFolders.Current(), log),
             Places = places,
             Minecraft = minecraft,

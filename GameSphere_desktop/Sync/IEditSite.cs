@@ -25,6 +25,8 @@ public interface IEditSite
 
     Task<SiteGame> SetCoverAsync(int gameId, string fileName, byte[] content, CancellationToken cancellationToken);
 
+    Task<CareerAnswer> WriteCareerAsync(int gameId, CareerTotals totals, CancellationToken cancellationToken);
+
     Task RemoveGameAsync(int gameId, CancellationToken cancellationToken);
 
     Task<UploadedSave> SendSaveAsync(

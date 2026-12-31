@@ -73,6 +73,17 @@ public sealed class LibraryViewModel : ObservableObject
         (_status, _genre, _sort) = (Statuses[0], Genres[0], Sorts[0]);
         Sheet = new GameSheetViewModel(
             session, texts, announcer, ChangeSaveOfPage, ShowPcOfPage, desktop, ask, ShowCards, chooseSteamGame);
+        Rocket = new RocketLeagueViewModel(
+            session, texts, announcer, ask, () => Sheet.IsAchievementsTab ? Sheet.RocketLeagueGame : null, () => Selected?.Game?.GameId);
+        Rocket.PropertyChanged += (_, change) =>
+        {
+            // The question takes the whole page.
+            if (change.PropertyName == nameof(RocketLeagueViewModel.IsAsking))
+            {
+                RaiseAll();
+            }
+        };
+        Sheet.PropertyChanged += (_, _) => Rocket.Refresh();
         AddGameCommand = new Command(addGame);
         ValidateCommand = new Command(validate);
         RefreshSiteCommand = new AsyncCommand(session.Library.RefreshAsync);
@@ -155,6 +166,8 @@ public sealed class LibraryViewModel : ObservableObject
 
     public GameSheetViewModel Sheet { get; }
 
+    public RocketLeagueViewModel Rocket { get; }
+
     private const int MostOthers = 48;
 
     /// <summary>To go from the page of a game to another, the last changed first, as on the site.</summary>
@@ -188,7 +201,7 @@ public sealed class LibraryViewModel : ObservableObject
 
     public Command BackToGameCommand { get; }
 
-    /// <summary>The gear on the cover of the page of a game.</summary>
+    /// <summary>The gear next to the numbers of the page of a game.</summary>
     public Command GearCommand { get; }
 
     public IReadOnlyList<FilterOption> Statuses { get; }
@@ -287,6 +300,9 @@ public sealed class LibraryViewModel : ObservableObject
 
     public bool ShowsHeld => Held is not null;
 
+    /// <summary>The question about who the person is in Rocket League waits behind any other.</summary>
+    public bool ShowsRocketQuestion => Rocket is { IsAsking: true } && !IsConfirming && !IsAsking && !IsAskingPlayer && !ShowsHeld;
+
     public bool ShowsCards => IsList && Page == LibraryPage.Cards;
 
     public bool ShowsGame => IsList && Page == LibraryPage.Game;
@@ -345,7 +361,7 @@ public sealed class LibraryViewModel : ObservableObject
     /// <summary>The selected game has a page to go back to.</summary>
     public bool CanSeeGame => Listed(Selected?.Game?.GameId) is not null;
 
-    private bool IsList => !IsConfirming && !IsAsking && !IsAskingPlayer && !ShowsHeld;
+    private bool IsList => !IsConfirming && !IsAsking && !IsAskingPlayer && !ShowsHeld && Rocket is not { IsAsking: true };
 
     /// <summary>The questions that can be answered now.</summary>
     public int AskCount => Askable().Count + (AskablePlayer is null ? 0 : 1);
@@ -509,7 +525,18 @@ public sealed class LibraryViewModel : ObservableObject
             _ = Minecraft.ReadAsync();
         }
 
+        ReadForLastMatch(game.Game?.GameId);
+        Rocket.Refresh();
         RaiseAll();
+    }
+
+    // The last match of Rocket League comes with the page of the game, also read for the page of this PC.
+    private void ReadForLastMatch(int? gameId)
+    {
+        if (gameId is { } id && Listed(id) is { CatalogId: AppSession.RocketLeagueCatalogId } && _session.Library.Game?.Game.Id != id)
+        {
+            _ = _session.Library.OpenAsync(id);
+        }
     }
 
     private void ShowCopies(CopyTarget target)
@@ -823,7 +850,11 @@ public sealed class LibraryViewModel : ObservableObject
         }
     }
 
-    private void RefreshDetail() => Detail.Show(_selected);
+    private void RefreshDetail()
+    {
+        Detail.Show(_selected);
+        Rocket.Refresh();
+    }
 
     private void Refresh()
     {
@@ -856,6 +887,11 @@ public sealed class LibraryViewModel : ObservableObject
         {
             Sheet.Update(PcOf(Sheet.GameId), Listed(Sheet.GameId));
             ShowOthers();
+        }
+
+        if (Page == LibraryPage.ThisPc)
+        {
+            Rocket.Refresh();
         }
 
         RaiseAll();

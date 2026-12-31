@@ -449,6 +449,131 @@ namespace GameSphere_backend.Migrations
                     b.ToTable("PlaySessions");
                 });
 
+            modelBuilder.Entity("GameSphere_backend.Features.RocketLeague.RocketLeagueCareer", b =>
+                {
+                    b.Property<int>("LibraryEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Assists")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("AssistsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Goals")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("GoalsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Mvps")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("MvpsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Saves")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SavesAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Shots")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ShotsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Wins")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("WinsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("LibraryEntryId");
+
+                    b.ToTable("RocketLeagueCareers");
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.RocketLeague.RocketLeagueMatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AerialGoal")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Assists")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BicycleHit")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Demos")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EpicSave")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Goals")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HatTrick")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Left")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("LibraryEntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Mvp")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Overtime")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("OvertimeGoal")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Playlist")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Saves")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Savior")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Shots")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Touches")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Won")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LibraryEntryId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("RocketLeagueMatches");
+                });
+
             modelBuilder.Entity("GameSphere_backend.Features.Saves.SaveFile", b =>
                 {
                     b.Property<int>("Id")
@@ -830,6 +955,24 @@ namespace GameSphere_backend.Migrations
                 });
 
             modelBuilder.Entity("GameSphere_backend.Features.PlaySessions.PlaySession", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Library.LibraryEntry", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.RocketLeague.RocketLeagueCareer", b =>
+                {
+                    b.HasOne("GameSphere_backend.Features.Library.LibraryEntry", null)
+                        .WithOne()
+                        .HasForeignKey("GameSphere_backend.Features.RocketLeague.RocketLeagueCareer", "LibraryEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GameSphere_backend.Features.RocketLeague.RocketLeagueMatch", b =>
                 {
                     b.HasOne("GameSphere_backend.Features.Library.LibraryEntry", null)
                         .WithMany()

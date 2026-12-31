@@ -1,5 +1,6 @@
 using GameSphere_backend.Data;
 using GameSphere_backend.Features.Library;
+using GameSphere_backend.Features.RocketLeague;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Features.Saves.Readers;
 using GameSphere_backend.Features.Saves.Readers.Automatic;
@@ -12,7 +13,8 @@ namespace GameSphere_backend.Features.Achievements;
 
 /// <summary>Creates the shared achievements of each game once and records what each user completes.</summary>
 public sealed class AchievementService(
-    AppDbContext context, GameKeys gameKeys, HourAchievements hourAchievements, GeneralAchievements general, ILogger<AchievementService> logger)
+    AppDbContext context, GameKeys gameKeys, HourAchievements hourAchievements, GeneralAchievements general,
+    RocketLeagueAchievements rocketLeague, ILogger<AchievementService> logger)
 {
     private const int RecentCount = 6;
 
@@ -34,8 +36,10 @@ public sealed class AchievementService(
             .Where(candidate => candidate.LibraryEntryId == gameId)
             .ToDictionaryAsync(candidate => candidate.GameAchievementId, cancellationToken);
         var achievements = await context.GameAchievements.AsNoTracking()
-            .Where(achievement => (achievement.GameKey == key && achievement.Metric != HourLadder.Metric)
-                || (achievement.GameKey == hoursKey && achievement.Metric == HourLadder.Metric)
+            .Where(achievement => (achievement.GameKey == key && achievement.Metric != HourLadder.Metric
+                    && !achievement.Metric.StartsWith(RocketLeagueLadder.Prefix))
+                || (achievement.GameKey == hoursKey
+                    && (achievement.Metric == HourLadder.Metric || achievement.Metric.StartsWith(RocketLeagueLadder.Prefix)))
                 || (achievement.GameKey == steamKey && achievement.Metric == SteamAchievementSets.Metric))
             .OrderBy(achievement => achievement.Metric).ThenBy(achievement => achievement.Tier)
             .ToListAsync(cancellationToken);
@@ -44,6 +48,14 @@ public sealed class AchievementService(
             .Select(group => new { Metric = group.Key, Value = group.Max(metric => metric.Value) })
             .ToDictionaryAsync(metric => metric.Metric, metric => metric.Value, cancellationToken);
         best[HourLadder.Metric] = (entry.PlayTimes.FirstOrDefault(record => record.Source == entry.SelectedPlayTimeSource)?.Minutes ?? 0) / 60;
+        if (entry.CatalogGameId == RocketLeagueLadder.CatalogGameId)
+        {
+            foreach (var (metric, value) in (await rocketLeague.ReadAsync(gameId, cancellationToken)).Values)
+            {
+                best[metric] = value;
+            }
+        }
+
         // Only what was proven: the highest number of chapters that this entry earned.
         best[ChapterProgress.Metric] = achievements.Count(achievement => achievement.Metric == ChapterProgress.Metric && earned.ContainsKey(achievement.Id));
         if (steamKey is not null)
@@ -153,7 +165,8 @@ public sealed class AchievementService(
     public async Task LeaveUnknownGameAsync(LibraryEntry entry, CancellationToken cancellationToken)
     {
         await context.EarnedAchievements.Where(earned => earned.LibraryEntryId == entry.Id && earned.GameAchievement!.Metric != HourLadder.Metric
-            && earned.GameAchievement.Metric != SteamAchievementSets.Metric).ExecuteDeleteAsync(cancellationToken);
+            && earned.GameAchievement.Metric != SteamAchievementSets.Metric
+            && !earned.GameAchievement.Metric.StartsWith(RocketLeagueLadder.Prefix)).ExecuteDeleteAsync(cancellationToken);
         await context.ChapterSightings.Where(sighting => sighting.LibraryEntryId == entry.Id).ExecuteDeleteAsync(cancellationToken);
         entry.GameKey = null;
     }
@@ -183,7 +196,8 @@ public sealed class AchievementService(
             await LockSetAsync(key, cancellationToken);
             present = await context.GameAchievements
                 .Where(achievement => achievement.GameKey == key && achievement.Metric != HourLadder.Metric
-                    && achievement.Metric != SteamAchievementSets.Metric && achievement.Metric != ChapterProgress.Metric)
+                    && achievement.Metric != SteamAchievementSets.Metric && achievement.Metric != ChapterProgress.Metric
+                    && !achievement.Metric.StartsWith(RocketLeagueLadder.Prefix))
                 .Select(achievement => achievement.Metric)
                 .ToHashSetAsync(cancellationToken);
         }

@@ -125,6 +125,9 @@ public sealed class GameSheetViewModel : ObservableObject
 
     private SiteGame? Game => Snapshot?.Game ?? _listed;
 
+    /// <summary>The game of this page, read, when it is Rocket League.</summary>
+    internal SiteGame? RocketLeagueGame => Snapshot?.Game is { RocketLeague: not null } game ? game : null;
+
     private bool HasFailed => Snapshot is null && _session.Library.GameFailure is not null;
 
     public bool IsReading => Snapshot is null && !HasFailed;
@@ -182,7 +185,10 @@ public sealed class GameSheetViewModel : ObservableObject
 
     public bool HasGear => _pc is not null;
 
-    public bool IsNotHere => _pc is null;
+    public bool IsNotHere => _pc is null && _session.Settings.HasSearched;
+
+    /// <summary>The app cannot say yet if the game is on this PC.</summary>
+    public bool IsNotSearched => _pc is null && !_session.Settings.HasSearched;
 
     public string GearName => _texts.With(TextKey.GearName, Title);
 
