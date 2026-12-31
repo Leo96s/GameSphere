@@ -450,7 +450,7 @@ public sealed class RocketLeagueRepairTests : IDisposable
         _folders = () =>
         {
             Interlocked.Increment(ref inside);
-            release.Wait(TimeSpan.FromSeconds(5));
+            release.Wait(TimeSpan.FromSeconds(30));
             return [Path.Combine(_folder, "person")];
         };
         // Its date changes, so where the files are is asked again.
@@ -469,8 +469,9 @@ public sealed class RocketLeagueRepairTests : IDisposable
             },
             TestContext.Current.CancellationToken);
         var second = Task.Run(() => link.Look(new HashSet<Guid>()), TestContext.Current.CancellationToken);
+        // The look is still inside. The time is long because a busy machine can take a while to begin.
+        var waited = await Task.WhenAny(asked, Task.Delay(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken)) != asked;
         await Task.Delay(300, TestContext.Current.CancellationToken);
-        var waited = !asked.IsCompleted;
         var together = inside;
         release.Set();
         await Task.WhenAll(first, asked, second);
