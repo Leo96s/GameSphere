@@ -30,6 +30,8 @@ internal sealed class FakeSite : ILibrarySite
         new(2, "hours", 2, 20, AchievementDifficulty.Medium, 100, 9, AchievementState.InProgress, null, null),
     ];
 
+    public List<SiteRecentAchievement> Recent { get; } = [];
+
     public List<ServerSave> Saves { get; } = [new ServerSave(1, "slot.sav", 4, Then, 9, null)];
 
     public List<SiteMedal> Medals { get; } = [new("collector", "library", 1, 0, [5, 10])];
@@ -67,6 +69,12 @@ internal sealed class FakeSite : ILibrarySite
     {
         await AskAsync($"achievements {gameId}");
         return new SiteGameAchievements(Achievements.Count, Achievements.Count(found => found.State == AchievementState.Done), [.. Achievements]);
+    }
+
+    public async Task<IReadOnlyList<SiteRecentAchievement>> RecentAchievementsAsync(CancellationToken cancellationToken)
+    {
+        await AskAsync("recent");
+        return [.. Recent];
     }
 
     public async Task<IReadOnlyList<ServerSave>> SavesAsync(int gameId, CancellationToken cancellationToken)

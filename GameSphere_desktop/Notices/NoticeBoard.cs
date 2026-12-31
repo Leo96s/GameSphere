@@ -168,23 +168,63 @@ public sealed class NoticeBoard(
             return null;
         }
 
-        var achievements = earned.Sum(summary => summary.Achievements.Count);
+        var won = earned.SelectMany(summary => summary.Achievements).ToList();
+        var achievements = won.Count;
         var xp = texts.With(TextKey.XpGained, earned.Sum(summary => summary.Xp));
         var ids = earned.Select(summary => summary.Game).Distinct().ToList();
         if (ids.Count > 1)
         {
-            var won = texts.Count(achievements, TextKey.AchievementsOne, TextKey.AchievementsMany);
-            return new Notice(
-                NoticeKind.Earned, texts.With(TextKey.EarnedInGames, won, ids.Count), texts[TextKey.QueueSent], xp, null, -1);
+            var count = texts.Count(achievements, TextKey.AchievementsOne, TextKey.AchievementsMany);
+            return Named(
+                new Notice(
+                    NoticeKind.Earned, texts.With(TextKey.EarnedInGames, count, ids.Count), texts[TextKey.QueueSent], xp, null, -1),
+                won);
         }
 
         var single = games.First(game => game.Id == ids[0]);
         var played = earned.LastOrDefault(summary => summary.GameMinutes is not null)?.GameMinutes;
-        return new Notice(
-            NoticeKind.Earned,
-            texts.With(achievements == 1 ? TextKey.EarnedInOne : TextKey.EarnedInMany, achievements, Clean(single.Title)),
-            played is { } minutes ? texts.With(TextKey.HoursInGame, texts.Hours(minutes)) : string.Empty,
-            xp, single.Id, GameViewModel.NumberOf(single.Title));
+        return Named(
+            new Notice(
+                NoticeKind.Earned,
+                texts.With(achievements == 1 ? TextKey.EarnedInOne : TextKey.EarnedInMany, achievements, Clean(single.Title)),
+                played is { } minutes ? texts.With(TextKey.HoursInGame, texts.Hours(minutes)) : string.Empty,
+                xp, single.Id, GameViewModel.NumberOf(single.Title)),
+            won);
+    }
+
+    /// <summary>
+    /// Names the hardest of what was won, and says the rest around it. A server of before does not say which they are,
+    /// and then the notice only counts them.
+    /// </summary>
+    private Notice Named(Notice counted, List<UnlockedAchievement> won)
+    {
+        var top = won.Where(found => found is { Metric.Length: > 0, Difficulty: not null })
+            .OrderByDescending(found => found.Difficulty).ThenByDescending(found => found.Position).ThenByDescending(found => found.Target)
+            .FirstOrDefault();
+        if (top is not { Metric: { } metric, Difficulty: { } difficulty })
+        {
+            return counted;
+        }
+
+        var portuguese = texts.Language == Language.Portuguese;
+        string? Said(SiteText? text) => (portuguese ? text?.Pt : text?.En) is { } said && Clean(said) is { Length: > 0 } shown
+            ? shown
+            : null;
+
+        var (name, task) = AchievementLooks.Of(texts, metric, top.Target, top.Position, top.Positions);
+        if (top.Steam is { } steam && Said(steam.Name) is { } official)
+        {
+            (name, task) = (official, Said(steam.Description) ?? string.Empty);
+        }
+
+        return counted with
+        {
+            Title = name,
+            Body = task,
+            More = won.Count > 1 ? texts.With(TextKey.AchNoticeMore, won.Count - 1) : null,
+            Context = counted.Body.Length > 0 ? $"{counted.Title}. {counted.Body}" : counted.Title,
+            Icon = new NoticeIcon(AchievementLooks.SymbolOf(metric), difficulty, top.Steam?.IconUrl),
+        };
     }
 
     private static string Clean(string title) => string.Concat(title.Where(letter => !char.IsControl(letter))).Trim();

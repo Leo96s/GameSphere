@@ -11,6 +11,9 @@ public interface ILibrarySite
 
     Task<SiteGameAchievements> AchievementsAsync(int gameId, CancellationToken cancellationToken);
 
+    /// <summary>The last achievements earned, in any game, the newest first.</summary>
+    Task<IReadOnlyList<SiteRecentAchievement>> RecentAchievementsAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ServerSave>> SavesAsync(int gameId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SiteGeneralAchievement>> GeneralAchievementsAsync(CancellationToken cancellationToken);

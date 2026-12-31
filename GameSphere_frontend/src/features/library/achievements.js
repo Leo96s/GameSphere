@@ -39,6 +39,28 @@ export const orderSteam = (items) => [...items].sort((a, b) => {
   return isDone ? Date.parse(b.earnedAt) - Date.parse(a.earnedAt) : b.steam.percent - a.steam.percent;
 });
 
+const DIFFICULTIES = ['easy', 'medium', 'hard', 'epic', 'legendary', 'unique', 'godGamer'];
+const time = ({ earnedAt }) => (earnedAt ? Date.parse(earnedAt) : 0);
+const hardness = ({ difficulty }) => DIFFICULTIES.indexOf(difficulty);
+
+/**
+ * What the list shows, in its order: the earned ones, the newest first, and of the same time the hardest; the missing ones, the closest first;
+ * and apart, the hidden ones, of which the server sends no name.
+ */
+export const listAchievements = (items) => {
+  const done = items.filter(({ state }) => state === 'done');
+  const missing = items.filter(({ state }) => state !== 'done');
+  const isHidden = ({ steam }) => Boolean(steam && !steam.name);
+  const ratio = ({ progress, target }) => progress / target;
+  const step = (item) => (item.steam ? 1 : item.position ?? item.tier);
+  return {
+    done: done.sort((a, b) => time(b) - time(a) || hardness(b) - hardness(a) || b.tier - a.tier),
+    todo: missing.filter((item) => !isHidden(item))
+      .sort((a, b) => ratio(b) - ratio(a) || step(a) - step(b) || (b.steam?.percent ?? 0) - (a.steam?.percent ?? 0)),
+    hidden: missing.filter(isHidden),
+  };
+};
+
 /** How many players have it, with one decimal at most. */
 export const rarityText = (percent) => (percent > 0 && percent < 0.1
   ? t('game.rarityBelow', { percent: formatNumber(0.1, 1) })

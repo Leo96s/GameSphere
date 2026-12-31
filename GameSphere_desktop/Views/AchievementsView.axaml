@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GameSphere_desktop.ViewModels" xmlns:l="using:GameSphere_desktop.Localization" xmlns:c="using:GameSphere_desktop.Views.Controls"
+             xmlns:v="using:GameSphere_desktop.Views"
              x:Class="GameSphere_desktop.Views.AchievementsView" x:DataType="vm:AchievementsViewModel">
   <UserControl.Resources>
     <DataTemplate x:Key="Medal" x:DataType="vm:MedalRow">
@@ -106,6 +107,29 @@
             <StackPanel Spacing="12">
               <TextBlock Text="{l:Text MedalNoneYet}" />
               <Button Classes="primary" Content="{l:Text MedalSeeLibrary}" Command="{Binding BackCommand}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="ach">
+            <StackPanel Spacing="8" Margin="16">
+              <TextBlock Classes="h3" Text="{l:Text AchLatest}" />
+              <TextBlock Classes="achSoft" Text="{l:Text AchRecentNone}" IsVisible="{Binding IsNoRecent}" />
+              <StackPanel Spacing="8" IsVisible="{Binding IsRecentMissing}">
+                <TextBlock Classes="achSoft" Text="{l:Text AchRecentMissing}" />
+                <Button Classes="ach" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Recent}" AutomationProperties.Name="{l:Text AchLatest}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="4" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AchievementRow">
+                    <v:AchievementRowView />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
           </Border>
 

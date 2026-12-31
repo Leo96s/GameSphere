@@ -156,6 +156,42 @@
   --god-gamer-lit: #4a5157;
   --god-gamer-edge: #596066;
   --god-gamer-ink: #ffffff;
+
+  /* The achievements panel, which is dark in both themes. */
+  --ach-panel: #17222f;
+  --ach-panel-top: #1e2d3e;
+  --ach-row: #223346;
+  --ach-row-todo: #1b2836;
+  --ach-line: #34495f;
+  --ach-control: #64809b;
+  --ach-text: #f5f9fc;
+  --ach-text-soft: #abbdcd;
+  --ach-text-todo: #c0ccd7;
+  --ach-text-todo-soft: #97a9ba;
+  --ach-bar: #4fb3f2;
+  --ach-bar-track: #0c131b;
+  --ach-on-bar: #0c1620;
+  --ach-focus: #a5dbff;
+  --ach-skeleton: #2c4056;
+  --ach-offline: #f4bb6a;
+  --ach-icon: 64px;
+  --ach-icon-sm: 48px;
+  --ach-bar-lg: 12px;
+  --ach-bar-sm: 6px;
+  /* Icons: one flat colour for each difficulty, with a white symbol. */
+  --ach-glyph: #ffffff;
+  --ach-glyph-off: #8496a7;
+  --ach-tile-off: #2b3947;
+  --ach-tile-easy: #51606e;
+  --ach-tile-medium: #2f7350;
+  --ach-tile-hard: #2f5fa8;
+  --ach-tile-epic: #6b46a3;
+  --ach-tile-legendary: #a97a1f;
+  --ach-tile-unique: #a3352f;
+  --ach-tile-godGamer: #0e1319;
+  --ach-glow-legendary: 0 0 0 2px var(--ach-row), 0 0 0 4px #d9a83c;
+  --ach-glow-unique: 0 0 0 2px var(--ach-row), 0 0 0 4px #d4524a;
+  --ach-glow-god: 0 0 0 2px var(--ach-row), 0 0 0 4px #dfe7ee;
 }
 
 .dark {
@@ -220,6 +256,25 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+@layer components {
+  /* Also the difficulty colours of the dark theme, and a focus ring that shows on it. */
+  .ach {
+    --ring: var(--ach-focus);
+    --difficulty-easy: #6a737a;
+    --difficulty-medium: #23843a;
+    --difficulty-hard: #4766f0;
+    --difficulty-epic: #974ae0;
+    --difficulty-unique: #dc2a24;
+    color-scheme: dark;
+    container: ach / inline-size;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--ach-panel);
+    color: var(--ach-text);
+  }
+  .ach-rows { display: grid; gap: 4px; }
 }
 
 @utility link {

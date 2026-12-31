@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using GameSphere_desktop.ViewModels;
 
 namespace GameSphere_desktop.Views;
 
@@ -14,6 +15,13 @@ public partial class GameSheetView : UserControl
     public GameSheetView()
     {
         InitializeComponent();
+        AddHandler(Button.ClickEvent, (_, e) =>
+        {
+            if (e.Source is Button { DataContext: AchievementShowAll showAll })
+            {
+                FocusBrought(showAll.NextId);
+            }
+        });
         AddHandler(GotFocusEvent, (_, e) => _last = e.Source as Control, RoutingStrategies.Bubble);
         PropertyChanged += (_, e) =>
         {
@@ -34,6 +42,13 @@ public partial class GameSheetView : UserControl
             },
             RoutingStrategies.Bubble);
     }
+
+    // The button goes away, so the focus goes to the first line that it brought.
+    private void FocusBrought(int id) => Dispatcher.UIThread.Post(
+        () => this.GetVisualDescendants().OfType<AchievementRowView>()
+            .FirstOrDefault(line => line.DataContext is AchievementRow row && row.Id == id && line.IsEffectivelyVisible)
+            ?.FindControl<Border>("row")?.Focus(NavigationMethod.Tab),
+        DispatcherPriority.Loaded);
 
     // After the layout, when it is known where the keyboard went.
     private void KeepFocus() => Dispatcher.UIThread.Post(

@@ -161,14 +161,14 @@ public sealed class LibraryScreensTests
     [AvaloniaFact]
     public async Task The_secret_texts_of_steam_stay_hidden()
     {
-        using var shown = await ShownWindow.OpenAsync("site, game", Whole);
+        // Tall, because the secret ones are the last line and only the lines on the screen are made.
+        using var shown = await ShownWindow.OpenAsync("site, game", new Size(1920, 2000));
 
         var texts = shown.Visible<TextBlock>().Select(text => text.Text).ToList();
 
         Assert.Contains("Primeiros passos", texts);
-        Assert.Contains("Conquista escondida", texts);
-        Assert.Contains("Só se revela quando a ganhares.", texts);
-        Assert.Contains("menos de 0,1% dos jogadores", texts);
+        Assert.Contains("mais 1 conquista escondida", texts);
+        Assert.Contains("Cada uma só mostra os detalhes quando a obtiveres.", texts);
     }
 
     [AvaloniaFact]

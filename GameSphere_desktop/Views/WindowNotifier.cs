@@ -7,7 +7,8 @@ namespace GameSphere_desktop.Views;
 
 /// <summary>The notices of Windows, while the app has no installer to use those of the system.</summary>
 /// <param name="open">The person chose the button of the notice.</param>
-public sealed class WindowNotifier(Texts texts, TimeProvider clock, Action<Notice> open) : INotifier
+public sealed class WindowNotifier(
+    Texts texts, TimeProvider clock, Action<Notice> open, Func<string, Task<string?>>? bring = null) : INotifier
 {
     private static readonly TimeSpan Duration = TimeSpan.FromSeconds(10);
 
@@ -24,7 +25,7 @@ public sealed class WindowNotifier(Texts texts, TimeProvider clock, Action<Notic
             {
                 window.Close();
                 open(notice);
-            }, window.Close);
+            }, window.Close, bring);
         window.Closed += (_, _) => closed.TrySetResult();
         window.Show();
         Shown?.Invoke(window);

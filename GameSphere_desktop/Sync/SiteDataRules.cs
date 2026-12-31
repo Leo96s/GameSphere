@@ -121,7 +121,10 @@ internal static partial class SiteDataRules
     public static LibrarySnapshot? Clean(LibrarySnapshot? kept) =>
         kept is not null && Clean(kept.Progress) is not null && CleanAll(kept.Games, MaxGames, Clean) is { } games
             && CleanMedals(kept.Medals) is { } medals && CleanGeneral(kept.General) is { } general
-            ? kept with { Account = Clean(kept.Account), Games = games, Medals = medals, General = general }
+            ? kept with
+            {
+                Account = Clean(kept.Account), Games = games, Medals = medals, General = general, Recent = CleanRecent(kept.Recent),
+            }
             : null;
 
     public static GameSnapshot? Clean(GameSnapshot? kept) =>
@@ -129,6 +132,12 @@ internal static partial class SiteDataRules
             && CleanSaves(kept.Saves) is { } saves
             ? kept with { Game = game, Achievements = achievements, Saves = saves }
             : null;
+
+    public static IReadOnlyList<SiteRecentAchievement>? CleanRecent(IReadOnlyList<SiteRecentAchievement>? recent) =>
+        CleanAll(recent, MaxFewItems, found =>
+            found is { GameId: > 0, Achievement: { } achievement } && Label(found.GameTitle) is { } title && Clean(achievement) is { } safe
+                ? found with { GameTitle = title, Achievement = safe }
+                : null);
 
     /// <summary>The key of a cover of the person, or null when the address is not one.</summary>
     public static string? OwnCoverKey(string? url) => url is not null && OwnCover().Match(url) is { Success: true } found

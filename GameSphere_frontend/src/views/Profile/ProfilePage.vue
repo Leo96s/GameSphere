@@ -82,12 +82,13 @@ const updateUser = (answer: unknown) => {
           <section v-if="recent" aria-labelledby="recent">
             <h2 id="recent" class="text-2xl font-extrabold">{{ t('profile.recent') }}</h2>
             <p v-if="player" class="mt-1 text-muted-foreground">{{ tn('library.achievements', player.completed) }}, {{ formatNumber(player.xp) }} XP</p>
-            <ul v-if="recent.length" class="mt-3 divide-y border-y">
-              <li v-for="item in recent" :key="`${item.gameId}-${item.achievement.id}`" class="py-1">
-                <RouterLink :to="`/library/${item.gameId}`" class="link font-semibold">{{ item.gameTitle }}</RouterLink>
-                <ul class="-mt-3"><AchievementRow :achievement="item.achievement" named /></ul>
-              </li>
-            </ul>
+            <div v-if="recent.length" class="ach mt-3">
+              <ul class="ach-rows p-2">
+                <AchievementRow v-for="item in recent" :key="`${item.gameId}-${item.achievement.id}`" :achievement="item.achievement">
+                  <RouterLink :to="`/library/${item.gameId}`" class="inline-flex min-h-6 items-center text-xs text-(--ach-text-soft) underline underline-offset-3 wrap-anywhere">{{ item.gameTitle }}</RouterLink>
+                </AchievementRow>
+              </ul>
+            </div>
             <div v-else class="mt-4 grid justify-items-start gap-4">
               <p>{{ t('profile.noRecent') }}</p>
               <Button as-child size="lg"><RouterLink to="/library/add">{{ t('nav.addGame') }}</RouterLink></Button>

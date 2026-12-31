@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace GameSphere_desktop.Sync;
 
 /// <summary>A pairing that waits for the person. Its text form leaves the codes out.</summary>
@@ -24,8 +27,31 @@ public sealed record GameToImport(string Title, int? CatalogId, int? SteamAppId,
 
 public sealed record ImportedGame(int GameId, bool IsNew);
 
-/// <summary>An achievement that something sent has just won.</summary>
-public sealed record UnlockedAchievement(int Id, int Xp);
+/// <summary>
+/// An achievement that something sent has just won. A server of before may only say <see cref="Id"/> and <see cref="Xp"/>,
+/// and what it says is only cleaned where it is shown.
+/// </summary>
+public sealed record UnlockedAchievement(
+    int Id, int Xp, string? Metric = null, long Target = 0,
+    // One that the app does not know must not stop what was sent from being accepted.
+    [property: JsonConverter(typeof(TolerantDifficultyConverter))] AchievementDifficulty? Difficulty = null,
+    int Position = 0, int Positions = 0, SiteSteamAchievement? Steam = null);
+
+internal sealed class TolerantDifficultyConverter : JsonConverter<AchievementDifficulty?>
+{
+    public override AchievementDifficulty? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var name = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+        reader.Skip();
+        return Enum.GetValues<AchievementDifficulty>()
+            .Where(found => found.ToString().Equals(name, StringComparison.OrdinalIgnoreCase))
+            .Select(found => (AchievementDifficulty?)found)
+            .FirstOrDefault();
+    }
+
+    public override void Write(Utf8JsonWriter writer, AchievementDifficulty? value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
+}
 
 public sealed record SteamRecordAnswer(IReadOnlyList<UnlockedAchievement> Earned, int Ignored);
 

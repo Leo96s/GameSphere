@@ -77,11 +77,14 @@ public sealed class AchievementService(
                 .Select(candidate => candidate.GameAchievementId)
                 .ToHashSetAsync(cancellationToken);
 
+        var position = await AchievementPositions.ReadAsync(
+            context, achievements.Select(achievement => (gameId, achievement)), cancellationToken);
         var items = achievements
             .Select(achievement => AchievementDto.From(
                 achievement,
                 best.GetValueOrDefault(achievement.Metric),
                 earned.GetValueOrDefault(achievement.Id)?.EarnedAt,
+                position(gameId, achievement),
                 steam.GetValueOrDefault(achievement.Id),
                 revealed.Contains(achievement.Id),
                 earned.GetValueOrDefault(achievement.Id)?.FromApp ?? false))
@@ -106,12 +109,15 @@ public sealed class AchievementService(
             .Select(earned => new { earned.LibraryEntryId, earned.LibraryEntry!.Title, earned.GameAchievement, earned.EarnedAt, earned.FromApp })
             .ToListAsync(cancellationToken);
         var steam = await SteamDetailsAsync(recent.Select(earned => earned.GameAchievement!), cancellationToken);
+        var position = await AchievementPositions.ReadAsync(
+            context, recent.Select(earned => (earned.LibraryEntryId, earned.GameAchievement!)), cancellationToken);
         return recent
             .Select(earned => new RecentAchievementDto(
                 earned.LibraryEntryId,
                 earned.Title,
                 AchievementDto.From(
-                    earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt, steam.GetValueOrDefault(earned.GameAchievement.Id),
+                    earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt,
+                    position(earned.LibraryEntryId, earned.GameAchievement), steam.GetValueOrDefault(earned.GameAchievement.Id),
                     fromApp: earned.FromApp)))
             .ToList();
     }
@@ -273,7 +279,11 @@ public sealed class AchievementService(
             await SteamRepeats.RefreshAsync(context, entry.GameKey, appId, cancellationToken);
         }
 
-        return completed.Select(achievement => AchievementDto.From(achievement, achievement.Target, earnedAt)).ToList();
+        var position = await AchievementPositions.ReadAsync(
+            context, completed.Select(achievement => (entry.Id, achievement)), cancellationToken);
+        return completed
+            .Select(achievement => AchievementDto.From(achievement, achievement.Target, earnedAt, position(entry.Id, achievement)))
+            .ToList();
     }
 
     /// <summary>

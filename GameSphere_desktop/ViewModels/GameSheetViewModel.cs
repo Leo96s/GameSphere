@@ -15,21 +15,25 @@ public enum GameTab
 /// <summary>The page of a game, with what the site shows. What is changed there is in <see cref="Edit"/>.</summary>
 public sealed class GameSheetViewModel : ObservableObject
 {
-    private const int FirstSteam = 24;
+    private const int FirstOfGroup = 12;
+    private const int LatestShown = 5;
     private readonly AppSession _session;
     private readonly Texts _texts;
     private readonly Action _changeSave;
     private readonly Action _showPc;
+    private readonly Command _showAllDone;
+    private readonly Command _showAllToDo;
     private readonly Dictionary<string, CoverViewModel> _icons = [];
     private GameViewModel? _pc;
     private SiteGame? _listed;
     private GameTab _tab;
     private FilterOption _filter;
-    private bool _showsAllSteam;
+    private bool _showsAllDone;
+    private bool _showsAllToDo;
     private string? _coverUrl;
     private int _reads;
     private IReadOnlyList<AchievementLine> _lines = [];
-    private (SiteGameAchievements?, string, bool, Language) _made;
+    private (SiteGameAchievements?, string, bool, bool, Language) _made;
 
     public GameSheetViewModel(
         AppSession session, Texts texts, Announcer announcer, Action changeSave, Action showPc, IDesktop desktop,
@@ -49,11 +53,17 @@ public sealed class GameSheetViewModel : ObservableObject
         Edit = new GameEditViewModel(session, texts, desktop, announcer, ask, leave, chooseSteamGame);
         SendSaveCommand = new Command(() => Tab = GameTab.Saves);
         NoteCommand = new Command(ActOnNote);
-        ShowAllCommand = new Command(() =>
+        _showAllDone = new Command(() =>
         {
-            _showsAllSteam = true;
+            _showsAllDone = true;
             Show();
         });
+        _showAllToDo = new Command(() =>
+        {
+            _showsAllToDo = true;
+            Show();
+        });
+        SeeDoneCommand = new Command(() => Filter = Filters.Single(option => option.Value == "Done"));
     }
 
     public AsyncCommand RetryCommand { get; }
@@ -64,8 +74,6 @@ public sealed class GameSheetViewModel : ObservableObject
     public GameEditViewModel Edit { get; }
 
     public Command NoteCommand { get; }
-
-    public Command ShowAllCommand { get; }
 
     public int GameId { get; private set; }
 
@@ -78,6 +86,7 @@ public sealed class GameSheetViewModel : ObservableObject
         {
             if (value is not null && Set(ref _filter, value))
             {
+                (_showsAllDone, _showsAllToDo) = (false, false);
                 Mark();
                 Show();
             }
@@ -236,15 +245,44 @@ public sealed class GameSheetViewModel : ObservableObject
 
     // Achievements and saves.
 
-    public bool ShowsWait => IsReading && Tab is GameTab.Achievements or GameTab.Saves;
+    /// <summary>The shape of the achievements while they are read.</summary>
+    public bool ShowsSkeleton => IsReading && Tab == GameTab.Achievements;
 
-    public bool ShowsProgressFailed => HasFailed && Tab is GameTab.Achievements or GameTab.Saves;
+    public bool ShowsAchievementsFailed => HasFailed && Tab == GameTab.Achievements;
+
+    public bool ShowsWait => IsReading && Tab == GameTab.Saves;
+
+    public bool ShowsProgressFailed => HasFailed && Tab == GameTab.Saves;
 
     public bool ShowsAchievements => Tab == GameTab.Achievements && Snapshot?.Achievements.Total > 0;
 
     public bool HasNoAchievements => Tab == GameTab.Achievements && Snapshot?.Achievements.Total == 0;
 
     public IReadOnlyList<AchievementLine> Lines => _lines;
+
+    public string Summary => Snapshot?.Achievements is { Total: > 0 } found
+        ? _texts.With(
+            TextKey.AchSummary, Number(found.Completed), Number(found.Total),
+            Percent(found.Completed, found.Total).ToString("0", _texts.Culture))
+        : string.Empty;
+
+    /// <summary>As the site says it: whole only with all of them.</summary>
+    private static double Percent(int won, int all) =>
+        won < all ? Math.Min(99, Math.Round(100.0 * won / all, MidpointRounding.AwayFromZero)) : 100;
+
+    /// <summary>The last ones that were won, the newest first.</summary>
+    public IReadOnlyList<AchievementRow> Latest { get; private set; } = [];
+
+    public bool HasLatest => Latest.Count > 0;
+
+    /// <summary>How many more were won than those of <see cref="Latest"/>, or null when they are all there.</summary>
+    public string? More { get; private set; }
+
+    public bool HasMore => More is not null;
+
+    public string MoreName { get; private set; } = string.Empty;
+
+    public Command SeeDoneCommand { get; }
 
     public string? Source => Snapshot?.Saves.Select(save => save.Reader).FirstOrDefault(reader => reader is not null) is { } reader
         ? _texts.With(TextKey.ProgressSource, MetricNames.Reader(reader, _texts.Language))
@@ -356,7 +394,7 @@ public sealed class GameSheetViewModel : ObservableObject
     {
         if (gameId != GameId)
         {
-            (GameId, _tab, _filter, _showsAllSteam) = (gameId, GameTab.Achievements, Filters[0], false);
+            (GameId, _tab, _filter, _showsAllDone, _showsAllToDo) = (gameId, GameTab.Achievements, Filters[0], false, false);
             Mark();
             _icons.Clear();
         }
@@ -425,7 +463,7 @@ public sealed class GameSheetViewModel : ObservableObject
     private void MakeLines()
     {
         var found = Snapshot?.Achievements;
-        var made = (found, _filter.Value, _showsAllSteam, _texts.Language);
+        var made = (found, _filter.Value, _showsAllDone, _showsAllToDo, _texts.Language);
         if (made == _made)
         {
             return;
@@ -433,109 +471,82 @@ public sealed class GameSheetViewModel : ObservableObject
 
         _made = made;
         var lines = new List<AchievementLine>();
+        (Latest, More, MoreName) = ([], null, string.Empty);
         if (found is not null)
         {
-            var near = found.Items.Where(item => item.State == AchievementState.InProgress && item.Target > 0)
-                .OrderByDescending(item => (double)item.Progress / item.Target).DistinctBy(item => item.Metric).Take(3).ToList();
-            if (near.Count > 0)
+            var filter = _filter.Value;
+            var done = found.Items.Where(item => item.State == AchievementState.Done)
+                .OrderByDescending(item => item.EarnedAt).ThenByDescending(item => item.Difficulty).ThenByDescending(item => item.Tier)
+                .ToList();
+            var secret = found.Items.Count(IsSecret);
+            // The closest first. Among those as close, the lowest goals, and of Steam the most common.
+            var toDo = found.Items
+                .Where(item => item.State != AchievementState.Done && !IsSecret(item)
+                    && (filter == "All" || item.State.ToString() == filter))
+                .OrderByDescending(item => item.Target > 0 ? (double)item.Progress / item.Target : 0)
+                .ThenBy(item => item.Position > 0 ? item.Position : item.Tier)
+                .ThenByDescending(item => item.Steam?.Percent ?? 0)
+                .ThenBy(item => item.Target)
+                .ToList();
+
+            if (found.IsOutsideSteamAccount && found.Items.Any(item => item.Steam is not null))
             {
-                lines.Add(new AchievementHeading(_texts[TextKey.Closest]));
-                lines.AddRange(near.Select(item => Row(item, named: true) with { IsNear = true }));
+                lines.Add(new AchievementSentence(_texts[TextKey.OutsideSteamAccount]));
             }
 
-            var shown = found.Items.Where(item => _filter.Value == "All" || item.State.ToString() == _filter.Value).ToList();
-            AddSteam(lines, found, shown);
-            foreach (var group in shown.Where(item => item.Steam is null).GroupBy(item => item.Metric)
-                .OrderBy(group => MetricNames.Of(group.Key, _texts.Language), StringComparer.Create(_texts.Culture, ignoreCase: true)))
+            var before = lines.Count;
+            if (filter is "All" or "Done")
             {
-                var all = found.Items.Where(item => item.Steam is null && item.Metric == group.Key).ToList();
-                lines.Add(new AchievementHeading(
-                    MetricNames.Of(group.Key, _texts.Language),
-                    _filter.Value == "All" ? $"{Number(all.Count(item => item.State == AchievementState.Done))} / {Number(all.Count)}" : null));
-                lines.AddRange(group.Select(item => Row(item, named: false)));
+                Group(lines, TextKey.AchEarnedGroup, done, _showsAllDone, _showAllDone);
             }
 
-            if (shown.Count == 0)
+            if (filter != "Done")
+            {
+                Group(lines, TextKey.AchTodoGroup, toDo, _showsAllToDo, _showAllToDo);
+            }
+
+            if (filter is "All" or "Locked" && secret > 0)
+            {
+                lines.Add(new AchievementHidden(
+                    _texts.Count(secret, TextKey.AchHiddenOne, TextKey.AchHiddenMany), _texts[TextKey.AchHiddenBody]));
+            }
+
+            if (lines.Count == before)
             {
                 lines.Add(new AchievementSentence(_texts[TextKey.NoneInState]));
+            }
+
+            Latest = [.. done.Take(LatestShown).Select(Row)];
+            if (done.Count > LatestShown)
+            {
+                More = "+" + Number(done.Count - LatestShown);
+                MoreName = _texts.With(TextKey.AchMore, Number(done.Count - LatestShown));
             }
         }
 
         _lines = lines;
     }
 
-    // Earned first, the newest at the top. Then the missing ones, from the most common to the rarest.
-    private void AddSteam(List<AchievementLine> lines, SiteGameAchievements found, List<SiteAchievement> shown)
+    // A secret one of Steam says nothing of itself until it is won.
+    private static bool IsSecret(SiteAchievement item) => item is { State: not AchievementState.Done, Steam.Name: null };
+
+    private void Group(List<AchievementLine> lines, TextKey title, List<SiteAchievement> items, bool showsAll, Command showAll)
     {
-        var steam = shown.Where(item => item.Steam is not null)
-            .OrderByDescending(item => item.State == AchievementState.Done)
-            .ThenByDescending(item => item.State == AchievementState.Done ? item.EarnedAt : null)
-            .ThenByDescending(item => item.Steam!.Percent)
-            .ToList();
-        if (steam.Count == 0)
+        if (items.Count == 0)
         {
             return;
         }
 
-        var all = found.Items.Where(item => item.Steam is not null).ToList();
-        lines.Add(new AchievementHeading(
-            _texts[TextKey.SteamAchievements], $"{Number(all.Count(item => item.State == AchievementState.Done))} / {Number(all.Count)}"));
-        if (found.IsOutsideSteamAccount)
+        lines.Add(new AchievementHeading(_texts[title], Number(items.Count)));
+        lines.AddRange(items.Take(showsAll ? items.Count : FirstOfGroup).Select(Row));
+        if (!showsAll && items.Count > FirstOfGroup)
         {
-            lines.Add(new AchievementSentence(_texts[TextKey.OutsideSteamAccount]));
-        }
-
-        lines.AddRange(steam.Take(_showsAllSteam ? steam.Count : FirstSteam).Select(item => Row(item, named: false)));
-        if (!_showsAllSteam && steam.Count > FirstSteam)
-        {
-            lines.Add(new AchievementShowAll(ShowAllCommand));
+            lines.Add(new AchievementShowAll(showAll, _texts.With(TextKey.AchShowAll, Number(items.Count)), items[FirstOfGroup].Id));
         }
     }
 
-    private AchievementRow Row(SiteAchievement item, bool named)
-    {
-        var done = item.State == AchievementState.Done;
-        var steam = item.Steam;
-        var isHidden = steam is { Name: null };
-        var portuguese = _texts.Language == Language.Portuguese;
-        string? Of(SiteText? text) => text is null ? null : portuguese ? text.Pt : text.En;
-
-        var metric = MetricNames.Of(item.Metric, _texts.Language);
-        return new AchievementRow
-        {
-            State = item.State,
-            IsSteam = steam is not null,
-            Detected = item.Source == "app" ? _texts[TextKey.DetectedByApp] : null,
-            IsHidden = isHidden,
-            Name = steam is null ? named ? $"{metric}: {Number(item.Target)}" : Number(item.Target)
-                : Of(steam.Name) ?? _texts[TextKey.HiddenAchievement],
-            Task = steam is null ? null : isHidden ? _texts[TextKey.HiddenAchievementText] : Of(steam.Description),
-            Rarity = steam is null ? null
-                : steam.Percent is > 0 and < 0.1 ? _texts.With(TextKey.RarityBelow, 0.1.ToString("0.#", _texts.Culture))
-                : _texts.With(TextKey.Rarity, steam.Percent.ToString("0.#", _texts.Culture)),
-            Difficulty = item.Difficulty,
-            DifficultyName = _texts[item.Difficulty switch
-            {
-                AchievementDifficulty.Easy => TextKey.DifficultyEasy,
-                AchievementDifficulty.Medium => TextKey.DifficultyMedium,
-                AchievementDifficulty.Hard => TextKey.DifficultyHard,
-                AchievementDifficulty.Epic => TextKey.DifficultyEpic,
-                AchievementDifficulty.Legendary => TextKey.DifficultyLegendary,
-                AchievementDifficulty.Unique => TextKey.DifficultyUnique,
-                _ => TextKey.DifficultyGodGamer,
-            }],
-            Xp = (done ? "+" : "") + _texts.With(TextKey.XpAmount, Number(item.Xp)),
-            StateText = done
-                ? item.EarnedAt is { } at ? _texts.With(TextKey.EarnedOn, _texts.Date(Local(at))) : _texts[TextKey.EarnedState]
-                : steam is not null ? _texts[TextKey.NotEarned]
-                : _texts[item.State == AchievementState.InProgress ? TextKey.InProgressState : TextKey.NotStarted],
-            Progress = steam is null && item.State == AchievementState.InProgress
-                ? $"{Number(item.Progress)} / {Number(item.Target)}"
-                : null,
-            Ratio = item.Target > 0 ? Math.Min(1, (double)item.Progress / item.Target) : 0,
-            Icon = Icon(steam?.IconUrl),
-        };
-    }
+    private AchievementRow Row(SiteAchievement item) =>
+        AchievementRow.Of(_texts, _session.Clock.LocalTimeZone, item, Icon(item.Steam?.IconUrl));
 
     private CoverViewModel Icon(string? url)
     {

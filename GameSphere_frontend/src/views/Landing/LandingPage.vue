@@ -26,9 +26,9 @@ const cards = [
   { title: "Red Dead Redemption 2", color: "red", cover: canyon, completed: 30, total: 60 },
 ]
 const reading = [["fish", 1860], ["depth", 412], ["recipes", 19], ["photos", 11]] as const
-const example = (id: number, metric: string, target: number, progress: number, difficulty: string, xp: number): Achievement =>
-  ({ id, metric, tier: 1, target, progress, difficulty, xp, state: progress >= target ? "done" : "inProgress", earnedAt: null })
-const examples = [example(1, "fish", 1500, 1860, "hard", 250), example(2, "recipes", 22, 19, "hard", 250), example(3, "depth", 700, 412, "epic", 600)]
+const example = (id: number, metric: string, target: number, progress: number, difficulty: string, xp: number, position: number): Achievement =>
+  ({ id, metric, tier: position, target, progress, difficulty, xp, position, positions: 8, state: progress >= target ? "done" : "inProgress", earnedAt: null })
+const examples = [example(1, "fish", 1500, 1860, "hard", 250, 5), example(2, "recipes", 22, 19, "hard", 250, 4), example(3, "depth", 700, 412, "epic", 600, 5)]
 const difficulties = [["easy", 50], ["medium", 100], ["hard", 250], ["epic", 600], ["legendary", 1200], ["unique", 2500], ["godGamer", 5000]] as const
 </script>
 
@@ -64,7 +64,7 @@ const difficulties = [["easy", 50], ["medium", 100], ["hard", 250], ["epic", 600
             <div v-for="[metric, value] in reading" :key="metric" class="flex justify-between gap-3 py-2"><dt>{{ metricName(metric) }}</dt><dd class="font-bold">{{ formatNumber(value) }}</dd></div>
           </dl>
         </div>
-        <ul class="divide-y border-y"><AchievementRow v-for="item in examples" :key="item.id" :achievement="item" named /></ul>
+        <div class="ach"><ul class="ach-rows p-2"><AchievementRow v-for="item in examples" :key="item.id" :achievement="item" /></ul></div>
         <LevelBar class="md:col-span-2" :level="25" :xp-in-level="350" :xp-for-next-level="1400" />
       </div>
     </section>

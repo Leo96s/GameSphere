@@ -53,8 +53,8 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 31. O sistema deve fixar a dificuldade de cada conquista da Steam na primeira leitura, pela percentagem de jogadores que a têm: 50% ou mais é fácil, de 20% a 50% média, de 5% a 20% difícil, de 2% a 5% épica, de 0,5% a 2% lendária e menos de 0,5% única. Se não houver percentagem, então a conquista espera pela leitura seguinte. O conjunto é partilhado por todos, é lido de novo ao fim de 7 dias e só ganha conquistas, nunca as perde.
 32. Se a Steam falhar num jogo ou o perfil for privado, então o sistema deve manter o que havia, ler os outros jogos e tentar de novo passada uma hora.
 33. Se uma conquista da Steam escondida estiver por ganhar, então o sistema não deve devolver o nome, a descrição nem a imagem.
-35. Quando um jogo tem conquistas da Steam, a ficha deve mostrá-las numa secção própria, com imagem, nome, descrição, dificuldade, XP, raridade e data: primeiro as ganhas, das mais recentes para as mais antigas, depois as que faltam, das mais comuns para as mais raras. Mostra 24 e deixa pedir todas. Os filtros da ficha também se aplicam.
-36. Uma conquista da Steam escondida e por ganhar deve aparecer como "Conquista escondida", com a indicação de que se revela ao ser ganha. Uma já ganha noutra cópia do jogo é mostrada.
+35. Quando um jogo tem conquistas da Steam, a ficha deve mostrá-las na mesma lista das outras, com imagem, nome, descrição, dificuldade, XP, raridade e data (critérios 206 a 212).
+36. As conquistas da Steam escondidas e por ganhar devem aparecer numa só linha, com quantas faltam e a indicação de que se revelam ao serem ganhas. Uma já ganha noutra cópia do jogo é mostrada.
 37. Quando a pessoa vai trocar o jogo da Steam de uma ficha que já tem um, o site deve avisar o que é apagado e pedir confirmação.
 38. Enquanto houver conquistas por ler, o perfil deve dizer de quantos jogos e atualizar o número sozinho.
 39. Se a pessoa pedir uma atualização, o sistema não deve voltar a pedir as conquistas de um jogo lido ou tentado há menos de 10 minutos, salvo se as horas dele mudaram. Um jogo cuja leitura semanal chegue dentro de 50 a 60 minutos também conta como recente, e é lido dentro dessa hora.
@@ -99,7 +99,7 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 29. O sistema deve dar conquistas gerais, com XP, pelo número de jogos com 1 hora ou mais e pelo total de horas da biblioteca. Um jogo repetido (o mesmo título, o mesmo jogo do catálogo ou o mesmo jogo da Steam, também em cadeia) conta uma vez, com as horas mais altas.
 41. O sistema deve dar também conquistas gerais pelo número de jogos a 100% (todas as conquistas da Steam ganhas, juntando as cópias com o mesmo jogo da Steam) e de jogos dedicados (100 horas ou mais, pelas horas que contam). Um jogo repetido (como no critério 29) conta uma vez e um jogo sem conquistas da Steam não conta para os 100%. Se a Steam acrescentar conquistas, então o jogo pode deixar de estar a 100%, com o XP dessa meta, e a página deve dizê-lo.
     Limite conhecido: uma conquista que a Steam retire continua no conjunto (critério 31), por isso esse jogo pode não chegar aos 100%.
-42. Onde mostrar conquistas de um jogo ou a escala de dificuldades, o sistema deve mostrar a dificuldade numa etiqueta com o nome e uma cor própria, com o XP ao lado: fácil cinzenta, média verde, difícil azul, épica roxa, lendária dourada com brilho, única vermelha e God Gamer preta com contorno de várias cores. O texto tem contraste de 4,5:1 ou mais em claro e escuro, e o brilho para com "reduzir movimento". As conquistas gerais mostram antes o nível (critério 51).
+42. Onde mostrar conquistas de um jogo ou a escala de dificuldades, o sistema deve mostrar a dificuldade numa etiqueta com o nome e uma cor própria (na lista de um jogo, um quadrado liso da cor com o nome), com o XP ao lado: fácil cinzenta, média verde, difícil azul, épica roxa, lendária dourada com brilho, única vermelha e God Gamer preta com contorno de várias cores. O texto tem contraste de 4,5:1 ou mais em claro e escuro, e o brilho para com "reduzir movimento". As conquistas gerais mostram antes o nível (critério 51).
 50. Cada medalha deve ter oito níveis: bronze, prata, ouro, platina, diamante, épico (roxo), lendário (dourado, com um brilho que passa) e único (vermelho). As conquistas gerais têm ainda God Gamer (preto, com contorno de várias cores).
 51. A página das medalhas deve mostrar as quatro conquistas gerais em chips, no formato das medalhas, na secção "Conquistas gerais", depois de "Quase a ganhar" e antes dos filtros, com o valor, o progresso até à próxima meta, as metas e o XP ganho e total. Não entram na contagem das medalhas, nos filtros, em "Quase a ganhar" nem no perfil.
 52. O nível de uma conquista geral é o mais alto com todas as metas cumpridas. Cada meta dá logo o seu XP, também a primeira de duas do mesmo nível. Um nível sem metas nesse grupo é saltado.
@@ -270,6 +270,16 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 204. A ficha mostra, no site e na app, os números, o que veio do escrito e das partidas e o formulário, sem pedir um save.
 205. Remover o jogo apaga partidas e totais.
 
+### Visual das conquistas de um jogo
+
+206. Nenhuma conquista deve aparecer sem imagem, no site, na app ou no aviso: cada medida tem um símbolo próprio ou o da família, e uma medida desconhecida tem uma estrela. A imagem oficial da Steam só substitui o símbolo depois de carregar; se faltar ou falhar, fica o símbolo. As escondidas têm um cadeado.
+207. O quadrado tem uma cor lisa por dificuldade e o símbolo branco, com um contorno fino só nas ganhas lendárias, únicas e God Gamer. As que faltam são cinzentas, também com imagem da Steam.
+208. Cada medida tem nome e descrição próprios em português e inglês, iguais no site e na app, que usam o mesmo ficheiro. Com mais de uma meta dessa medida no jogo, o nome leva um numeral romano com a posição real da meta, dita pelo servidor. Sem essa posição não há numeral.
+209. A lista mostra quantas foram ganhas, em número e percentagem (100% só com todas), as últimas, e os filtros todas, em progresso, concluídas e bloqueadas.
+210. Primeiro aparecem as ganhas, das mais recentes para as mais antigas e, com a mesma data, da mais difícil para a mais fácil. Depois as que faltam, das mais próximas para as mais longe. Cada grupo mostra 12 e deixa pedir todas.
+211. A lista deve ter estados próprios enquanto carrega, vazia, em erro (com nova tentativa) e sem ligação, com os últimos dados lidos.
+212. A app mostra as últimas conquistas de todos os jogos, também sem ligação. O aviso diz o nome, a descrição, o XP e o símbolo de uma conquista; com várias, diz a mais difícil, quantas mais foram e o XP de todas.
+
 ## Funções do site e da app
 
 | Função do site | Na app |
@@ -410,3 +420,4 @@ O site não tem um botão para exportar os dados; a cópia pede-se como diz a po
 - 31/12/2026: aprovados pelo dono o contrato e os ecrãs das conquistas do Rocket League (critérios 196 a 205).
 - 31/12/2026: aprovado pelo dono que a app volta a pôr a linha do Rocket League sozinha depois de cada atualização do jogo, sem a pessoa fazer nada (critérios 196 e 197).
 - 31/12/2026: decidido pelo dono, depois de jogar com a app de teste, que sair de uma partida antes do fim conta como derrota (critério 199).
+- 31/12/2026: aprovado pelo dono o novo visual das conquistas de um jogo, no site e na app (critérios 206 a 212, com ajustes aos critérios 35, 36 e 42). Os símbolos são da Phosphor (licença MIT, junto do ficheiro). As conquistas gerais e as medalhas não mudam. O aviso por cima do jogo fica para a versão 0.3.0 da app.

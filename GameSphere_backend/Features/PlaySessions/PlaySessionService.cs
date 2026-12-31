@@ -83,6 +83,8 @@ public sealed class PlaySessionService(
             .OrderBy(earned => earned.GameAchievement!.Tier)
             .Select(earned => new { earned.GameAchievement, earned.EarnedAt })
             .ToListAsync(cancellationToken);
+        var position = await AchievementPositions.ReadAsync(
+            context, unlocked.Select(earned => (gameId, earned.GameAchievement!)), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         if (readsAchievements)
         {
@@ -91,7 +93,8 @@ public sealed class PlaySessionService(
 
         return FeatureResponse.Ok(new PlaySessionDto(
             LibraryEntryDto.From(entry).PlayTime,
-            unlocked.Select(earned => AchievementDto.From(earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt)).ToList()));
+            unlocked.Select(earned => AchievementDto.From(
+                earned.GameAchievement!, earned.GameAchievement!.Target, earned.EarnedAt, position(gameId, earned.GameAchievement))).ToList()));
     }
 
     /// <summary>The hours of the app start from those that count, which it replaces as the source.</summary>

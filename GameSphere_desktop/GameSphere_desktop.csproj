@@ -24,7 +24,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\achievement-looks.json" />
+    <!-- Embedded, so that it can be read before there is a window. -->
+    <EmbeddedResource Include="Assets\achievement-looks.json" LogicalName="achievement-looks.json" />
     <EmbeddedResource Include="CHANGES.txt" LogicalName="CHANGES.txt" />
   </ItemGroup>
 

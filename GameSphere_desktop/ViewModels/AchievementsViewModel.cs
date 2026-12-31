@@ -91,6 +91,9 @@ public sealed class AchievementsViewModel : ObservableObject
     private readonly Dictionary<string, MedalGroupOption> _options = [];
     private MedalGroupOption _selected;
     private MedalShow _show;
+    private readonly Dictionary<string, CoverViewModel> _icons = [];
+    private (IReadOnlyList<SiteRecentAchievement>?, Language) _made;
+    private int _reads;
 
     /// <param name="back">Goes to the library.</param>
     public AchievementsViewModel(AppSession session, Texts texts, Action back)
@@ -134,6 +137,13 @@ public sealed class AchievementsViewModel : ObservableObject
     public IReadOnlyList<string> ClosestHints { get; private set; } = [];
 
     public ObservableCollection<MedalRow> General { get; } = [];
+
+    /// <summary>The last achievements earned in any game.</summary>
+    public IReadOnlyList<AchievementRow> Recent { get; private set; } = [];
+
+    public bool IsNoRecent => _session.Library.Library?.Recent is { Count: 0 };
+
+    public bool IsRecentMissing => _session.Library.Library is { Recent: null };
 
     public bool IsGeneralMissing { get; private set; }
 
@@ -216,6 +226,7 @@ public sealed class AchievementsViewModel : ObservableObject
             Row(_general, found.Id).Show(_texts, found);
         }
 
+        ShowRecent(library?.Recent);
         var closest = Medals.Closest(medals);
         Closest.SyncTo([.. closest.Select(medal => _medals[medal.Id])]);
         ClosestHints =
@@ -266,6 +277,37 @@ public sealed class AchievementsViewModel : ObservableObject
         Groups.SyncTo(groups);
         RaiseAll();
     }
+
+    // Made again only when what they say changed, so that the focus stays.
+    private void ShowRecent(IReadOnlyList<SiteRecentAchievement>? recent)
+    {
+        if (_made != (recent, _texts.Language))
+        {
+            _made = (recent, _texts.Language);
+            Recent =
+            [
+                .. (recent ?? []).Select(found => AchievementRow.Of(
+                    _texts, _session.Clock.LocalTimeZone, found.Achievement, Icon(found.Achievement.Steam?.IconUrl)) with
+                {
+                    GameTitle = found.GameTitle,
+                }),
+            ];
+        }
+
+        // An image that did not come is asked again after another reading.
+        if (_reads != _session.Library.Reads)
+        {
+            _reads = _session.Library.Reads;
+            foreach (var icon in _icons.Values)
+            {
+                icon.Retry();
+            }
+        }
+    }
+
+    private CoverViewModel Icon(string? url) => url is null ? new CoverViewModel(bring: null)
+        : _icons.TryGetValue(url, out var icon) ? icon
+        : _icons[url] = new CoverViewModel(() => _session.GetIconAsync(url));
 
     private static bool Matches(SiteMedal medal, MedalShow show) => show switch
     {

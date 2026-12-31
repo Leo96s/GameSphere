@@ -12,18 +12,21 @@ public sealed record AchievementDto(
     long Progress,
     AchievementState State,
     DateTime? EarnedAt,
+    int Position,
+    int Positions,
     SteamAchievementDto? Steam = null,
     string? Source = null)
 {
     public static AchievementDto From(
-        GameAchievement achievement, long best, DateTime? earnedAt, SteamAchievement? steam = null, bool isRevealed = false,
+        GameAchievement achievement, long best, DateTime? earnedAt, AchievementPosition position,
+        SteamAchievement? steam = null, bool isRevealed = false,
         bool fromApp = false)
     {
         var progress = earnedAt is null ? Math.Min(best, achievement.Target) : achievement.Target;
         var state = earnedAt is not null ? AchievementState.Done : progress > 0 ? AchievementState.InProgress : AchievementState.Locked;
         return new AchievementDto(
             achievement.Id, achievement.Metric, achievement.Tier, achievement.Target, achievement.Difficulty,
-            AchievementXp.Of(achievement.Difficulty), progress, state, earnedAt,
+            AchievementXp.Of(achievement.Difficulty), progress, state, earnedAt, position.Position, position.Positions,
             steam is null ? null : SteamAchievementDto.From(steam, earnedAt is not null, isRevealed || earnedAt is not null),
             achievement.Metric != SteamAchievementSets.Metric || earnedAt is null ? null : fromApp ? "app" : "steam");
     }
