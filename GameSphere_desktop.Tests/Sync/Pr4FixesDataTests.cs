@@ -12,7 +12,7 @@ public sealed class Pr4FixesDataTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static GameSphereApi Answering(object answer) =>
-        new(new FakeHandler(_ => FakeHandler.Json(JsonSerializer.Serialize(answer))), ServerAddress.Default, () => "gsd_a", new ManualClock());
+        new(new FakeHandler(_ => FakeHandler.Json(JsonSerializer.Serialize(answer, TestJson.Plain))), ServerAddress.Default, () => "gsd_a", new ManualClock());
 
     [Theory]
     [InlineData("new-one_2.0", "new-one_2.0")]

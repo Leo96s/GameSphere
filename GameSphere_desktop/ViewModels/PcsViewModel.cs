@@ -48,7 +48,7 @@ public sealed class PcsViewModel : ObservableObject
 
     public bool HasFailed => _failure is not null;
 
-    public string FailedBody => _texts[_failure == ApiFailure.Offline ? TextKey.PcsOffline : TextKey.PcsFailed];
+    public string FailedBody => _texts[_session.IsWaking ? TextKey.WakingLong : _failure == ApiFailure.Offline ? TextKey.PcsOffline : TextKey.PcsFailed];
 
     public bool ShowsList => _pcs is not null;
 

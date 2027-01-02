@@ -215,6 +215,15 @@ public sealed class StoreHoursSync
     /// <summary>Reads now, or when 10 minutes passed since the last reading.</summary>
     public void Request() => _ = UpdateAsync();
 
+    /// <summary>The server is back: a run that failed goes again now, without waiting for its time.</summary>
+    internal void Resume()
+    {
+        if (!_link.IsCancellationRequested && _hasFailed && _runs == 0)
+        {
+            _ = RunNowAsync(_link, totals: null);
+        }
+    }
+
     /// <returns>False when it is too soon, and then it reads later.</returns>
     public Task<bool> UpdateAsync()
     {

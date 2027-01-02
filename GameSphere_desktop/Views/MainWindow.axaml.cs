@@ -9,6 +9,7 @@ namespace GameSphere_desktop.Views;
 public partial class MainWindow : Window
 {
     private MainViewModel? _model;
+    private bool _isDiscarded;
 
     public MainWindow() => InitializeComponent();
 
@@ -24,6 +25,16 @@ public partial class MainWindow : Window
         }
 
         Activate();
+    }
+
+    /// <summary>Closes it for good, letting go of the views and of what they hold.</summary>
+    public void Discard()
+    {
+        _isDiscarded = true;
+        // Before the model goes, so that the views leave with it and nothing they show is written back.
+        Content = null;
+        DataContext = null;
+        Close();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -51,7 +62,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown))
+        if (!_isDiscarded && e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown))
         {
             e.Cancel = true;
             CloseRequested?.Invoke();

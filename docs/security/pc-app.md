@@ -162,6 +162,19 @@ A app muda uma linha em ficheiros do jogo, volta a pô-la sozinha depois de uma 
 | Dados dos outros jogadores guardados ou enviados | Deitados fora na leitura; nomes só em memória para "Quem és tu?"; o número da partida vai num hash com a conta | Teste do `MatchTracker` |
 | Partidas ou totais na ficha de outra pessoa, ou em massa | Só fichas próprias e do jogo do catálogo; 60 pedidos por minuto; corpo até 4 KB; chave única por ficha | Testes do servidor; o limite do corpo não é aplicado no servidor de teste |
 
+### K. App leve e servidor a acordar (02/01/2027)
+
+| Ameaça | Mitigação | Verificação |
+|---|---|---|
+| O pedido que acorda o servidor é usado para o cansar | Responde 204 sem ler base, sessão, chave nem corpo, e tem limite próprio | `WarmUpTests` |
+| O pedido leva a chave do PC para um servidor que ainda não respondeu | Vai sem chave e sem cookies | `ServerWakeTests` |
+| As tentativas da app impedem o servidor de recuperar | Um só pedido de cada vez, com tempos fixos, e depois o ritmo normal | `ServerWakeTests` |
+| Um envio repete-se porque o servidor acordou a meio | Sessões e partidas têm chave própria; um save que falhou a meio é procurado no site antes de seguir outra vez | `WakingIndependentTests` |
+| Um ficheiro antigo passa a ser lido de outra forma e perde dados | Mesmo formato, com exemplos da versão anterior; um ficheiro estragado é posto de lado | `FileFormatTests` |
+| A versão do .NET dentro do pacote tem uma falha conhecida | Versão fixa no projeto e auditoria de pacotes no GitHub | `ci.yml` |
+
+Limite conhecido: atrás de um intermediário, o limite por endereço é partilhado por todos. Para este pedido não faz mal, porque um pedido recusado também acorda o servidor. Fica resolvido com a publicação do servidor.
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |

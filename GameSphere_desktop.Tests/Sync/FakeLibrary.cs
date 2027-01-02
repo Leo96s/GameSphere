@@ -66,7 +66,7 @@ internal sealed class FakeLibrary
 
         var games = Games(request).Select(Title).ToList();
         return FakeHandler.Json(JsonSerializer.Serialize(
-            request.Path == Match ? games.Select(Recognise).ToList() : (object)games.Select(Add).ToList(), JsonSerializerOptions.Web));
+            request.Path == Match ? games.Select(Recognise).ToList() : (object)games.Select(Add).ToList(), TestJson.Web));
     }
 
     private MatchedGame Recognise(string title)

@@ -47,6 +47,8 @@ internal static class Program
 
         return AppBuilder.Configure(() => new App { Options = options, Instance = instance })
             .UsePlatformDetect()
+            // Drawn by the processor, so that the app leaves the graphics card to the game.
+            .With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Software] })
             .StartWithClassicDesktopLifetime(arguments, ShutdownMode.OnExplicitShutdown);
     }
 }

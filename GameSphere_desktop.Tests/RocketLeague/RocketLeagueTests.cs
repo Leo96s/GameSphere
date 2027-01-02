@@ -1,9 +1,10 @@
-using System.Net;
-using System.Net.Sockets;
-using System.Text;
 using GameSphere_desktop.RocketLeague;
 using GameSphere_desktop.Storage;
 using GameSphere_desktop.Sync;
+using GameSphere_desktop.Tests.Sync;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 
 namespace GameSphere_desktop.Tests.RocketLeague;
 
@@ -42,7 +43,7 @@ public sealed class RocketLeagueTests : IDisposable
         Assert.Equal((4, 4, 310, true, true, 11), (match!.Goals, match.Shots, match.Score, match.Won, match.Overtime, match.Playlist));
         Assert.Equal(1, match.Feats["HatTrick"]);
         Assert.Equal(MatchTracker.KeyOf("ABC", Me), match.Key);
-        Assert.DoesNotContain("Rui", System.Text.Json.JsonSerializer.Serialize(match));
+        Assert.DoesNotContain("Rui", System.Text.Json.JsonSerializer.Serialize(match, TestJson.Plain));
     }
 
     [Fact]

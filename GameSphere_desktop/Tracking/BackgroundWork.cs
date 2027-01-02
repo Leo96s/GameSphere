@@ -482,6 +482,9 @@ public sealed class BackgroundWork : IDisposable
         Notify();
     }
 
+    /// <summary>While true, a sending that fails has no time of its own to try again.</summary>
+    internal Func<bool> IsWaking { get; init; } = () => false;
+
     /// <summary>Sends what can be sent now, and tries again later when the server does not answer.</summary>
     /// <returns>What stopped this sending, or null when it went to the end.</returns>
     public async Task<ApiFailure?> SendAsync()
@@ -523,6 +526,11 @@ public sealed class BackgroundWork : IDisposable
                     });
                     break;
                 case ApiFailure.Offline or ApiFailure.Limited or ApiFailure.Server:
+                    if (IsWaking())
+                    {
+                        break;
+                    }
+
                     var wait = _delay.Next();
                     var asked = summary.RetryAfter > wait ? summary.RetryAfter.Value : wait;
                     _ = SendLaterAsync(asked < LongestWait ? asked : LongestWait, link);

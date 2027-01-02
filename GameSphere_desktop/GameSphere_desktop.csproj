@@ -15,9 +15,26 @@
     <Version>0.2.0</Version>
     <!-- The packages are self-contained, and the lock file has to cover both. -->
     <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+    <!-- Compiled to native code, which takes less memory. Its warnings are errors, as all the others. -->
+    <PublishAot>true</PublishAot>
+    <!-- JSON only with the generated code of AppJson.cs, also outside the package. -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     <!-- Where new versions are looked for. Only changed when building, for rehearsals; never while running. -->
     <UpdateSource Condition="'$(UpdateSource)' == ''">https://github.com/Leo96s/GameSphere</UpdateSource>
+    <!--
+      The patch of the runtime that goes in the packages, with its compiler. Said here, so that the lock file does not change
+      with the patch of the SDK of who builds: the compiler of some patches is refused as vulnerable (10.0.13 is).
+    -->
+    <RuntimePatch>10.0.16</RuntimePatch>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Every entry of each name: only that of net10.0 is used. -->
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="$(RuntimePatch)" />
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks" ILLinkPackVersion="$(RuntimePatch)" />
+    <KnownFrameworkReference Update="Microsoft.NETCore.App" LatestRuntimeFrameworkVersion="$(RuntimePatch)" />
+    <KnownRuntimePack Update="Microsoft.NETCore.App" LatestRuntimeFrameworkVersion="$(RuntimePatch)" />
+  </ItemGroup>
 
   <ItemGroup>
     <AssemblyMetadata Include="UpdateSource" Value="$(UpdateSource)" />

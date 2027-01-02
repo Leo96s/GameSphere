@@ -126,7 +126,7 @@ public sealed class FirstImportViewModel : ObservableObject
     {
         ImportStep.Searching => _texts.With(TextKey.SearchingBody, _texts.Games(_session.Found.Count)),
         ImportStep.Sending => _texts.Count(SendingCount, TextKey.SendingBodyOne, TextKey.SendingBodyMany),
-        ImportStep.NotSent => _texts.Failure(_session.Failure!.Value),
+        ImportStep.NotSent => _texts.Failure(_session.Failure!.Value, _session.IsWaking),
         ImportStep.Empty => _texts.Count(_session.Places.Count, TextKey.EmptyBodyOne, TextKey.EmptyBodyMany),
         _ => _texts[TextKey.NoSaveSent],
     };

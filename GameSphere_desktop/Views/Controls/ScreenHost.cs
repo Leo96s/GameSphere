@@ -43,9 +43,16 @@ public sealed class ScreenHost : Panel
         // The window has nothing to show any more: what was kept goes with it.
         if (screen is null)
         {
+            Control[] views = [.. Children];
             Children.Clear();
             _kept.Clear();
             _passing = null;
+            foreach (var left in views)
+            {
+                // So that it stops listening to its view model, which would hold it and the window.
+                left.DataContext = null;
+            }
+
             return;
         }
 
@@ -58,6 +65,8 @@ public sealed class ScreenHost : Panel
         if (_passing is not null)
         {
             Children.Remove(_passing);
+            // So that it stops listening to its view model.
+            _passing.DataContext = null;
             _passing = null;
         }
 

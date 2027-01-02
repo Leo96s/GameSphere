@@ -42,6 +42,8 @@ public sealed class LinkViewModel : ObservableObject
     private string _addressDraft = string.Empty;
     private string? _addressError;
     private CancellationTokenSource? _pairing;
+    // While the screen says that the server wakes: what it says if it does not, and whether to ask again if it does.
+    private (LinkStep Otherwise, bool AsksAgain)? _waking;
 
     public LinkViewModel(
         AppSession session, Texts texts, IDesktop desktop, Announcer announcer, IErrorLog log, string pcName, Action findGames, Action openApp)
@@ -63,6 +65,7 @@ public sealed class LinkViewModel : ObservableObject
         FindGamesCommand = new Command(findGames);
         NotNowCommand = new Command(openApp);
         session.Changed += RaiseAll;
+        session.WakeEnded += EndWaking;
         texts.PropertyChanged += (_, _) => RaiseAll();
     }
 
@@ -101,6 +104,7 @@ public sealed class LinkViewModel : ObservableObject
         private set
         {
             _step = value;
+            _waking = null;
             RaiseAll();
         }
     }
@@ -214,6 +218,7 @@ public sealed class LinkViewModel : ObservableObject
         LinkStep.AccountFull => (TextKey.LimitTitle, TextKey.LimitBody),
         LinkStep.KeyNotSaved => (TextKey.KeyNotSavedTitle, TextKey.KeyNotSavedBody),
         LinkStep.KeyUnreadable => (TextKey.KeyUnreadableTitle, TextKey.KeyUnreadableBody),
+        LinkStep.Offline when _session.IsWaking => (TextKey.Waking, TextKey.WakingBody),
         LinkStep.Offline => (TextKey.OfflineTitle, TextKey.OfflineBody),
         LinkStep.TooManyRequests => (TextKey.TooManyTitle, TextKey.TooManyBody),
         LinkStep.ServerFailed => (TextKey.ServerTitle, TextKey.ServerBody),
@@ -221,7 +226,9 @@ public sealed class LinkViewModel : ObservableObject
         _ => (TextKey.LinkTitle, TextKey.LinkBody),
     };
 
-    private async Task LinkAsync()
+    private Task LinkAsync() => LinkAsync(isAgain: false);
+
+    private async Task LinkAsync(bool isAgain)
     {
         PcName = PcName.Trim();
         if (PcName.Length == 0)
@@ -253,18 +260,46 @@ public sealed class LinkViewModel : ObservableObject
         catch (ApiException exception)
         {
             _log.Write("Link.Code", exception);
-            Step = exception.Kind switch
+            var failed = exception.Kind switch
             {
                 ApiFailure.Offline => LinkStep.Offline,
                 ApiFailure.Limited => LinkStep.TooManyRequests,
                 ApiFailure.Rejected => LinkStep.Rejected,
                 _ => LinkStep.ServerFailed,
             };
+            if (_session.IsWaking && GameSphereApi.FoundNoServer(exception))
+            {
+                Step = LinkStep.Offline;
+                _waking = (failed, !isAgain);
+            }
+            else
+            {
+                Step = failed;
+            }
         }
         finally
         {
             _code = null;
             _pairing = null;
+        }
+    }
+
+    private void EndWaking(bool answered)
+    {
+        if (_waking is not { } waking)
+        {
+            return;
+        }
+
+        _waking = null;
+        if (answered && waking.AsksAgain)
+        {
+            // The person had already pressed the button.
+            _ = LinkAsync(isAgain: true);
+        }
+        else
+        {
+            Step = waking.Otherwise;
         }
     }
 

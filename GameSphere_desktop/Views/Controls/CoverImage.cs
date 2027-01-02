@@ -14,6 +14,8 @@ public sealed class CoverImage : Control
     public static readonly StyledProperty<string?> PathProperty = AvaloniaProperty.Register<CoverImage, string?>(nameof(Path));
 
     private Bitmap? _image;
+    // Out of any window, where it holds no image.
+    private bool _isReleased;
 
     public string? Path
     {
@@ -32,6 +34,24 @@ public sealed class CoverImage : Control
         }
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_isReleased)
+        {
+            _isReleased = false;
+            Load(Path);
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _isReleased = true;
+        _image?.Dispose();
+        _image = null;
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -45,7 +65,11 @@ public sealed class CoverImage : Control
     {
         var image = path is null ? null : await Task.Run(() => Decode(path));
         // A recycled card may already want another cover.
-        if (path == Path)
+        if (_isReleased)
+        {
+            image?.Dispose();
+        }
+        else if (path == Path)
         {
             _image = image;
             InvalidateVisual();

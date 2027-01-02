@@ -5,22 +5,22 @@ namespace GameSphere_desktop.Sync;
 public sealed partial class GameSphereApi : IEditSite
 {
     public Task<SiteGame> SetStatusAsync(int gameId, SiteGameStatus status, CancellationToken cancellationToken) =>
-        ChangeAsync(HttpMethod.Put, gameId, "status", new { status = status.ToString().ToLowerInvariant() }, cancellationToken);
+        ChangeAsync(HttpMethod.Put, gameId, "status", new StatusRequest(status.ToString().ToLowerInvariant()), cancellationToken);
 
     public Task<SiteGame> SetColourAsync(int gameId, SiteCardColor colour, CancellationToken cancellationToken) =>
-        ChangeAsync(HttpMethod.Put, gameId, "color", new { color = colour.ToString().ToLowerInvariant() }, cancellationToken);
+        ChangeAsync(HttpMethod.Put, gameId, "color", new ColourRequest(colour.ToString().ToLowerInvariant()), cancellationToken);
 
     public Task<SiteGame> SaveReviewAsync(int gameId, int score, string text, CancellationToken cancellationToken) =>
-        ChangeAsync(HttpMethod.Put, gameId, "review", new { score, text }, cancellationToken);
+        ChangeAsync(HttpMethod.Put, gameId, "review", new ReviewRequest(score, text), cancellationToken);
 
     public Task<SiteGame> DeleteReviewAsync(int gameId, CancellationToken cancellationToken) =>
         ChangeAsync(HttpMethod.Delete, gameId, "review", null, cancellationToken);
 
     public Task<SiteGame> SetHoursAsync(int gameId, int minutes, CancellationToken cancellationToken) =>
-        ChangeAsync(HttpMethod.Put, gameId, "hours", new { minutes }, cancellationToken);
+        ChangeAsync(HttpMethod.Put, gameId, "hours", new HoursRequest(minutes), cancellationToken);
 
     public Task<SiteGame> SelectHoursAsync(int gameId, SitePlayTimeSource source, CancellationToken cancellationToken) =>
-        ChangeAsync(HttpMethod.Put, gameId, "hours/source", new { source = source.ToString().ToLowerInvariant() }, cancellationToken);
+        ChangeAsync(HttpMethod.Put, gameId, "hours/source", new HoursSourceRequest(source.ToString().ToLowerInvariant()), cancellationToken);
 
     public async Task<SiteGame> ImportHoursAsync(int gameId, string fileName, byte[] content, CancellationToken cancellationToken) =>
         SiteDataRules.Clean(await SendAsync<SiteGame>(HttpMethod.Post, $"/api/library/{gameId}/hours/import", File(fileName, content), UploadTimeLimit,
@@ -76,6 +76,16 @@ public sealed partial class GameSphereApi : IEditSite
             method, $"/api/library/{gameId}/{what}", body, CurrentKey(), Repeat.Always, IsOf(gameId), cancellationToken))!;
 
     private static Func<SiteGame, bool> IsOf(int gameId) => answer => SiteDataRules.Clean(answer) is { } game && game.Id == gameId;
+
+    internal sealed record StatusRequest(string Status);
+
+    internal sealed record ColourRequest(string Color);
+
+    internal sealed record ReviewRequest(int Score, string Text);
+
+    internal sealed record HoursRequest(int Minutes);
+
+    internal sealed record HoursSourceRequest(string Source);
 
     private sealed class ProgressContent(byte[] content, IProgress<double>? progress) : HttpContent
     {

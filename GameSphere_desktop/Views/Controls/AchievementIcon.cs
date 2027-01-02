@@ -31,6 +31,8 @@ public sealed class AchievementIcon : Control
     public static readonly StyledProperty<string?> PathProperty = AvaloniaProperty.Register<AchievementIcon, string?>(nameof(Path));
 
     private Bitmap? _image;
+    // Out of any window, where it holds no image.
+    private bool _isReleased;
 
     static AchievementIcon() => AffectsRender<AchievementIcon>(SymbolProperty, DifficultyProperty, IsDoneProperty);
 
@@ -118,6 +120,24 @@ public sealed class AchievementIcon : Control
         }
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_isReleased)
+        {
+            _isReleased = false;
+            Load(Path);
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _isReleased = true;
+        _image?.Dispose();
+        _image = null;
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -138,7 +158,11 @@ public sealed class AchievementIcon : Control
         }
 
         var image = await Task.Run(() => Decode(path));
-        if (path == Path)
+        if (_isReleased)
+        {
+            image?.Dispose();
+        }
+        else if (path == Path)
         {
             _image = image;
             InvalidateVisual();

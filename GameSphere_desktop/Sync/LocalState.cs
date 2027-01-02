@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
 using GameSphere_desktop.Storage;
@@ -13,13 +12,6 @@ public sealed class LocalState
     private const int Version = 1;
     // The oldest ones are left out after this many.
     private const int MaxRemoved = 500;
-    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        RespectNullableAnnotations = true,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
-    };
-
     private readonly Lock _gate = new();
     // Apart from the other, so that writing to a slow disk does not stop who only reads.
     private readonly Lock _saving = new();
@@ -47,7 +39,7 @@ public sealed class LocalState
 
         try
         {
-            var saved = JsonSerializer.Deserialize<StateFile>(File.ReadAllBytes(_path), Format);
+            var saved = JsonSerializer.Deserialize(File.ReadAllBytes(_path), FileJson.Default.StateFile);
             if (saved is not { Version: Version, Settings: { } settings, Games: { } games } || settings.Address is null || settings.Folders is null
                 || settings.Folders.Contains(null!) || settings.UsedCopyFolders?.Contains(null!) == true || games.Any(game => !IsWhole(game)) || saved.Stores?.IsWhole() == false)
             {
@@ -134,10 +126,10 @@ public sealed class LocalState
             StateFile file;
             lock (_gate)
             {
-                file = new StateFile(Version, _settings, _games, _stores, JsonSerializer.SerializeToElement(_removed, Format));
+                file = new StateFile(Version, _settings, _games, _stores, JsonSerializer.SerializeToElement(_removed, FileJson.Default.IReadOnlyListRemovedGame));
             }
 
-            AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(file, Format));
+            AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(file, FileJson.Default.StateFile));
         }
     }
 
@@ -258,7 +250,7 @@ public sealed class LocalState
         {
             try
             {
-                if (item.Deserialize<RemovedGame>(Format) is { } game && game.IsWhole())
+                if (item.Deserialize(FileJson.Default.RemovedGame) is { } game && game.IsWhole())
                 {
                     removed.Add(game);
                 }
@@ -290,6 +282,6 @@ public sealed class LocalState
         && (game.PlayerQuestions?.All(question => question is { World: not null, Name: not null, Candidates: not null }
             && question.Candidates.All(candidate => candidate is { Id: not null, File: not null })) ?? true);
 
-    private sealed record StateFile(
+    internal sealed record StateFile(
         int Version, AppSettings? Settings, IReadOnlyList<LocalGame>? Games, StoreState? Stores = null, JsonElement? Removed = null);
 }

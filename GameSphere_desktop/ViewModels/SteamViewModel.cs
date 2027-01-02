@@ -75,7 +75,7 @@ public sealed class SteamViewModel : ObservableObject
 
     public bool HasFailed => _failure is not null;
 
-    public string FailedBody => _texts[_failure == ApiFailure.Offline ? TextKey.SteamStatusOffline : TextKey.SteamNoStatus];
+    public string FailedBody => _texts[_session.IsWaking ? TextKey.WakingLong : _failure == ApiFailure.Offline ? TextKey.SteamStatusOffline : TextKey.SteamNoStatus];
 
     public bool IsNotAvailable => _steam is { IsAvailable: false };
 
@@ -99,7 +99,8 @@ public sealed class SteamViewModel : ObservableObject
 
             var read = _session.Stores.State.SteamReadAt is { } here && !(_steam?.SyncedAt > here) ? here : _steam?.SyncedAt;
             return IsOffline || Reading == SteamReading.Offline
-                    ? Since(read, TextKey.StoreOffline, TextKey.StoreOfflineNever)
+                    ? Since(read, _session.IsWaking ? TextKey.WakingStoreFrom : TextKey.StoreOffline,
+                        _session.IsWaking ? TextKey.WakingLong : TextKey.StoreOfflineNever)
                 : _session.Stores.IsSteamLimited ? _texts[TextKey.TooManyBody]
                 : Reading == SteamReading.Private ? _texts[TextKey.SteamPrivate]
                 : Reading == SteamReading.Unavailable ? Since(read, TextKey.SteamUnavailable, TextKey.SteamUnavailableNever)

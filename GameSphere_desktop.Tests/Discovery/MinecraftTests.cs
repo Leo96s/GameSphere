@@ -1,5 +1,6 @@
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
+using GameSphere_desktop.Tests.Sync;
 
 namespace GameSphere_desktop.Tests.Discovery;
 
@@ -16,7 +17,7 @@ public sealed class MinecraftTests : IDisposable
         Directory.CreateDirectory(elsewhere);
         _files.Write(".minecraft/launcher_profiles.json",
             """{"profiles":{"a":{"name":"Outro","gameDir":DIR},"b":{"name":"Sem pasta"}}}"""
-                .Replace("DIR", System.Text.Json.JsonSerializer.Serialize(elsewhere)));
+                .Replace("DIR", System.Text.Json.JsonSerializer.Serialize(elsewhere, TestJson.Plain)));
         Directory.CreateDirectory(_files.At(".local/share/ModrinthApp/profiles/Fabric"));
         Directory.CreateDirectory(_files.At(".var/app/com.modrinth.ModrinthApp/data/ModrinthApp/profiles/Flat"));
         Directory.CreateDirectory(_files.At(".local/share/PrismLauncher/instances/one/minecraft"));

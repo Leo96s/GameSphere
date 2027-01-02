@@ -1,7 +1,8 @@
-using System.IO.Compression;
 using GameSphere_desktop.Discovery;
 using GameSphere_desktop.Saves;
+using GameSphere_desktop.Tests.Sync;
 using GameSphere_desktop.Tracking;
+using System.IO.Compression;
 
 namespace GameSphere_desktop.Tests.Discovery;
 
@@ -163,7 +164,7 @@ public sealed class MinecraftIndependentTests : IDisposable
     {
         _files.World(".minecraft", "w", "W", seed: 1);
         _files.Write(".minecraft/launcher_profiles.json",
-            """{"profiles":{"a":{"gameDir":DIR}}}""".Replace("DIR", System.Text.Json.JsonSerializer.Serialize(_files.At(".minecraft/"))));
+            """{"profiles":{"a":{"gameDir":DIR}}}""".Replace("DIR", System.Text.Json.JsonSerializer.Serialize(_files.At(".minecraft/"), TestJson.Plain)));
 
         Assert.Single(_files.Folders.Current());
         Assert.Single(Worlds());

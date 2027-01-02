@@ -79,6 +79,8 @@ public sealed class PlayerQuestionViewModel : ObservableObject
 
     public string Promise { get; private set; } = string.Empty;
 
+    public string OfflineText => _texts[_session.IsWaking ? TextKey.WakingLong : TextKey.PlayerOffline];
+
     public bool IsOffline => _session.Background.Failure == ApiFailure.Offline;
 
     public IReadOnlyList<PlayerOption> Options { get; private set; } = [];

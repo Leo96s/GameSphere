@@ -159,6 +159,8 @@ public sealed class ContactViewModel : ObservableObject
     /// <summary>A message written and not sent.</summary>
     public bool HasUnsavedText => ShowsForm && _message.Trim().Length > 0;
 
+    public string OfflineText => _texts[_session.IsWaking ? TextKey.WakingLong : TextKey.ContactOffline];
+
     public bool IsOffline => _session.Library.Failure == ApiFailure.Offline;
 
     public bool IsTooLarge { get; private set; }

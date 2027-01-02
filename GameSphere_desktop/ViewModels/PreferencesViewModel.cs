@@ -137,13 +137,17 @@ public sealed class PreferencesViewModel : ObservableObject
 
     public string UpdateHoursText => _texts[IsReadingHours ? TextKey.UpdatingHours : TextKey.UpdateHours];
 
+    private string SinceOffline(DateTimeOffset? read) => _session.IsWaking
+        ? Since(read, TextKey.WakingStoreFrom, TextKey.WakingLong)
+        : Since(read, TextKey.StoreOffline, TextKey.StoreOfflineNever);
+
     public string SteamStatus => IsReadingHours ? _texts[TextKey.StoreReading] : Stores.Steam switch
     {
         SteamReading.Read => _texts.With(TextKey.SteamReadAt, Moment(Stores.SteamReadAt!.Value)),
         SteamReading.NotLinked => _texts[TextKey.SteamNotLinked],
         SteamReading.Private => _texts[TextKey.SteamPrivate],
         SteamReading.Unavailable => Since(Stores.SteamReadAt, TextKey.SteamUnavailable, TextKey.SteamUnavailableNever),
-        SteamReading.Offline => Since(Stores.SteamReadAt, TextKey.StoreOffline, TextKey.StoreOfflineNever),
+        SteamReading.Offline => SinceOffline(Stores.SteamReadAt),
         _ => _texts[TextKey.StoreNotRead],
     };
 
@@ -160,7 +164,7 @@ public sealed class PreferencesViewModel : ObservableObject
             EpicFailure.SessionMissing => _texts[TextKey.EpicNoSession],
             EpicFailure.SessionExpired => Since(Stores.EpicReadAt, TextKey.EpicExpired, TextKey.EpicExpiredNever),
             EpicFailure.Unavailable => Since(Stores.EpicReadAt, TextKey.EpicUnavailable, TextKey.EpicUnavailableNever),
-            EpicFailure.Offline => Since(Stores.EpicReadAt, TextKey.StoreOffline, TextKey.StoreOfflineNever),
+            EpicFailure.Offline => SinceOffline(Stores.EpicReadAt),
             _ => Since(Stores.EpicReadAt, TextKey.EpicReadAt, TextKey.StoreNotRead),
         };
 

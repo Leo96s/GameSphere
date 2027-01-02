@@ -106,7 +106,7 @@ public sealed class SteamGamesViewModel : ObservableObject
 
     public bool HasFailed => _failure is not null;
 
-    public string FailedBody => _failure is { Kind: ApiFailure.Offline } ? _texts[TextKey.SteamListOffline]
+    public string FailedBody => _session.IsWaking ? _texts[TextKey.WakingLong] : _failure is { Kind: ApiFailure.Offline } ? _texts[TextKey.SteamListOffline]
         : _failure is null ? string.Empty
         : Why(_failure);
 

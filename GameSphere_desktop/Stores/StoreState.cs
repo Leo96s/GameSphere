@@ -52,12 +52,13 @@ public sealed record StoreState
 
     public SteamReading Steam { get; init; }
 
-    public IReadOnlyList<SentHours> Sent { get; init; } = [];
+    // The generated code gives null to what a file does not have, where reflection kept the value written here.
+    public IReadOnlyList<SentHours> Sent { get; init => field = value ?? []; } = [];
 
-    public IReadOnlyList<BroughtGame> Brought { get; init; } = [];
+    public IReadOnlyList<BroughtGame> Brought { get; init => field = value ?? []; } = [];
 
     /// <summary>Games that the site no longer has, to which nothing is sent.</summary>
-    public IReadOnlyList<int> Missing { get; init; } = [];
+    public IReadOnlyList<int> Missing { get; init => field = value ?? []; } = [];
 
     // Never on disk, so that each opening sends each record once.
     [JsonIgnore]

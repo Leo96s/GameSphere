@@ -134,7 +134,7 @@ public sealed class RocketLeagueReaderIndependentTests
             {
                 Event = document.RootElement.GetProperty("Event").GetString(),
                 Data = document.RootElement.GetProperty("Data").GetRawText(),
-            });
+            }, TestJson.Plain);
         }
 
         var match = Read(AsText(State(3)), AsText(Feat("Save")), AsText(Ended()), AsText(Named("MatchDestroyed")));

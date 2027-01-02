@@ -8,7 +8,10 @@
         <v:LibraryNotesView />
         <Border Classes="note" IsVisible="{Binding HasSiteNote}">
           <DockPanel HorizontalSpacing="12">
-            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
+            <Panel DockPanel.Dock="Left">
+              <c:Icon Classes="warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsSiteNoteWarning}" />
+              <c:Icon Classes="link" Data="{StaticResource IconInfo}" IsVisible="{Binding !IsSiteNoteWarning}" />
+            </Panel>
             <Button DockPanel.Dock="Right" Classes="sm" Content="{l:Text TryAgain}" Command="{Binding RefreshSiteCommand}" />
             <TextBlock Text="{Binding SiteNote}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
@@ -35,10 +38,13 @@
 
         <Border Classes="note" IsVisible="{Binding HasFailed}">
           <DockPanel HorizontalSpacing="12">
-            <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" VerticalAlignment="Top" />
+            <Panel DockPanel.Dock="Left" VerticalAlignment="Top">
+              <c:Icon Classes="warn" Data="{StaticResource IconWarn}" IsVisible="{Binding IsSiteNoteWarning}" />
+              <c:Icon Classes="link" Data="{StaticResource IconInfo}" IsVisible="{Binding !IsSiteNoteWarning}" />
+            </Panel>
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="{l:Text LibraryFailedTitle}" AutomationProperties.LiveSetting="Assertive" />
-              <TextBlock Classes="body" Text="{l:Text LibraryFailedBody}" />
+              <TextBlock Classes="h2" Text="{Binding FailedTitle}" AutomationProperties.LiveSetting="Assertive" />
+              <TextBlock Classes="body" Text="{Binding FailedBody}" />
               <Button Classes="primary" Content="{l:Text TryAgain}" Command="{Binding RefreshSiteCommand}" />
             </StackPanel>
           </DockPanel>

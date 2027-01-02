@@ -81,7 +81,7 @@ public sealed record LocalGame(
     public string? CoverUrl { get; init; }
 
     /// <summary>What it can be, the best one first.</summary>
-    public IReadOnlyList<CatalogMatch> Candidates { get; init; } = [];
+    public IReadOnlyList<CatalogMatch> Candidates { get; init => field = value ?? []; } = [];
 
     /// <summary>The person already chose, so it is sent without asking again.</summary>
     public bool IsDecided { get; init; }

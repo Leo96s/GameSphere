@@ -39,7 +39,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # A app é compilada para código nativo e fica presa à glibc de quem compila: a mais antiga que há.
+          - os: ubuntu-22.04
             runtime: linux-x64
             main: GameSphere
           - os: windows-latest
@@ -64,10 +65,15 @@ jobs:
         shell: bash
         run: dotnet publish GameSphere_desktop/GameSphere_desktop.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained --no-restore --output publish
 
-      # O vpk precisa do mksquashfs para fazer o AppImage.
+      # Os símbolos da compilação nativa são maiores do que a app e não vão no pacote.
+      - name: Leave the symbols out
+        shell: bash
+        run: find publish \( -name '*.dbg' -o -name '*.pdb' \) -delete
+
+      # O vpk precisa do mksquashfs para fazer o AppImage. A compilação nativa usa o clang e o zlib, que a imagem já traz.
       - name: Set up the Linux tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y squashfs-tools xvfb libfuse2t64 libice6 libsm6 libfontconfig1
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools xvfb libfuse2 libice6 libsm6 libfontconfig1
 
       - name: Pack
         shell: bash
@@ -103,11 +109,41 @@ jobs:
           if (-not (Test-Path "$root\GameSphere.exe")) { throw 'The app was not installed.' }
           Get-Process GameSphere -ErrorAction SilentlyContinue | Stop-Process -Force
 
-          $app = Start-Process "$root\current\GameSphere.exe" -ArgumentList '--data', "$env:RUNNER_TEMP\trial" -PassThru
+          # Sem servidor nem ligação, a app só pode anotar no registo estas falhas.
+          function Test-AppLog($folder) {
+            if (-not (Test-Path "$folder\app.log")) { return }
+            $expected = ' ((LibraryReader|Session|Stores)\.\w+ GameSphere_desktop\.Sync\.ApiException|Update\.Check System\.(Net\.Http\.HttpRequestException|Threading\.Tasks\.TaskCanceledException))$'
+            $unexpected = @(Get-Content "$folder\app.log" | Where-Object { $_ -notmatch $expected })
+            if ($unexpected) { $unexpected | Write-Host; throw 'The app noted unexpected errors.' }
+          }
+
+          $trial = "$env:RUNNER_TEMP\trial"
+          $app = Start-Process "$root\current\GameSphere.exe" -ArgumentList '--data', $trial -PassThru
           Start-Sleep -Seconds 20
           if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)." }
           Stop-Process -Id $app.Id -Force
           Start-Sleep -Seconds 5
+          Test-AppLog $trial
+
+          # Na bandeja: com uma chave inventada conta como ligada, e não há servidor no endereço por omissão.
+          $tray = "$env:RUNNER_TEMP\trial-tray"
+          New-Item -ItemType Directory -Force $tray | Out-Null
+          Add-Type -AssemblyName System.Security
+          $key = [Text.Encoding]::UTF8.GetBytes('http://localhost:8080 gsd_trial')
+          [IO.File]::WriteAllBytes("$tray\device.key", [Security.Cryptography.ProtectedData]::Protect($key, $null, 'CurrentUser'))
+          $app = Start-Process "$root\current\GameSphere.exe" -ArgumentList '--data', $tray, '--background' -PassThru
+          Start-Sleep -Seconds 25
+          if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)." }
+          $app.Refresh()
+          $memory = [int]($app.PrivateMemorySize64 / 1MB)
+          # Uma segunda entrega-se à primeira e fecha.
+          $second = Start-Process "$root\current\GameSphere.exe" -ArgumentList '--data', $tray -PassThru
+          if (-not $second.WaitForExit(20000) -or $second.ExitCode -ne 0) { throw 'A second app did not hand over to the first.' }
+          Stop-Process -Id $app.Id -Force
+          Start-Sleep -Seconds 5
+          Write-Host "Memory in the tray (private bytes): $memory MB"
+          Test-AppLog $tray
+          if ($memory -gt 120) { throw "In the tray the app takes $memory MB, over 120 MB." }
 
           # A entrada que a app escreve: desinstalar tem de a retirar.
           # Nem todas as máquinas já têm esta chave.
@@ -138,6 +174,37 @@ jobs:
             xvfb-run -a timeout 20 "$image" --data "$trial/data" || code=$?
           if [ "$code" != 124 ]; then echo "The app closed with code $code."; exit 1; fi
           test -d "$trial/data"
+
+          # Sem servidor nem serviço de chaves, a app só pode anotar no registo estas falhas.
+          check_log() {
+            local expected=' (KeyStore\.[A-Za-z]+ GameSphere_desktop\.Storage\.SecretServiceMissingException|(LibraryReader|Session|Stores)\.[A-Za-z]+ GameSphere_desktop\.Sync\.ApiException|Update\.Check System\.(Net\.Http\.HttpRequestException|Threading\.Tasks\.TaskCanceledException))$'
+            if [ -f "$1/app.log" ] && grep -Ev "$expected" "$1/app.log"; then
+              echo "The app noted unexpected errors."
+              exit 1
+            fi
+          }
+          check_log "$trial/data"
+
+          # Na bandeja: com uma chave inventada conta como ligada, e não há servidor no endereço por omissão. A medida é antes
+          # dos 30 segundos ao fim dos quais, sem bandeja, a janela abre minimizada.
+          mkdir -m 700 "$trial/tray"
+          printf 'http://localhost:8080 gsd_trial' > "$trial/tray/device.key"
+          cat > "$trial/measure.sh" <<'SCRIPT'
+          "$1" --data "$2" --background &
+          sleep 25
+          pid="$(pgrep -n -x GameSphere)" || { echo "The app is not running."; exit 1; }
+          awk '/^(Pss|Swap):/ { kb += $2 } END { printf "%d", kb / 1024 }' "/proc/$pid/smaps_rollup" > "$3"
+          # Uma segunda entrega-se à primeira e fecha.
+          timeout 20 "$1" --data "$2" || { echo "A second app did not hand over to the first."; kill "$pid"; exit 1; }
+          kill "$pid"
+          wait
+          SCRIPT
+          env -i HOME="$trial" PATH=/usr/bin:/bin DOTNET_ROOT="$trial/no-dotnet" \
+            xvfb-run -a bash "$trial/measure.sh" "$image" "$trial/tray" "$trial/memory"
+          memory="$(cat "$trial/memory")"
+          echo "Memory in the tray (PSS and swap): $memory MB"
+          check_log "$trial/tray"
+          if [ "$memory" -gt 120 ]; then echo "In the tray the app takes $memory MB, over 120 MB."; exit 1; fi
 
       - name: Keep the proven packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

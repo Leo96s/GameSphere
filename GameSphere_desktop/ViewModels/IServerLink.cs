@@ -54,11 +54,12 @@ public sealed class ServerLink : IServerLink
 
     public ServerLink(
         ServerAddress address, HttpMessageHandler handler, IKeyStore store, LocalState state, Outbox outbox,
-        Func<Uri, Task> openBrowser, TimeProvider clock, IErrorLog log)
+        Func<Uri, Task> openBrowser, TimeProvider clock, IErrorLog log,
+        ServerWake? wake = null)
     {
         _handler = handler;
         _key = new DeviceKey(store, address, log);
-        _api = new GameSphereApi(handler, address, () => _key.Current, clock);
+        _api = new GameSphereApi(handler, address, () => _key.Current, clock, wake);
         _pairing = new Pairing(_api, _key, state, openBrowser, clock, log);
         _importer = new LibraryImporter(_api, state, _key, log);
         _sender = new OutboxSender(_api, state, outbox, _key, log);

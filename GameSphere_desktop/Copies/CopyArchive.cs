@@ -17,7 +17,6 @@ internal static class CopyArchive
 {
     public const long SpareBytes = 500L * 1024 * 1024;
     private const int BufferSize = 128 * 1024;
-    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web);
 
     /// <param name="source">The folder of a world, or one file.</param>
     /// <param name="target">A file that does not exist yet.</param>
@@ -56,7 +55,7 @@ internal static class CopyArchive
             {
                 using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
                 {
-                    zip.Comment = JsonSerializer.Serialize(manifest, Format);
+                    zip.Comment = JsonSerializer.Serialize(manifest, WebJson.Default.CopyManifest);
                     foreach (var (name, item) in before.OrderBy(item => item.Key, StringComparer.Ordinal))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
@@ -108,7 +107,7 @@ internal static class CopyArchive
             return null;
         }
 
-        var manifest = JsonSerializer.Deserialize<CopyManifest>(zip.Comment, Format);
+        var manifest = JsonSerializer.Deserialize(zip.Comment, WebJson.Default.CopyManifest);
         return manifest is { Version: 1, Subject: not null, Name: not null } && manifest.Id != Guid.Empty ? manifest : null;
     }
 

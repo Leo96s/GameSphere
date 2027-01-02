@@ -89,11 +89,21 @@ public sealed class AppSession : IDisposable
         _server = Busy.Watch(Connect());
         Background = new BackgroundWork(
             parts.Programs, parts.SaveFolders, parts.Outbox, parts.State, parts.Clock, parts.Log, parts.OnUi,
-            token => _server.SendQueueAsync(token), LoseLink, parts.Minecraft, parts.Copies);
+            token => _server.SendQueueAsync(token), LoseLink, parts.Minecraft, parts.Copies) { IsWaking = () => IsWaking };
         Library = new LibraryReader(
             () => _server.Library, parts.Cache, parts.GetCover, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
             () => [.. parts.State.Games.Where(game => game.Status == LocalGameStatus.InLibrary).Select(game => game.GameId).OfType<int>()],
-            parts.OnUi);
+            parts.OnUi) { IsWaking = () => IsWaking };
+        if (parts.Wake is { } wake)
+        {
+            wake.Changed += Notify;
+            wake.Settled += answered => parts.OnUi(() =>
+            {
+                WakeEnded?.Invoke(answered);
+                Resume(answered);
+            });
+        }
+
         Background.Delivered += Library.Invalidate;
         Changes = new GameChanges(
             () => _server.Edit, () => IsLinked ? _link.Token : new CancellationToken(canceled: true),
@@ -156,6 +166,12 @@ public sealed class AppSession : IDisposable
             Stores.Request();
         };
     }
+
+    /// <summary>The server is waking up: this is said in place of being offline.</summary>
+    public bool IsWaking => _parts.Wake?.IsWaking == true;
+
+    /// <summary><see cref="ServerWake.Settled"/>, in the thread of the window and also for a PC that is not linked.</summary>
+    public event Action<bool>? WakeEnded;
 
     /// <summary>What the person changes in the library.</summary>
     public GameChanges Changes { get; }
@@ -305,6 +321,7 @@ public sealed class AppSession : IDisposable
         _parts.State.Settings = Settings with { Address = address };
         _server.Dispose();
         _server = Busy.Watch(Connect());
+        _parts.Wake?.Reset();
         await SaveAsync();
         return await StartAsync();
     }
@@ -853,6 +870,12 @@ public sealed class AppSession : IDisposable
                     LoseLink();
                     break;
                 case ApiFailure.Offline or ApiFailure.Limited or ApiFailure.Server:
+                    if (IsWaking)
+                    {
+                        // Sent when the server answers, or at the normal pace after two minutes.
+                        break;
+                    }
+
                     var wait = _delay.Next();
                     var asked = summary.RetryAfter > wait ? summary.RetryAfter.Value : wait;
                     RunApart(() => SendLaterAsync(asked < LongestWait ? asked : LongestWait));
@@ -878,6 +901,29 @@ public sealed class AppSession : IDisposable
             _sending--;
             Notify();
         }
+    }
+
+    // The waking ended: what waits goes now. Without an answer, each part goes back to its own pace.
+    private void Resume(bool answered)
+    {
+        if (!IsLinked || _closing.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (answered)
+        {
+            Stores.Resume();
+            Records.Request();
+        }
+
+        if (Library.Failure is not null || Library.GameFailure is not null)
+        {
+            Library.Invalidate();
+        }
+
+        RunApart(SendAsync);
+        RunApart(Background.SendAsync);
     }
 
     private async Task SendLaterAsync(TimeSpan wait)
