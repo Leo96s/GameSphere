@@ -9,6 +9,7 @@ using GameSphere_backend.Features.PlaySessions;
 using GameSphere_backend.Features.Saves;
 using GameSphere_backend.Features.Steam;
 using GameSphere_backend.Features.StoreHours;
+using GameSphere_backend.Features.WarmUp;
 using GameSphere_backend.Http;
 using GameSphere_backend.Authorization;
 using GameSphere_backend.Interfaces;
@@ -126,6 +127,7 @@ builder.Services.AddInstalledGamesFeature();
 builder.Services.AddPlaySessionsFeature();
 builder.Services.AddRocketLeagueFeature();
 builder.Services.AddStoreHoursFeature();
+builder.Services.AddWarmUpFeature();
 
 builder.Services.AddRateLimiter(options =>
 {
