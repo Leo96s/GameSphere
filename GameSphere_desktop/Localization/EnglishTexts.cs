@@ -384,7 +384,7 @@ internal static class EnglishTexts
         [TextKey.HeldPartialTitle] = "Almost everything was sent",
         [TextKey.HeldOfflineTitle] = "It will go when you are back online",
         [TextKey.HeldDoneTitle] = "All settled",
-        [TextKey.HeldBody] = "This PC was linked before, and some hours and saves were never sent. They could belong to another account, so nothing goes out without your answer.",
+        [TextKey.HeldBody] = "This PC was linked before, and some things (hours, saves, matches or changes) were never sent. They could belong to another account, so nothing goes out without your answer.",
         [TextKey.HeldWho] = "If it was you playing, send it. If it was someone else, delete it. Anything you play from now on is sent as usual.",
         [TextKey.HeldProgress] = "{0} of {1} games. You can close the window, sending goes on.",
         [TextKey.TimeAndSaves] = "{0} and {1}",
@@ -404,7 +404,7 @@ internal static class EnglishTexts
         [TextKey.Delete] = "Delete",
         [TextKey.SendToAccount] = "Send to this account",
         [TextKey.DeleteHeldTitle] = "Delete what was not sent?",
-        [TextKey.DeleteHeldBody] = "These hours and saves will never reach the site. The files of the games stay on this PC.",
+        [TextKey.DeleteHeldBody] = "What is waiting (hours, saves, matches or changes) will never reach the site. The files of the games stay on this PC.",
 
         // Unlink with items waiting
         [TextKey.Disconnect] = "Disconnect",
@@ -412,7 +412,7 @@ internal static class EnglishTexts
         [TextKey.PendingBoth] = "{0} of play and {1} are still to be sent.",
         [TextKey.PendingPlay] = "{0} of play still to be sent.",
         [TextKey.PendingSavesOnly] = "Still to be sent: {0}.",
-        [TextKey.UnlinkPendingBody] = "If you unlink now, what is still to be sent (hours, saves and matches) is deleted from the app and never reaches the site. The files of the game do not change. To keep it, cancel and wait until it is sent.",
+        [TextKey.UnlinkPendingBody] = "If you unlink now, what is still to be sent (changes, hours, saves and matches) is deleted from the app and never reaches the site. The files of the game do not change. To keep it, cancel and wait until it is sent.",
 
         // Tray in the background
         [TextKey.TrayPaused] = "Paused",
@@ -922,7 +922,7 @@ internal static class EnglishTexts
 
         // Changing a game
         [TextKey.SendSave] = "Send save",
-        [TextKey.OfflineNoChanges] = "Changing anything needs a connection to the site.",
+        [TextKey.OfflineNoChanges] = "Status, colour, hours and review can be changed: they are kept on this PC. The rest needs the site.",
         [TextKey.StatusSaved] = "Status saved.",
         [TextKey.CardColour] = "Card colour",
         [TextKey.ColourSea] = "Sea blue",
@@ -945,7 +945,6 @@ internal static class EnglishTexts
         [TextKey.SaveReview] = "Save review",
         [TextKey.SavingNow] = "Saving",
         [TextKey.ReviewSaved] = "Review saved.",
-        [TextKey.ReviewFailed] = "The site did not answer. We couldn't confirm whether the review was saved; your text is still here.",
         [TextKey.ReviewDelete] = "Delete review",
         [TextKey.ReviewDeleteTitle] = "Delete the review?",
         [TextKey.ReviewDeleteBody] = "The score and the text are deleted from the site. This cannot be undone.",
@@ -1323,5 +1322,22 @@ internal static class EnglishTexts
         [TextKey.AchRecentMissing] = "The latest achievements did not arrive.",
         [TextKey.AchNoticeKind] = "Achievement unlocked",
         [TextKey.AchNoticeMore] = "and {0} more",
+        [TextKey.ChangeKept] = "Kept on this PC. It goes out on its own when there is a connection.",
+        [TextKey.ChangeNotKept] = "Not saved: the site did not answer and this PC could not write it.",
+        [TextKey.ChangeOutdated] = "It was changed somewhere else more recently, and that value stayed.",
+        [TextKey.ChangesOne] = "{0} change",
+        [TextKey.ChangesMany] = "{0} changes",
+        [TextKey.WaitingOne] = "Still to be sent: {0} thing, since {1}.",
+        [TextKey.WaitingMany] = "Still to be sent: {0} things, since {1}.",
+        [TextKey.WaitingTitle] = "Still to be sent",
+        [TextKey.NothingWaits] = "Nothing is waiting to be sent.",
+        [TextKey.LostOutdated] = "{0}, {1}: the newer value, set somewhere else, was kept.",
+        [TextKey.LostRefused] = "{0}, {1}: the site refused the change.",
+        [TextKey.LostGameGone] = "{0}: the game is no longer in the library and the change was not sent.",
+        [TextKey.FieldStatus] = "status",
+        [TextKey.FieldColour] = "colour",
+        [TextKey.FieldReview] = "review",
+        [TextKey.FieldHours] = "hours",
+        [TextKey.FieldHoursSource] = "source of the hours",
     };
 }

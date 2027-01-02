@@ -93,7 +93,15 @@ public sealed class AppSession : IDisposable
         Library = new LibraryReader(
             () => _server.Library, parts.Cache, parts.GetCover, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
             () => [.. parts.State.Games.Where(game => game.Status == LocalGameStatus.InLibrary).Select(game => game.GameId).OfType<int>()],
-            parts.OnUi) { IsWaking = () => IsWaking };
+            parts.OnUi) { IsWaking = () => IsWaking, Waiting = () => parts.Outbox.Changes };
+        parts.Outbox.ChangesChanged += Library.Redraw;
+        parts.Outbox.Answered += game => parts.OnUi(() =>
+        {
+            if (IsLinked)
+            {
+                Library.Apply(game);
+            }
+        });
         if (parts.Wake is { } wake)
         {
             wake.Changed += Notify;
@@ -114,14 +122,14 @@ public sealed class AppSession : IDisposable
         Stores = new StoreHoursSync(
             () => _server.Stores, parts.Heroic, parts.Epic,
             new SteamShortcutHours(parts.Places, () => parts.State.Settings.Folders, parts.Log), parts.State, parts.Clock, parts.Log, link => RunApart(() => RefuseKeyAsync(link)),
-            () => Library.Library?.Games,
+            () => Library.ListedBySite,
             () => Background.Playing.Select(game => game.Game).Concat(Background.Pending.Select(item => item.Game)).ToHashSet(),
             Library.Invalidate, parts.OnUi, Busy);
         Records = new SteamRecordSync(
             () => _server.Stores, new SteamRecords(parts.Places, () => parts.State.Settings.Folders, parts.Records, parts.Log),
             () => parts.State.Games, parts.State, parts.Log, () => Background!.IsPaused, link => RunApart(() => RefuseKeyAsync(link)),
             (game, earned) => Background!.Tell(new SessionSummary(game, 0, earned)), () => parts.OnUi(() => Library!.Invalidate()),
-            Busy);
+            Busy, parts.Clock);
         Background.Looked += Records.Look;
         var steam = new SteamSource(parts.Log);
         RocketLeague = new RocketLeagueLink(new RocketLeagueParts(
@@ -166,6 +174,55 @@ public sealed class AppSession : IDisposable
             Stores.Request();
         };
     }
+
+    /// <summary>The changes that did not reach the site, until the person closes the notice.</summary>
+    public IReadOnlyList<LostChange> Lost => _parts.Outbox.Lost;
+
+    public void DismissLost() => _parts.Outbox.DismissLost();
+
+    /// <summary>How many things the site does not have, and since when.</summary>
+    public (int Count, DateTimeOffset? Since) Waiting => _parts.Outbox.Waiting;
+
+    /// <summary>Writes a change of the person in this PC, before it is asked of the site.</summary>
+    /// <returns>False when it could not be written, and is only in memory.</returns>
+    public bool KeepChange(PendingChange change)
+    {
+        _kept[(change.GameId, change.Field)] = change.Id;
+        return _parts.Outbox.QueueChange(change);
+    }
+
+    // The last change made in each game and field.
+    private readonly Dictionary<(int, ChangeField), Guid> _kept = [];
+
+    /// <summary>What waits is in the file, so it is not lost when the app closes.</summary>
+    public bool IsWritten => !_parts.Outbox.IsUnwritten;
+
+    public bool HasChange(int gameId, ChangeField field) =>
+        _parts.Outbox.Changes.Any(change => !change.IsHeld && change.GameId == gameId && change.Field == field);
+
+    /// <summary>Asks the site for the change kept of a game and field. Without an answer, it goes later.</summary>
+    public async Task<ChangeOutcome<SiteGame?>?> SendChangeAsync(int gameId, ChangeField field)
+    {
+        var outcome = await Changes.RunAsync(gameId,
+            (site, token) => ChangeSending.SendAsync(site, _parts.Outbox, gameId, field, notesRefusal: false, token));
+        // The round can have sent it first, and then nothing here says that the site refused it.
+        if (outcome is { Failure: null } && _kept.TryGetValue((gameId, field), out var kept)
+            && _parts.Outbox.IsRefused(kept, out var refusal))
+        {
+            outcome = new(null, refusal);
+        }
+
+        if (outcome is { Failure: { Kind: not ApiFailure.Rejected } failure })
+        {
+            Background.RetryLater(failure.RetryAfter);
+        }
+
+        return outcome;
+    }
+
+    /// <summary>The site set the hours in another way, which is newer than what waited.</summary>
+    public void DropHoursChanges(int gameId) =>
+        _parts.Outbox.DropChanges(gameId, fields: [ChangeField.Hours, ChangeField.HoursSource]);
 
     /// <summary>The server is waking up: this is said in place of being offline.</summary>
     public bool IsWaking => _parts.Wake?.IsWaking == true;
@@ -505,6 +562,7 @@ public sealed class AppSession : IDisposable
     /// </summary>
     public async Task ForgetGameAsync(int gameId)
     {
+        _parts.Outbox.DropChanges(gameId);
         var same = new SameGames { SteamTellsApart = true };
         // The link can have ended between the answer of the site and this.
         var listed = (Library.Library?.Games ?? _lastListed)?.FirstOrDefault(game => game.Id == gameId);

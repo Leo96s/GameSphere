@@ -1,5 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using GameSphere_desktop.RocketLeague;
 using GameSphere_desktop.Storage;
 
@@ -11,6 +14,17 @@ public sealed record PendingSession(Guid Key, Guid Game, DateTimeOffset StartedA
 {
     /// <summary>From an earlier link, so only the person can send it.</summary>
     public bool IsHeld { get; init; }
+
+    /// <summary>What the clock of this PC needed, the same in every report of the session. Null when not known yet.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? CorrectionTicks { get; init; }
+
+    [JsonIgnore]
+    public TimeSpan? Correction
+    {
+        get => CorrectionTicks is { } ticks ? new TimeSpan(ticks) : null;
+        init => CorrectionTicks = value?.Ticks;
+    }
 }
 
 /// <param name="Game">The <see cref="LocalGame.Id"/>.</param>
@@ -56,10 +70,14 @@ public sealed record SessionReport(Guid Session, Guid Game, int Minutes)
 public sealed record SaveCopy(string Name, string Hash);
 
 /// <summary>A session, a save or a match that is in the queue.</summary>
-public sealed record QueuedItem(Guid Id, Guid Game, bool IsSave, bool IsHeld);
+public sealed record QueuedItem(Guid Id, Guid Game, bool IsSave, bool IsHeld)
+{
+    /// <summary>The game of the site, of a change made by hand.</summary>
+    public int? SiteGame { get; init; }
+}
 
 /// <summary>
-/// The sessions and the copies of saves that are still to be sent, kept in <c>outbox.json</c>. Can be used from any
+/// The changes made by hand, the sessions and the copies of saves that are still to be sent, kept in <c>outbox.json</c>. Can be used from any
 /// thread. Every change is written at once.
 /// </summary>
 public sealed class Outbox
@@ -74,10 +92,44 @@ public sealed class Outbox
     private List<PendingSave> _saves = [];
     private List<SessionReport> _reports = [];
     private List<PendingMatch> _matches = [];
+    // Replaced whole at each change, so that who reads it knows when it changed.
+    private PendingChange[] _changes = [];
+    private LostChange[] _lost = [];
+    private readonly Dictionary<int, SemaphoreSlim> _turns = [];
     // Refused by the server, so that a game still open does not put them back.
     private readonly HashSet<Guid> _refused = [];
     // What left the queue because the server has it.
     private readonly HashSet<Guid> _arrived = [];
+    // The changes that the site said no to, with its code.
+    private readonly Dictionary<Guid, string?> _refusedChanges = [];
+    private volatile bool _isUnwritten;
+
+    /// <summary>What the clock of this PC needs, when the site already said its time.</summary>
+    internal Func<TimeSpan?>? KnownCorrection { get; set; }
+
+    /// <summary>The file does not have what is in memory, because it could not be written.</summary>
+    public bool IsUnwritten => _isUnwritten;
+
+    /// <summary>Tries again a write that failed.</summary>
+    public void WriteAgain()
+    {
+        if (_isUnwritten)
+        {
+            Change(() => { });
+        }
+    }
+
+    public bool IsRefused(Guid change, [MaybeNullWhen(false)] out ApiException refusal)
+    {
+        lock (_gate)
+        {
+            refusal = _refusedChanges.TryGetValue(change, out var code) ? new ApiException(ApiFailure.Rejected, code) : null;
+            return refusal is not null;
+        }
+    }
+
+    public void StampSession(Guid key, TimeSpan correction) => Change(() =>
+        _sessions = [.. _sessions.Select(session => session.Key == key ? session with { Correction = correction } : session)]);
 
     /// <summary>
     /// Reads what was left. A corrupted file is set aside as <c>outbox.json.bad</c>, sessions that were open are closed
@@ -107,11 +159,109 @@ public sealed class Outbox
 
     public IReadOnlyList<PendingSave> Saves => Read(() => _saves.ToArray());
 
-    /// <summary>How many sessions and saves the server does not have yet, the held ones included.</summary>
-    public int PendingCount => Read(() => _sessions.Count(session => session.Minutes > session.SentMinutes) + _saves.Count + _matches.Count);
+    /// <summary>The same list until a change starts or stops waiting.</summary>
+    public IReadOnlyList<PendingChange> Changes => Read(() => _changes);
+
+    public IReadOnlyList<LostChange> Lost => Read(() => _lost);
+
+    /// <summary>The changes that wait, or those that were lost, are others. From any thread.</summary>
+    public event Action? ChangesChanged;
+
+    /// <summary>The site took a change in a sending round, and this is the game it answered. From any thread.</summary>
+    public event Action<SiteGame>? Answered;
+
+    internal void Tell(SiteGame answer) => Answered?.Invoke(answer);
+
+    /// <summary>How many things the site does not have, and since when. A game still open does not count.</summary>
+    public (int Count, DateTimeOffset? Since) Waiting => Read(() =>
+    {
+        DateTimeOffset[] since =
+        [
+            .. _changes.Select(change => change.MadeAt),
+            .. _sessions.Where(session => !session.IsOpen && session.Minutes > session.SentMinutes).Select(session => session.StartedAt),
+            .. _saves.Select(save => save.TakenAt),
+            .. _matches.Select(match => match.Result.EndedAt),
+        ];
+        return (since.Length, since.Length == 0 ? (DateTimeOffset?)null : since.Min());
+    });
+
+    /// <summary>Taken to send the changes of a game, and given back when disposed.</summary>
+    internal async Task<IDisposable> TurnAsync(int gameId, CancellationToken cancellationToken)
+    {
+        SemaphoreSlim? turn;
+        lock (_gate)
+        {
+            if (!_turns.TryGetValue(gameId, out turn))
+            {
+                _turns[gameId] = turn = new SemaphoreSlim(1);
+            }
+        }
+
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return new Turn(turn);
+    }
+
+    /// <summary>Takes the place of the change of the same game and field that was waiting.</summary>
+    /// <returns>False when the file could not be written. The change is then only in memory.</returns>
+    public bool QueueChange(PendingChange made)
+    {
+        var stamped = made with { Correction = made.Correction ?? KnownCorrection?.Invoke() };
+        ChangeWaiting(() => _changes =
+        [
+            .. _changes.Where(change => change.GameId != made.GameId || change.Field != made.Field || change.IsHeld), stamped,
+        ]);
+        return !IsUnwritten;
+    }
+
+    /// <summary>The site has it. A newer one, put in its place meanwhile, stays.</summary>
+    public void ChangeDone(Guid id) => ChangeWaiting(() =>
+    {
+        if (_changes.Any(change => change.Id == id))
+        {
+            _arrived.Add(id);
+            _changes = [.. _changes.Where(change => change.Id != id)];
+        }
+    });
+
+    /// <summary>The site said no, so it leaves the queue.</summary>
+    public void ChangeRefused(PendingChange refused, string? code, bool isTold) => ChangeWaiting(() =>
+    {
+        // Of a newer one that took its place, nothing is known yet.
+        if (_changes.All(change => change.Id != refused.Id))
+        {
+            return;
+        }
+
+        _refusedChanges[refused.Id] = code;
+        _changes = [.. _changes.Where(change => change.Id != refused.Id)];
+        if (isTold)
+        {
+            _lost =
+            [
+                .. _lost.Where(lost => lost.GameId != refused.GameId || lost.Field != refused.Field),
+                new LostChange(refused.GameId, refused.Title, refused.Field, code),
+            ];
+        }
+    });
+
+    /// <summary>Takes out the changes of a game: all of them, or those of the fields given.</summary>
+    public void DropChanges(int gameId, bool keepsLost = false, params ChangeField[] fields) => ChangeWaiting(() =>
+    {
+        _changes = [.. _changes.Where(change => change.GameId != gameId || (fields.Length > 0 && !fields.Contains(change.Field)))];
+        if (!keepsLost && fields.Length == 0)
+        {
+            _lost = [.. _lost.Where(lost => lost.GameId != gameId)];
+        }
+    });
+
+    public void DismissLost() => ChangeWaiting(() => _lost = []);
+
+    /// <summary>How many things the server does not have yet, the held ones included.</summary>
+    public int PendingCount => Read(() => _sessions.Count(session => session.Minutes > session.SentMinutes) + _saves.Count + _matches.Count
+        + _changes.Length);
 
     public int HeldCount => Read(() => _sessions.Count(session => session.IsHeld) + _saves.Count(save => save.IsHeld)
-        + _matches.Count(match => match.IsHeld));
+        + _matches.Count(match => match.IsHeld) + _changes.Count(change => change.IsHeld));
 
     public IReadOnlyList<QueuedItem> Items => Read(() => (QueuedItem[])
     [
@@ -119,6 +269,7 @@ public sealed class Outbox
             .Select(session => new QueuedItem(session.Key, session.Game, false, session.IsHeld)),
         .. _saves.Select(save => new QueuedItem(save.Id, save.Game, true, save.IsHeld)),
         .. _matches.Select(match => new QueuedItem(match.Result.Key, match.Game, false, match.IsHeld)),
+        .. _changes.Select(change => new QueuedItem(change.Id, Guid.Empty, false, change.IsHeld) { SiteGame = change.GameId }),
     ]);
 
     /// <summary>The server has it, so it left the queue. Only known while the app runs.</summary>
@@ -137,7 +288,7 @@ public sealed class Outbox
         var index = _sessions.FindIndex(session => session.Key == key);
         if (index < 0)
         {
-            _sessions.Add(new PendingSession(key, game, startedAt, minutes, -1, isOpen));
+            _sessions.Add(new PendingSession(key, game, startedAt, minutes, -1, isOpen) { Correction = KnownCorrection?.Invoke() });
         }
         else
         {
@@ -377,24 +528,28 @@ public sealed class Outbox
     {
         lock (_gate)
         {
-            if (_sessions.Count == 0 && _saves.Count == 0 && _reports.Count == 0 && _matches.Count == 0)
+            if (_sessions.Count == 0 && _saves.Count == 0 && _reports.Count == 0 && _matches.Count == 0
+                && _changes.Length == 0 && _lost.Length == 0)
             {
                 return;
             }
 
-            Change(() =>
+            ChangeWaiting(() =>
             {
                 _sessions = [.. _sessions.Select(session => session with { IsOpen = false, IsHeld = true })];
                 _sessions.RemoveAll(IsDone);
                 _saves = [.. _saves.Select(save => save with { IsHeld = true })];
                 _reports = [];
                 _matches = [.. _matches.Select(match => match with { IsHeld = true })];
+                _changes = [.. _changes.Select(change => change with { IsHeld = true })];
+                // Of the account that left.
+                _lost = [];
             });
         }
     }
 
     /// <summary>The person wants what was held in the account of now.</summary>
-    public void Release() => Change(() =>
+    public void Release() => ChangeWaiting(() =>
     {
         foreach (var session in _sessions.Where(session => session.IsHeld))
         {
@@ -405,17 +560,27 @@ public sealed class Outbox
         _sessions = [.. _sessions.Select(session => session.IsHeld ? session with { IsHeld = false, SentMinutes = -1 } : session)];
         _saves = [.. _saves.Select(save => save.IsHeld ? save with { IsHeld = false, MayHaveArrived = false } : save)];
         _matches = [.. _matches.Select(match => match with { IsHeld = false })];
+        // What was changed since, in the account of now, is the newer.
+        _changes =
+        [
+            .. _changes.Where(change => !change.IsHeld
+                    || !_changes.Any(other => !other.IsHeld && other.GameId == change.GameId && other.Field == change.Field))
+                .Select(change => change with { IsHeld = false }),
+        ];
     });
 
-    public void DropHeld() => Change(() =>
+    public void DropHeld() => ChangeWaiting(() =>
     {
+        _changes = [.. _changes.Where(change => !change.IsHeld)];
         _sessions.RemoveAll(session => session.IsHeld);
         _matches.RemoveAll(match => match.IsHeld);
         Remove(save => save.IsHeld);
     });
 
-    public void Clear() => Change(() =>
+    public void Clear() => ChangeWaiting(() =>
     {
+        _changes = [];
+        _lost = [];
         _sessions = [];
         _reports = [];
         _matches = [];
@@ -432,6 +597,29 @@ public sealed class Outbox
         }
     }
 
+    // Written at once, and told outside the lock when something of the changes is other.
+    private void ChangeWaiting(Action change)
+    {
+        bool isOther;
+        lock (_gate)
+        {
+            var (changes, lost) = (_changes, _lost);
+            change();
+            isOther = !changes.SequenceEqual(_changes) || !lost.SequenceEqual(_lost);
+            if (!isOther)
+            {
+                (_changes, _lost) = (changes, lost);
+            }
+
+            Change(() => { });
+        }
+
+        if (isOther)
+        {
+            ChangesChanged?.Invoke();
+        }
+    }
+
     private void Change(Action change)
     {
         lock (_gate)
@@ -439,11 +627,17 @@ public sealed class Outbox
             change();
             try
             {
-                AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(new OutboxFile(Version, _sessions, _saves, _reports, _matches.Count > 0 ? _matches : null), OutboxJson.Default.OutboxFile));
+                AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(new OutboxFile(
+                    Version, _sessions, _saves, _reports, _matches.Count > 0 ? _matches : null,
+                    _changes.Length > 0 ? JsonSerializer.SerializeToElement([.. _changes], OutboxJson.Default.ListPendingChange) : null,
+                    _lost.Length > 0 ? JsonSerializer.SerializeToElement([.. _lost], OutboxJson.Default.ListLostChange) : null),
+                    OutboxJson.Default.OutboxFile));
+                _isUnwritten = false;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // It stays in memory and is written with the next change.
+                // It stays in memory and is written with the next change, or at the next look.
+                _isUnwritten = true;
                 _log.Write("Outbox.Save", exception);
             }
         }
@@ -517,11 +711,41 @@ public sealed class Outbox
             }
 
             (_sessions, _saves, _reports, _matches) = (sessions, saves, reports, saved.Matches ?? []);
+            // One by one, so that a damaged change never takes the sessions and saves with it.
+            _changes = [.. Usable(saved.Changes, OutboxJson.Default.PendingChange, change => change.IsUsable())];
+            _lost = [.. Usable(saved.Lost, OutboxJson.Default.LostChange, lost => lost.Title is not null)];
         }
         catch (JsonException exception)
         {
             _log.Write("Outbox", exception);
             File.Move(_path, _path + ".bad", overwrite: true);
+        }
+    }
+
+    private IEnumerable<T> Usable<T>(JsonElement? list, JsonTypeInfo<T> type, Func<T, bool> isUsable)
+        where T : class
+    {
+        if (list is not { ValueKind: JsonValueKind.Array } found)
+        {
+            yield break;
+        }
+
+        foreach (var element in found.EnumerateArray())
+        {
+            T? item = null;
+            try
+            {
+                item = element.Deserialize(type);
+            }
+            catch (JsonException exception)
+            {
+                _log.Write("Outbox", exception);
+            }
+
+            if (item is not null && isUsable(item))
+            {
+                yield return item;
+            }
         }
     }
 
@@ -539,5 +763,12 @@ public sealed class Outbox
         }
     }
 
-    internal sealed record OutboxFile(int Version, List<PendingSession>? Sessions, List<PendingSave>? Saves, List<SessionReport>? Reports, List<PendingMatch>? Matches = null);
+    internal sealed record OutboxFile(int Version, List<PendingSession>? Sessions, List<PendingSave>? Saves, List<SessionReport>? Reports, List<PendingMatch>? Matches = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Changes = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Lost = null);
+
+    private sealed class Turn(SemaphoreSlim turn) : IDisposable
+    {
+        public void Dispose() => turn.Release();
+    }
 }

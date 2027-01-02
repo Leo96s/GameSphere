@@ -42,7 +42,7 @@ public sealed partial class GameEditViewModel
 
     public bool IsFull => _isFull || _storage is { } storage && storage.UsedBytes >= storage.QuotaBytes;
 
-    public bool CanSend => CanChange && !IsFull;
+    public bool CanSend => CanReachSite && !IsFull;
 
     public bool IsSending => Current.Sending is not null;
 
@@ -283,7 +283,7 @@ public sealed partial class GameEditViewModel
     private async Task DownloadAsync(int saveId)
     {
         var gameId = GameId;
-        if (!CanChange || IsRefused(gameId) || _saves.FirstOrDefault(save => save.Id == saveId) is not { } save)
+        if (!CanReachSite || IsRefused(gameId) || _saves.FirstOrDefault(save => save.Id == saveId) is not { } save)
         {
             return;
         }
@@ -385,7 +385,7 @@ public sealed partial class GameEditViewModel
 
     private void AskToDelete(int saveId)
     {
-        if (!CanChange || _saves.FirstOrDefault(save => save.Id == saveId) is not { } save)
+        if (!CanReachSite || _saves.FirstOrDefault(save => save.Id == saveId) is not { } save)
         {
             return;
         }

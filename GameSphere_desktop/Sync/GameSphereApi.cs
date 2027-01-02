@@ -37,6 +37,71 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
 
     public ServerAddress Address => address;
 
+    // How far the clock of the server is from that of this PC, when it is more than this.
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(10);
+    private long _correction;
+    private long _lastDate;
+    private volatile bool _hasAnswered;
+
+    /// <summary>Added to the time of a change, so that a wrong clock does not decide which one is newer.</summary>
+    private TimeSpan Correction => new(Interlocked.Read(ref _correction));
+
+    /// <summary>The server answered something, so its clock is known.</summary>
+    private bool HasAnswered => _hasAnswered;
+
+    /// <summary>The correction of now, or null while the server has said no time.</summary>
+    internal TimeSpan? KnownCorrection => HasAnswered ? Correction : null;
+
+    // The date of the last answer that had one.
+    private DateTimeOffset LastDate => Interlocked.Read(ref _lastDate) is var ticks and > 0
+        ? new DateTimeOffset(ticks, TimeSpan.Zero)
+        : clock.GetUtcNow() + Correction;
+
+    // Under this, a correction that was in use is dropped. Apart from the other, so that it does not come and go.
+    private static readonly TimeSpan ClockRight = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// The correction for what was done at <paramref name="at"/>. When it is not of just now and the server has said
+    /// nothing yet, the server is asked first.
+    /// </summary>
+    internal async Task<TimeSpan> ClockAsync(DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        if (!HasAnswered && clock.GetUtcNow() - at > ClockTolerance)
+        {
+            try
+            {
+                await CheckAsync(cancellationToken);
+            }
+            catch (ApiException exception) when (exception.Kind is ApiFailure.Server or ApiFailure.Rejected)
+            {
+                // Whatever it was, its time came with it.
+            }
+        }
+
+        return Correction;
+    }
+
+    private void ReadClock(HttpResponseMessage response)
+    {
+        _hasAnswered = true;
+        if (response.Headers.Date is not { } date)
+        {
+            return;
+        }
+
+        Interlocked.Exchange(ref _lastDate, date.UtcTicks);
+        var offset = date - clock.GetUtcNow();
+        if (offset.Duration() < (Correction == TimeSpan.Zero ? ClockTolerance : ClockRight))
+        {
+            Interlocked.Exchange(ref _correction, 0);
+        }
+        // Kept while it still serves, so that a change sent again says the same time.
+        else if ((offset - Correction).Duration() > ClockTolerance)
+        {
+            Interlocked.Exchange(ref _correction, offset.Ticks);
+        }
+    }
+
     /// <param name="platform"><c>windows</c> or <c>linux</c>.</param>
     public Task<PairingStarted> StartPairingAsync(string name, string platform, CancellationToken cancellationToken) =>
         SendAsync<PairingStarted>(HttpMethod.Post, "/api/devices/pairings", new PairingRequest(name, platform), null, Repeat.IfNeverSent,
@@ -210,16 +275,17 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         try
         {
             using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token);
+            ReadClock(response);
             await response.Content.LoadIntoBufferAsync(AnswerLimit(path), either.Token);
             var content = await response.Content.ReadAsByteArrayAsync(either.Token);
             var failure = response.IsSuccessStatusCode ? null : ToFailure(response, content);
             if (failure is not null && FoundNoServer(failure))
             {
-                wake?.Failed($"{method} {path}");
+                wake?.Failed(Named(method, path));
             }
             else
             {
-                wake?.Answered($"{method} {path}");
+                wake?.Answered(Named(method, path));
             }
 
             return failure is null ? content : throw failure;
@@ -234,7 +300,7 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
             // A big file can take too long with the server awake.
             if (!(timeLimit == UploadTimeLimit && limit.IsCancellationRequested))
             {
-                wake?.Failed($"{method} {path}");
+                wake?.Failed(Named(method, path));
             }
 
             throw new ApiException(ApiFailure.Offline, innerException: exception)
@@ -248,9 +314,12 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         }
     }
 
+    private static string Named(HttpMethod method, string path) => $"{method} {path.Split('?')[0]}";
+
     private ApiException ToFailure(HttpResponseMessage response, byte[] content)
     {
-        var code = ReadCode(content);
+        var error = ReadError(content);
+        var code = error?.Code is { } said && ErrorCode().IsMatch(said) ? said : null;
         var kind = response.StatusCode switch
         {
             HttpStatusCode.Unauthorized => ApiFailure.Unauthorized,
@@ -261,16 +330,20 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
             _ => ApiFailure.Server,
         };
         var wait = response.Headers.RetryAfter is { } header ? header.Delta ?? header.Date - clock.GetUtcNow() : null;
-        return new ApiException(kind, code, wait < TimeSpan.Zero ? TimeSpan.Zero : wait, (int)response.StatusCode);
+        return new ApiException(kind, code, wait < TimeSpan.Zero ? TimeSpan.Zero : wait, (int)response.StatusCode)
+        {
+            // A refusal of a change that the site gives, or its answer to a request that it does not accept.
+            IsOfSite = code is "game_not_found" or LostChange.Outdated or "hours_source_missing"
+                || (response.StatusCode == HttpStatusCode.BadRequest && code is null && error?.Message is not null),
+        };
     }
 
-    /// <summary>The code of an error. A proxy can answer without one.</summary>
-    private static string? ReadCode(byte[] content)
+    /// <summary>What an error says. A proxy can answer without any of it.</summary>
+    private static ErrorAnswer? ReadError(byte[] content)
     {
         try
         {
-            var code = JsonSerializer.Deserialize(content, WebJson.Default.ErrorAnswer)?.Code;
-            return code is not null && ErrorCode().IsMatch(code) ? code : null;
+            return JsonSerializer.Deserialize(content, WebJson.Default.ErrorAnswer);
         }
         catch (JsonException)
         {
@@ -327,5 +400,5 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         public override string ToString() => nameof(TokenAnswer);
     }
 
-    internal sealed record ErrorAnswer(string? Code);
+    internal sealed record ErrorAnswer(string? Code, string? Message = null);
 }

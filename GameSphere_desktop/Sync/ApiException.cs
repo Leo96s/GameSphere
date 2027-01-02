@@ -31,4 +31,7 @@ public sealed class ApiException(
 
     /// <summary>The connection was never made, so the server cannot have done anything.</summary>
     internal bool NeverSent { get; init; }
+
+    /// <summary>The refusal is of the site itself, not of a host in between. Taken as so when there was no status.</summary>
+    internal bool IsOfSite { get => field || Status is null; init; }
 }

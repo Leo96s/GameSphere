@@ -96,23 +96,23 @@ internal sealed class CountedLibrarySite(ILibrarySite real, Func<IDisposable> st
 
 internal sealed class CountedEditSite(IEditSite real, Func<IDisposable> start) : IEditSite
 {
-    public Task<SiteGame> SetStatusAsync(int gameId, SiteGameStatus status, CancellationToken cancellationToken) =>
-        Counted.Call(start, () => real.SetStatusAsync(gameId, status, cancellationToken));
+    public Task<SiteGame> SetStatusAsync(int gameId, SiteGameStatus status, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
+        Counted.Call(start, () => real.SetStatusAsync(gameId, status, cancellationToken, changedAt, correction));
 
-    public Task<SiteGame> SetColourAsync(int gameId, SiteCardColor colour, CancellationToken cancellationToken) =>
-        Counted.Call(start, () => real.SetColourAsync(gameId, colour, cancellationToken));
+    public Task<SiteGame> SetColourAsync(int gameId, SiteCardColor colour, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
+        Counted.Call(start, () => real.SetColourAsync(gameId, colour, cancellationToken, changedAt, correction));
 
-    public Task<SiteGame> SaveReviewAsync(int gameId, int score, string text, CancellationToken cancellationToken) =>
-        Counted.Call(start, () => real.SaveReviewAsync(gameId, score, text, cancellationToken));
+    public Task<SiteGame> SaveReviewAsync(int gameId, int score, string text, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
+        Counted.Call(start, () => real.SaveReviewAsync(gameId, score, text, cancellationToken, changedAt, correction));
 
-    public Task<SiteGame> DeleteReviewAsync(int gameId, CancellationToken cancellationToken) =>
-        Counted.Call(start, () => real.DeleteReviewAsync(gameId, cancellationToken));
+    public Task<SiteGame> DeleteReviewAsync(int gameId, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
+        Counted.Call(start, () => real.DeleteReviewAsync(gameId, cancellationToken, changedAt, correction));
 
-    public Task<SiteGame> SetHoursAsync(int gameId, int minutes, CancellationToken cancellationToken) =>
-        Counted.Call(start, () => real.SetHoursAsync(gameId, minutes, cancellationToken));
+    public Task<SiteGame> SetHoursAsync(int gameId, int minutes, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
+        Counted.Call(start, () => real.SetHoursAsync(gameId, minutes, cancellationToken, changedAt, correction));
 
-    public Task<SiteGame> SelectHoursAsync(int gameId, SitePlayTimeSource source, CancellationToken cancellationToken) =>
-        Counted.Call(start, () => real.SelectHoursAsync(gameId, source, cancellationToken));
+    public Task<SiteGame> SelectHoursAsync(int gameId, SitePlayTimeSource source, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
+        Counted.Call(start, () => real.SelectHoursAsync(gameId, source, cancellationToken, changedAt, correction));
 
     public Task<SiteGame> ImportHoursAsync(int gameId, string fileName, byte[] content, CancellationToken cancellationToken) =>
         Counted.Call(start, () => real.ImportHoursAsync(gameId, fileName, content, cancellationToken));

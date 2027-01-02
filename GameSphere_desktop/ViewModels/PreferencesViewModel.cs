@@ -86,6 +86,9 @@ public sealed class PreferencesViewModel : ObservableObject
         UpdateHoursCommand = new AsyncCommand(UpdateHoursAsync, () => !session.Stores.IsReading);
         session.Stores.Changed += Refresh;
         session.Changed += Refresh;
+        // Only the line of what waits.
+        session.Background.Changed += () => Raise(nameof(WaitingText));
+        session.Library.Changed += () => Raise(nameof(WaitingText));
         texts.PropertyChanged += (_, _) => Refresh();
         Refresh();
     }
@@ -105,6 +108,9 @@ public sealed class PreferencesViewModel : ObservableObject
     public Command StopCommand { get; }
 
     public Command UnlinkCommand { get; }
+
+    /// <summary>What the site does not have yet, also when it is nothing.</summary>
+    public string WaitingText => WaitingLine.Of(_session, _texts) ?? _texts[TextKey.NothingWaits];
 
     public IReadOnlyList<FolderViewModel> Folders { get; private set; } = [];
 
@@ -319,17 +325,18 @@ public sealed class PreferencesViewModel : ObservableObject
         var pending = _session.Background.Pending;
         var (minutes, saves) = (pending.Sum(item => item.Minutes), pending.Sum(item => item.Saves));
         var matches = pending.Sum(item => item.Matches);
-        var loses = minutes > 0 || saves > 0 || matches > 0;
+        var changes = pending.Sum(item => item.Changes);
+        var loses = minutes > 0 || saves > 0 || matches > 0 || changes > 0;
         _ask(new DialogViewModel(
             () => _texts[TextKey.UnlinkTitle], () => _texts[loses ? TextKey.UnlinkPendingBody : TextKey.UnlinkBody],
             () => _texts[loses ? TextKey.UnlinkAndDelete : TextKey.Disconnect], () => _texts[TextKey.Cancel], UnlinkAsync)
         {
             IsDangerous = true,
-            LeadText = loses ? () => Waiting(minutes, saves, matches) : null,
+            LeadText = loses ? () => Lost(minutes, saves, matches, changes) : null,
         });
     }
 
-    private string Waiting(int minutes, int saves, int matches)
+    private string Lost(int minutes, int saves, int matches, int changes)
     {
         var copies = _texts.Count(saves, TextKey.SavesOne, TextKey.SavesMany);
         if (matches > 0)
@@ -338,8 +345,14 @@ public sealed class PreferencesViewModel : ObservableObject
             copies = saves == 0 ? played : _texts.With(TextKey.TimeAndSaves, copies, played);
         }
 
+        if (changes > 0)
+        {
+            var made = _texts.Count(changes, TextKey.ChangesOne, TextKey.ChangesMany);
+            copies = saves == 0 && matches == 0 ? made : _texts.With(TextKey.TimeAndSaves, copies, made);
+        }
+
         return minutes == 0 ? _texts.With(TextKey.PendingSavesOnly, copies)
-            : saves == 0 && matches == 0 ? _texts.With(TextKey.PendingPlay, _texts.Duration(minutes))
+            : saves == 0 && matches == 0 && changes == 0 ? _texts.With(TextKey.PendingPlay, _texts.Duration(minutes))
             : _texts.With(TextKey.PendingBoth, _texts.Duration(minutes), copies);
     }
 

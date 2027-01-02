@@ -62,13 +62,13 @@ public sealed class HeldViewModel : ObservableObject
         (_session, _texts, _announcer) = (session, texts, announcer);
         foreach (var item in session.Background.Pending.Where(item => item.IsHeld))
         {
-            var title = session.Games.FirstOrDefault(game => game.Id == item.Game)?.Title ?? string.Empty;
+            var title = item.Title ?? session.Games.FirstOrDefault(game => game.Id == item.Game)?.Title ?? string.Empty;
             Rows.Add(new HeldRow
             {
                 Item = item,
                 Title = title,
                 ColourNumber = GameViewModel.NumberOf(title),
-                Queued = [.. session.Background.Items.Where(found => found.IsHeld && found.Game == item.Game)],
+                Queued = [.. session.Background.Items.Where(found => found.IsHeld && found.Game == item.Game && found.SiteGame == item.SiteGame)],
             });
         }
 
@@ -270,6 +270,12 @@ public sealed class HeldViewModel : ObservableObject
 
     private string Detail(PendingGame item)
     {
+        var since = _texts.Date(TimeZoneInfo.ConvertTime(item.Since, _session.Clock.LocalTimeZone));
+        if (item.Changes > 0)
+        {
+            return $"{since}, {_texts.Count(item.Changes, TextKey.ChangesOne, TextKey.ChangesMany)}";
+        }
+
         var saves = _texts.Count(item.Saves, TextKey.SavesOne, TextKey.SavesMany);
         var what = item.Saves == 0 ? _texts.Duration(item.Minutes)
             : item.Minutes == 0 ? saves
@@ -280,7 +286,7 @@ public sealed class HeldViewModel : ObservableObject
             what = item.Saves == 0 && item.Minutes == 0 ? matches : _texts.With(TextKey.TimeAndSaves, what, matches);
         }
 
-        return $"{_texts.Date(TimeZoneInfo.ConvertTime(item.Since, _session.Clock.LocalTimeZone))}, {what}";
+        return $"{since}, {what}";
     }
 
     private Task SendAsync() => FollowAsync(_session.Background.SendHeldAsync);

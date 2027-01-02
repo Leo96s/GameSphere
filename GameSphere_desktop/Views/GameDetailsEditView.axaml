@@ -6,7 +6,7 @@
       <TextBlock Classes="h2" Text="{l:Text Picture}" />
       <TextBlock Classes="body" Text="{l:Text NoCover}" IsVisible="{Binding HasNoCover}" />
       <Button c:Look.Icon="{StaticResource IconUpload}" Content="{l:Text ChoosePicture}" Command="{Binding ChoosePictureCommand}"
-              IsEnabled="{Binding CanChange}" />
+              IsEnabled="{Binding CanReachSite}" />
       <TextBlock Classes="error" Text="{Binding PictureError}" IsVisible="{Binding HasPictureError}" AutomationProperties.LiveSetting="Assertive" />
       <TextBlock Classes="hint" Text="{l:Text PictureHint}" />
     </StackPanel>
@@ -68,7 +68,7 @@
         <TextBlock Classes="h2" Text="{l:Text RemoveFromLibrary}" />
         <TextBlock Classes="body" Text="{l:Text RemoveHint}" />
         <Button Classes="danger" c:Look.Icon="{StaticResource IconTrash}" Content="{l:Text RemoveGame}" Command="{Binding RemoveCommand}"
-                IsEnabled="{Binding CanChange}" />
+                IsEnabled="{Binding CanReachSite}" />
       </StackPanel>
     </Border>
   </StackPanel>

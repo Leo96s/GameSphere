@@ -141,6 +141,11 @@
 
           <v:VersionView DataContext="{Binding Updates}" />
 
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h3" Text="{l:Text WaitingTitle}" />
+            <TextBlock Classes="hint" Text="{Binding WaitingText}" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+
           <StackPanel Spacing="8">
             <TextBlock Classes="h3" Text="{l:Text Unlink}" />
             <TextBlock Classes="hint" Text="{l:Text UnlinkHint}" />

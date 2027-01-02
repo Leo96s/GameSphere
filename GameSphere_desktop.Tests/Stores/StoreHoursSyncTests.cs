@@ -146,6 +146,51 @@ public sealed class StoreHoursSyncTests
         Assert.Equal(102, desk.Session.Stores.CaughtUp[id]);
     }
 
+    [AvaloniaFact]
+    public async Task What_was_played_without_the_app_is_counted_from_what_the_site_said_and_not_from_what_waits()
+    {
+        using var desk = await DeskAsync();
+        await TestDesk.Until(() => desk.Session.Library.Library is not null && !desk.Session.Library.IsReading);
+        var id = Id(desk, Rocket);
+        desk.Server.Site.Games.Clear();
+        desk.Server.Site.Games.Add(FakeSite.Game(id, Rocket) with { PlayTime = new SiteGameHours(700, SitePlayTimeSource.Pc, []) });
+        await desk.Session.Library.RefreshAsync();
+        await LinkAsync(desk);
+        desk.Outbox.QueueChange(PendingChange.Hours(id, Rocket, 5000, desk.Clock.GetUtcNow()));
+
+        Answer(desk, ("Sugar", 702));
+        await NextAsync(desk);
+
+        Assert.Equal(102, desk.Session.Stores.CaughtUp[id]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(500, null, 5)]
+    [InlineData(429, 420, 7)]
+    public async Task A_total_that_the_site_failed_goes_again_at_the_normal_pace(int status, int? asked, int minutes)
+    {
+        using var desk = await DeskAsync();
+        var isFailing = true;
+        desk.Server.Hours.Before = what => isFailing && what.StartsWith("put ", StringComparison.Ordinal)
+            ? Task.FromException(new ApiException(
+                status == 429 ? ApiFailure.Limited : ApiFailure.Server, status: status,
+                retryAfter: asked is { } seconds ? TimeSpan.FromSeconds(seconds) : null))
+            : Task.CompletedTask;
+        Answer(desk, ("Sugar", 702));
+        desk.Clock.Advance(TimeSpan.FromMinutes(11));
+        await desk.Session.Stores.UpdateAsync();
+        await IdleAsync(desk);
+        var sent = desk.Server.Hours.Sends.Count;
+        isFailing = false;
+
+        desk.Clock.Advance(TimeSpan.FromMinutes(minutes) - TimeSpan.FromSeconds(1));
+        await IdleAsync(desk);
+        Assert.Equal(sent, desk.Server.Hours.Sends.Count);
+        desk.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        await TestDesk.Until(() => desk.Server.Hours.Sends.Count > sent);
+    }
+
     [AvaloniaTheory]
     [InlineData(401, EpicFailure.SessionExpired)]
     [InlineData(500, EpicFailure.Unavailable)]

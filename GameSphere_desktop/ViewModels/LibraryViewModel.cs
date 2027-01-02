@@ -350,7 +350,12 @@ public sealed class LibraryViewModel : ObservableObject
     public bool HasSiteNote => _session.Library is { Library: not null, Failure: not null };
 
     public string SiteNote => !HasSiteNote ? string.Empty
-        : _session.IsWaking ? _texts.With(TextKey.WakingLibraryFrom, Moment(_session.Library.Library!.ReadAt))
+        // What waits is said where being without the site is said.
+        : _session.IsWaking || _session.Library.Failure == ApiFailure.Offline ? WithWaiting(SiteNoteText) : SiteNoteText;
+
+    private string WithWaiting(string note) => WaitingLine.Of(_session, _texts) is { } waiting ? $"{note} {waiting}" : note;
+
+    private string SiteNoteText => _session.IsWaking ? _texts.With(TextKey.WakingLibraryFrom, Moment(_session.Library.Library!.ReadAt))
         : _session.Library.Failure == ApiFailure.Offline
             ? _texts.With(TextKey.LibraryFrom, Moment(_session.Library.Library!.ReadAt))
             : _texts[TextKey.LibraryStale];
@@ -406,11 +411,12 @@ public sealed class LibraryViewModel : ObservableObject
             var isWaking = _session.IsWaking;
             return Updates.HasUrgentNote ? update
                 // The note of the library already says it, and it is only said once.
-                : isWaking && !HasSiteNote ? new(NoteKind.Waking, _texts[TextKey.WakingNote], TextKey.TryAgain)
+                : isWaking && !HasSiteNote ? new(NoteKind.Waking, WithWaiting(_texts[TextKey.WakingNote]), TextKey.TryAgain)
                 : HasFailure && !isWaking ? new(NoteKind.Failure, FailureText, TextKey.TryAgain)
                 : !isWaking && isUnsent && background.Failure == ApiFailure.Offline
-                    ? new(NoteKind.Offline, _texts[TextKey.NoteOffline], TextKey.TryAgain)
+                    ? new(NoteKind.Offline, HasSiteNote ? _texts[TextKey.NoteOffline] : WithWaiting(_texts[TextKey.NoteOffline]), TextKey.TryAgain)
                 : pending.Any(item => item.IsHeld) ? new(NoteKind.Held, _texts[TextKey.NoteHeld], TextKey.Decide)
+                : _session.Lost.Count > 0 ? new(NoteKind.Lost, string.Join("\n", _session.Lost.Select(LostText).Distinct()), TextKey.Close)
                 : background.IsPaused ? new(NoteKind.Paused, _texts[TextKey.NotePaused], TextKey.Resume)
                 : Updates.HasNews ? update
                 : AskCount > 0
@@ -421,13 +427,29 @@ public sealed class LibraryViewModel : ObservableObject
         }
     }
 
+    private string LostText(LostChange lost) => lost.Code switch
+    {
+        LostChange.Outdated => _texts.With(TextKey.LostOutdated, lost.Title, _texts[FieldName(lost.Field)]),
+        GameDetailViewModel.GameNotFound => _texts.With(TextKey.LostGameGone, lost.Title),
+        _ => _texts.With(TextKey.LostRefused, lost.Title, _texts[FieldName(lost.Field)]),
+    };
+
+    private static TextKey FieldName(ChangeField field) => field switch
+    {
+        ChangeField.Status => TextKey.FieldStatus,
+        ChangeField.Colour => TextKey.FieldColour,
+        ChangeField.Review => TextKey.FieldReview,
+        ChangeField.Hours => TextKey.FieldHours,
+        _ => TextKey.FieldHoursSource,
+    };
+
     public bool HasNote => TopNote is { Kind: not NoteKind.Update };
 
     public string NoteText => TopNote?.Text ?? string.Empty;
 
     public string NoteAction => TopNote is { } note ? _texts[note.Action] : string.Empty;
 
-    public bool IsNoteWarning => TopNote?.Kind is NoteKind.Failure or NoteKind.Offline or NoteKind.Held or NoteKind.Paused;
+    public bool IsNoteWarning => TopNote?.Kind is NoteKind.Failure or NoteKind.Offline or NoteKind.Held or NoteKind.Paused or NoteKind.Lost;
 
     public bool IsNoteInfo => TopNote?.Kind is NoteKind.Waking or NoteKind.Ask or NoteKind.Confirm;
 
@@ -829,6 +851,9 @@ public sealed class LibraryViewModel : ObservableObject
             case NoteKind.Held:
                 ShowHeld();
                 break;
+            case NoteKind.Lost:
+                _session.DismissLost();
+                break;
             case NoteKind.Paused:
                 _session.Background.Resume();
                 _announcer.Say(_texts[TextKey.ResumedSaid]);
@@ -935,6 +960,8 @@ public sealed class LibraryViewModel : ObservableObject
         Failure,
         Offline,
         Held,
+        /// <summary>Changes that did not reach the site.</summary>
+        Lost,
         Paused,
         Ask,
         Confirm,

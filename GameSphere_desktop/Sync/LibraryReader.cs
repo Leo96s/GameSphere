@@ -22,6 +22,8 @@ public sealed class LibraryReader
     private readonly SingleFlight _opening;
     private CancellationToken _link = new(canceled: true);
     private CancellationTokenSource? _retry;
+    private LibrarySnapshot? _library;
+    private GameSnapshot? _game;
     private int? _opened;
     private bool _isMissing;
     private int _libraryReads;
@@ -41,14 +43,74 @@ public sealed class LibraryReader
     /// <summary>While true, a reading that fails has no time of its own to try again.</summary>
     internal Func<bool> IsWaking { get; init; } = () => false;
 
+    /// <summary>The changes of the person that the site does not have yet.</summary>
+    internal Func<IReadOnlyList<PendingChange>> Waiting { get; init; } = () => [];
+
+    // Made again only when what was read, or what waits, is other.
+    // A class, so that a thread never sees half of it.
+    private sealed record Laid<T>(T Read, IReadOnlyList<PendingChange> Waiting, T Shown);
+
+    private Laid<LibrarySnapshot>? _shownLibrary;
+    private Laid<GameSnapshot>? _shownGame;
+
     /// <summary>Anything below changed.</summary>
     public event Action? Changed;
 
     /// <summary>Null while there is nothing to show. <see cref="LibrarySnapshot.ReadAt"/> says how old it is.</summary>
-    public LibrarySnapshot? Library { get; private set; }
+    public LibrarySnapshot? Library
+    {
+        get
+        {
+            if (_library is not { } read)
+            {
+                return null;
+            }
+
+            var waiting = Waiting();
+            var made = _shownLibrary;
+            if (made is null || !ReferenceEquals(made.Read, read) || !ReferenceEquals(made.Waiting, waiting))
+            {
+                var isSame = !waiting.Any(change => !change.IsHeld);
+                _shownLibrary = made = new(read, waiting,
+                    isSame ? read : read with { Games = [.. read.Games.Select(game => With(game, waiting))] });
+            }
+
+            return made.Shown;
+        }
+    }
+
+    /// <summary>The games as the site said them, without what waits.</summary>
+    internal IReadOnlyList<SiteGame>? ListedBySite => _library?.Games;
 
     /// <summary>The page of the game given to <see cref="OpenAsync"/>, or null while there is nothing to show.</summary>
-    public GameSnapshot? Game { get; private set; }
+    public GameSnapshot? Game
+    {
+        get
+        {
+            if (_game is not { } read)
+            {
+                return null;
+            }
+
+            var waiting = Waiting();
+            var made = _shownGame;
+            if (made is null || !ReferenceEquals(made.Read, read) || !ReferenceEquals(made.Waiting, waiting))
+            {
+                var game = With(read.Game, waiting);
+                _shownGame = made = new(read, waiting, ReferenceEquals(game, read.Game) ? read : read with { Game = game });
+            }
+
+            return made.Shown;
+        }
+    }
+
+    // Laid over what was read, never written into what is kept of the site.
+    private static SiteGame With(SiteGame game, IReadOnlyList<PendingChange> waiting) =>
+        waiting.Where(change => !change.IsHeld && change.GameId == game.Id)
+            .Aggregate(game, (shown, change) => change.On(shown));
+
+    /// <summary>What waits is other, so what is shown is too.</summary>
+    internal void Redraw() => Notify();
 
     /// <summary>
     /// The games that this PC had added and that the last reading of the site no longer has. Empty until one succeeds.
@@ -100,7 +162,7 @@ public sealed class LibraryReader
     {
         if (_opened != gameId)
         {
-            (_opened, Game, GameFailure, _isMissing) = (gameId, null, null, false);
+            (_opened, _game, GameFailure, _isMissing) = (gameId, null, null, false);
             _opening.Again();
         }
 
@@ -111,7 +173,7 @@ public sealed class LibraryReader
 
     public void Close()
     {
-        (_opened, Game, GameFailure) = (null, null, null);
+        (_opened, _game, GameFailure) = (null, null, null);
         Notify();
     }
 
@@ -119,9 +181,9 @@ public sealed class LibraryReader
     internal void Apply(SiteGame answer)
     {
         _changes++;
-        if (Library is { } library)
+        if (_library is { } library)
         {
-            Library = library with
+            _library = library with
             {
                 Games =
                 [
@@ -132,9 +194,9 @@ public sealed class LibraryReader
             };
         }
 
-        if (Game is { } open && open.Game.Id == answer.Id)
+        if (_game is { } open && open.Game.Id == answer.Id)
         {
-            Game = open with { Game = answer with { Progress = open.Game.Progress, RocketLeague = open.Game.RocketLeague } };
+            _game = open with { Game = answer with { Progress = open.Game.Progress, RocketLeague = open.Game.RocketLeague } };
         }
 
         Notify();
@@ -144,9 +206,9 @@ public sealed class LibraryReader
     internal void Add(SiteGame added)
     {
         _changes++;
-        if (Library is { } library && library.Games.All(game => game.Id != added.Id))
+        if (_library is { } library && library.Games.All(game => game.Id != added.Id))
         {
-            Library = library with { Games = [.. library.Games, added] };
+            _library = library with { Games = [.. library.Games, added] };
         }
 
         Notify();
@@ -158,12 +220,12 @@ public sealed class LibraryReader
         _changes++;
         if (_opened == gameId)
         {
-            (_opened, Game, GameFailure) = (null, null, null);
+            (_opened, _game, GameFailure) = (null, null, null);
         }
 
-        if (Library is { } library)
+        if (_library is { } library)
         {
-            Library = library with
+            _library = library with
             {
                 Games = [.. library.Games.Where(game => game.Id != gameId)],
                 Recent = library.Recent?.Where(found => found.GameId != gameId).ToList(),
@@ -177,9 +239,9 @@ public sealed class LibraryReader
     internal void RemoveSave(int gameId, int saveId)
     {
         _changes++;
-        if (Game is { } open && open.Game.Id == gameId)
+        if (_game is { } open && open.Game.Id == gameId)
         {
-            Game = open with { Saves = [.. open.Saves.Where(save => save.Id != saveId)] };
+            _game = open with { Saves = [.. open.Saves.Where(save => save.Id != saveId)] };
         }
 
         Notify();
@@ -260,7 +322,7 @@ public sealed class LibraryReader
         _retry = null;
         _reading.Drop();
         _opening.Drop();
-        (Library, Game, Failure, GameFailure, _opened) = (null, null, null, null, null);
+        (_library, _game, Failure, GameFailure, _opened) = (null, null, null, null, null);
         Gone = new HashSet<int>();
         var isGone = _cache.Clear();
         Notify();
@@ -286,12 +348,12 @@ public sealed class LibraryReader
                     return;
                 }
 
-                Library = kept;
+                _library = kept;
                 Notify();
             }
 
             var site = _site();
-            var recent = Library?.Recent;
+            var recent = _library?.Recent;
             var read = await Task.Run(() => ReadAllAsync(site, recent, link), link);
             if (changes != _changes)
             {
@@ -310,7 +372,7 @@ public sealed class LibraryReader
             Gone = addedBefore.Where(id => !listed.Contains(id)).ToHashSet();
             Reads++;
             _libraryReads++;
-            (Library, Failure) = (read, null);
+            (_library, Failure) = (read, null);
             _delay.Reset();
             // Now, and not only when the run ends: it can still go round once more.
             Notify();
@@ -405,7 +467,7 @@ public sealed class LibraryReader
                     return;
                 }
 
-                Game = kept;
+                _game = kept;
                 Notify();
             }
 
@@ -433,7 +495,7 @@ public sealed class LibraryReader
             }
 
             Reads++;
-            (Game, GameFailure) = (read, null);
+            (_game, GameFailure) = (read, null);
         }
         catch (ApiException exception) when (!IsStale(link, generation) && _opened == gameId)
         {

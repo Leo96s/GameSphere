@@ -291,6 +291,18 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 219. Enquanto o servidor acorda, só um pedido pergunta por ele; quando responde, o que esperava segue uma só vez. Uma falha que se repita com o servidor acordado segue o ritmo normal.
 220. Nada espera pelo servidor: a biblioteca guardada aparece logo e um jogo aberto conta desde o primeiro segundo.
 
+### App sem ligação
+
+221. Na app, mudar o estado, a cor, a review, as horas escritas ou a fonte das horas de um jogo deve funcionar sem ligação: fica guardado no PC antes de ser pedido ao site, com a hora a que foi feito, e segue sozinho quando houver servidor.
+222. Sessões, saves, partidas e mudanças à mão que esperam devem chegar ao site uma só vez, mesmo que a app seja desligada à bruta ou que uma resposta se perca. De uma sessão aberta perdem-se no máximo 30 segundos do que um fecho normal contaria.
+223. A biblioteca e a página do jogo devem mostrar a mudança que ainda espera, também depois de reiniciar a app.
+224. Se, entretanto, a mesma coisa foi mudada noutro sítio mais tarde, vence a mais recente. A app diz qual o jogo e o que não seguiu, e o aviso fica até a pessoa o fechar.
+225. As horas escritas sem ligação devem dar o mesmo total qualquer que seja a ordem a que as sessões chegam: as que foram jogadas depois somam, as de antes não.
+226. Um relógio do PC errado em mais de 10 segundos não deve decidir quem vence: a app acerta-o pela hora das respostas do site.
+227. A app deve dizer quantas coisas esperam e desde quando: na biblioteca enquanto não há servidor, e sempre nas Definições.
+228. O registo de conquistas de um jogo e as horas das lojas que não puderam seguir devem seguir quando houver ligação, também depois de reiniciar.
+229. O que precisa do site para ser feito (capa, ficheiro de horas, escolha do jogo da Steam, totais do Rocket League, adicionar ou remover) deve dizê-lo e não prometer que segue.
+
 ## Funções do site e da app
 
 | Função do site | Na app |
@@ -370,6 +382,7 @@ O site não tem um botão para exportar os dados; a cópia pede-se como diz a po
 - A versão estável da Steam não conta o tempo dos jogos juntados por fora (só a beta o faz). Sem ela, ficam as horas contadas pela app.
 - Um jogo juntado à Steam sem número (`appid`) não dá horas nem é reconhecido pela pasta.
 - O tempo que a Steam contou no jogo oficial só conta quando o catálogo confirma que é o mesmo jogo da ficha.
+- O site recusa sessões com mais de 90 dias. Uma app mais tempo do que isso sem ligação perde as mais antigas.
 
 ## Riscos e dependências
 
@@ -433,3 +446,4 @@ O site não tem um botão para exportar os dados; a cópia pede-se como diz a po
 - 31/12/2026: decidido pelo dono, depois de jogar com a app de teste, que sair de uma partida antes do fim conta como derrota (critério 199).
 - 31/12/2026: aprovado pelo dono o novo visual das conquistas de um jogo, no site e na app (critérios 206 a 212, com ajustes aos critérios 35, 36 e 42). Os símbolos são da Phosphor (licença MIT, junto do ficheiro). As conquistas gerais e as medalhas não mudam. O aviso por cima do jogo fica para a versão 0.3.0 da app.
 - 02/01/2027: aprovado pelo dono, a 31/12/2026, o contrato da app leve e do servidor a acordar (critérios 213 a 220). Para cumprir as metas, a app passa a ser compilada para código nativo e, no Linux, é desenhada pelo processador. O modo sem ligação completo e o aviso por cima do jogo ficam para as entregas seguintes.
+- 02/01/2027: critérios 221 a 229, do mesmo contrato: a app sem ligação. O site guarda a hora da última mudança do estado, da cor, da review e das horas, para saber qual é a mais recente.

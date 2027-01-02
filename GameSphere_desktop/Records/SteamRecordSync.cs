@@ -10,8 +10,12 @@ namespace GameSphere_desktop.Records;
 public sealed class SteamRecordSync(
     Func<IStoreSite> site, SteamRecords records, Func<IReadOnlyList<LocalGame>> games, LocalState state, IErrorLog log,
     Func<bool> isPaused, Action<CancellationToken> refused, Action<Guid, IReadOnlyList<UnlockedAchievement>> won, Action changed,
-    WorkInProgress work)
+    WorkInProgress work, TimeProvider? clock = null)
 {
+    // When the site failed or asked to wait, the records go again by themselves.
+    private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan ShortestWait = TimeSpan.FromSeconds(30);
+    private ITimer? _later;
     // The most that the server takes at once.
     private const int MaxSent = 500;
     private readonly SemaphoreSlim _turn = new(1);
@@ -104,6 +108,7 @@ public sealed class SteamRecordSync(
         var list = games();
         var found = await Task.Run(() => records.Read(list, link), link);
         var isSent = false;
+        TimeSpan? again = null;
         foreach (var record in found)
         {
             var sent = new SentRecord(record.GameId, record.SteamAppId, Hash(record));
@@ -151,17 +156,54 @@ public sealed class SteamRecordSync(
                 {
                     Keep(sent);
                 }
-                else if (exception.Kind is ApiFailure.Offline or ApiFailure.Limited)
+                else if (exception.Kind is ApiFailure.Server or ApiFailure.Limited)
+                {
+                    var wait = exception.RetryAfter is { } asked && asked > TimeSpan.Zero
+                        ? (asked > ShortestWait ? asked : ShortestWait)
+                        : RetryAfterFailure;
+                    again = again > wait ? again : wait;
+                }
+
+                if (exception.Kind is ApiFailure.Offline or ApiFailure.Limited)
                 {
                     break;
                 }
             }
         }
 
+        if (again is { } after)
+        {
+            Later(after);
+        }
+
         if (isSent)
         {
             changed();
         }
+    }
+
+    // One wait at a time. Without a link, or with the following paused, the run does nothing or waits again.
+    private void Later(TimeSpan wait)
+    {
+        if (clock is null)
+        {
+            return;
+        }
+
+        _later?.Dispose();
+        _later = clock.CreateTimer(
+            _ =>
+            {
+                if (isPaused() && !_link.IsCancellationRequested)
+                {
+                    Later(wait);
+                }
+                else
+                {
+                    Request();
+                }
+            }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _later.Change(wait, Timeout.InfiniteTimeSpan);
     }
 
     private void Keep(SentRecord sent) => state.UpdateStores(stores => stores with

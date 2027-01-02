@@ -41,7 +41,7 @@
             <DockPanel HorizontalSpacing="12">
               <TextBlock DockPanel.Dock="Left" Classes="h3" Text="{Binding Version}" VerticalAlignment="Top" />
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top"
-                          IsEnabled="{Binding $parent[UserControl].((vm:GameEditViewModel)DataContext).CanChange}">
+                          IsEnabled="{Binding $parent[UserControl].((vm:GameEditViewModel)DataContext).CanReachSite}">
                 <Button Classes="ghost sm only" c:Look.Icon="{StaticResource IconDownload}" Command="{Binding DownloadCommand}"
                         AutomationProperties.Name="{Binding DownloadName}" ToolTip.Tip="{Binding DownloadName}" />
                 <Button Classes="ghost sm only" c:Look.Icon="{StaticResource IconTrash}" Command="{Binding DeleteCommand}"

@@ -79,6 +79,8 @@ internal sealed partial class WebJson : JsonSerializerContext
 /// <summary><c>outbox.json</c>.</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(Outbox.OutboxFile))]
+[JsonSerializable(typeof(List<PendingChange>))]
+[JsonSerializable(typeof(List<LostChange>))]
 internal sealed partial class OutboxJson : JsonSerializerContext;
 
 /// <summary><c>state.json</c> and <c>copies.json</c>. Every enum in them has to be listed here, to be written by name.</summary>
