@@ -62,6 +62,7 @@ public sealed class DeviceAccessTests(PostgreSqlFixture database) : DeviceTestBa
         "PUT api/steam/games/{appId:int}/library/{gameId:int}",
         "GET api/devices",
         "GET api/devices/current",
+        "GET api/warm-up",
         CurrentDevice,
     ];
 

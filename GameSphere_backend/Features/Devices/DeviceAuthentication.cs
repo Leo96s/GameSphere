@@ -12,6 +12,10 @@ namespace GameSphere_backend.Features.Devices;
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class AllowDeviceAttribute : Attribute;
 
+/// <summary>The key of a PC is not looked up for this endpoint, which therefore does not know who calls.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class IgnoreDeviceKeyAttribute : Attribute;
+
 public static class DeviceAuthentication
 {
     public const string Scheme = "Device";
@@ -50,7 +54,7 @@ public sealed class DeviceAuthenticationHandler(
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!DeviceAuthentication.IsFromDevice(Request))
+        if (!DeviceAuthentication.IsFromDevice(Request) || Context.GetEndpoint()?.Metadata.GetMetadata<IgnoreDeviceKeyAttribute>() is not null)
         {
             return AuthenticateResult.NoResult();
         }
