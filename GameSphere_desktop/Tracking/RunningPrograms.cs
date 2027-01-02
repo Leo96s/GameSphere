@@ -29,6 +29,8 @@ public sealed class SystemPrograms(string procFolder = "/proc") : IRunningProgra
     // PROCESS_QUERY_LIMITED_INFORMATION, the least that tells where a program is.
     private const uint QueryLimited = 0x1000;
     private const int MaxPathLength = 32_767;
+    private const int UsualPathLength = 512;
+    private const int InsufficientBuffer = 122;
     private const string Deleted = " (deleted)";
 
     public IReadOnlyList<RunningProgram> Current() => OperatingSystem.IsWindows() ? OnWindows() : FromProc();
@@ -82,11 +84,13 @@ public sealed class SystemPrograms(string procFolder = "/proc") : IRunningProgra
     private static List<RunningProgram> OnWindows()
     {
         var programs = new List<RunningProgram>();
+        // One for all: nearly every path is short.
+        var buffer = new char[UsualPathLength];
         foreach (var process in Process.GetProcesses())
         {
             using (process)
             {
-                if (PathOf(process.Id) is { } path)
+                if (PathOf(process.Id, ref buffer) is { } path)
                 {
                     var arguments = ProgramArguments.IsJava(path, [])
                         ? ProgramArguments.Kept(isJava: true, WindowsCommandLine.Of(process.Id))
@@ -99,7 +103,7 @@ public sealed class SystemPrograms(string procFolder = "/proc") : IRunningProgra
         return programs;
     }
 
-    private static string? PathOf(int id)
+    private static string? PathOf(int id, ref char[] buffer)
     {
         var handle = OpenProcess(QueryLimited, false, id);
         if (handle == IntPtr.Zero)
@@ -109,9 +113,20 @@ public sealed class SystemPrograms(string procFolder = "/proc") : IRunningProgra
 
         try
         {
-            var path = new char[MaxPathLength];
-            var length = path.Length;
-            return QueryFullProcessImageName(handle, 0, path, ref length) ? new string(path, 0, length) : null;
+            var length = buffer.Length;
+            if (QueryFullProcessImageName(handle, 0, buffer, ref length))
+            {
+                return new string(buffer, 0, length);
+            }
+
+            if (buffer.Length == MaxPathLength || Marshal.GetLastWin32Error() != InsufficientBuffer)
+            {
+                return null;
+            }
+
+            buffer = new char[MaxPathLength];
+            length = buffer.Length;
+            return QueryFullProcessImageName(handle, 0, buffer, ref length) ? new string(buffer, 0, length) : null;
         }
         finally
         {
@@ -122,7 +137,7 @@ public sealed class SystemPrograms(string procFolder = "/proc") : IRunningProgra
     [DllImport("kernel32.dll")]
     private static extern IntPtr OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int id);
 
-    [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", CharSet = CharSet.Unicode)]
+    [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, [Out] char[] path, ref int length);
 

@@ -92,7 +92,7 @@ public sealed class AchievementNoticeTests
     {
         var answer = System.Text.Json.JsonSerializer.Deserialize<SessionAnswer>(
             """{"unlocked":[{"id":1,"xp":50,"metric":"rl:goals","target":1,"difficulty":"mythic"},{"id":2,"xp":5,"difficulty":"godGamer"}]}""",
-            System.Text.Json.JsonSerializerOptions.Web)!;
+            TestJson.Web)!;
 
         Assert.Equal([null, AchievementDifficulty.GodGamer], answer.Unlocked.Select(found => found.Difficulty));
     }

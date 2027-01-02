@@ -21,7 +21,7 @@ public sealed partial class ReleaseSource(string repository, IFileDownloader dow
     {
         var page = new Uri(GetApiBaseUrl(RepoUri), $"repos{RepoUri.AbsolutePath}/releases?per_page=100&page=1");
         var json = await Downloader.DownloadString(page.ToString(), GetRequestHeaders("application/vnd.github+json"), ListLimitMinutes);
-        var releases = JsonSerializer.Deserialize<Release?[]>(json) ?? [];
+        var releases = JsonSerializer.Deserialize(json, PlainJson.Default.ReleaseArray) ?? [];
         return
         [
             .. releases
@@ -53,14 +53,14 @@ public sealed partial class ReleaseSource(string repository, IFileDownloader dow
     [GeneratedRegex(@"^desktop-v(\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z.-]{1,40})?)$")]
     private static partial Regex Tag();
 
-    private sealed record Release(
+    internal sealed record Release(
         [property: JsonPropertyName("tag_name")] string? TagName,
         [property: JsonPropertyName("draft")] bool Draft,
         [property: JsonPropertyName("prerelease")] bool Prerelease,
         [property: JsonPropertyName("published_at")] DateTime? PublishedAt,
         [property: JsonPropertyName("assets")] Asset?[]? Assets);
 
-    private sealed record Asset(
+    internal sealed record Asset(
         [property: JsonPropertyName("name")] string? Name,
         [property: JsonPropertyName("browser_download_url")] string? BrowserDownloadUrl);
 }

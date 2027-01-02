@@ -125,5 +125,5 @@ internal static class BackgroundScene
         data.Folder.FilePath("state.json"),
         JsonSerializer.SerializeToUtf8Bytes(
             new { Version = 1, Settings = AppSettings.Default, Games = games },
-            new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } }));
+            new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }, TypeInfoResolver = TestJson.Web.TypeInfoResolver }));
 }

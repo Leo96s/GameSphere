@@ -10,6 +10,8 @@
     <!-- Without it only the totals are shown, and the name of a failing test is lost with the CI machine. -->
     <TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- As the app, so that a type left out of the generated JSON code fails here and not only in the package. -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
   <ItemGroup>

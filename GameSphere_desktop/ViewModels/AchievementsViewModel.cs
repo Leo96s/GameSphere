@@ -209,7 +209,8 @@ public sealed class AchievementsViewModel : ObservableObject
 
         NoteText = library is null || _session.Library.Failure is not { } failure ? string.Empty
             : _texts.With(
-                failure == ApiFailure.Offline ? TextKey.MedalOffline : TextKey.MedalStale,
+                _session.IsWaking ? TextKey.WakingMedalFrom
+                    : failure == ApiFailure.Offline ? TextKey.MedalOffline : TextKey.MedalStale,
                 _texts.MomentInline(TimeZoneInfo.ConvertTime(library.ReadAt, _session.Clock.LocalTimeZone), _session.Clock.GetLocalNow()));
         var earned = medals.Count(medal => medal.Tier > 0);
         Summary = earned > 0 ? _texts.With(TextKey.MedalEarned, earned, medals.Count) : string.Empty;

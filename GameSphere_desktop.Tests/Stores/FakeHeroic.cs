@@ -1,3 +1,4 @@
+using GameSphere_desktop.Tests.Sync;
 using System.Text.Json;
 
 namespace GameSphere_desktop.Tests.Stores;
@@ -19,7 +20,7 @@ internal sealed class FakeHeroic : IDisposable
         File.WriteAllText(path, text);
     }
 
-    public void Json(string relativePath, object value) => Write(relativePath, JsonSerializer.Serialize(value));
+    public void Json(string relativePath, object value) => Write(relativePath, JsonSerializer.Serialize(value, TestJson.Plain));
 
     public void SignIn(DateTimeOffset until, string install = Native, string token = Token, string account = Account) =>
         Json(install + "legendaryConfig/legendary/user.json", new

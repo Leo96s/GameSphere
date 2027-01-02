@@ -350,9 +350,16 @@ public sealed class LibraryViewModel : ObservableObject
     public bool HasSiteNote => _session.Library is { Library: not null, Failure: not null };
 
     public string SiteNote => !HasSiteNote ? string.Empty
+        : _session.IsWaking ? _texts.With(TextKey.WakingLibraryFrom, Moment(_session.Library.Library!.ReadAt))
         : _session.Library.Failure == ApiFailure.Offline
             ? _texts.With(TextKey.LibraryFrom, Moment(_session.Library.Library!.ReadAt))
             : _texts[TextKey.LibraryStale];
+
+    public bool IsSiteNoteWarning => !_session.IsWaking;
+
+    public string FailedTitle => _texts[_session.IsWaking ? TextKey.Waking : TextKey.LibraryFailedTitle];
+
+    public string FailedBody => _texts[_session.IsWaking ? TextKey.WakingBody : TextKey.LibraryFailedBody];
 
     public bool HasLoose => _session.ToValidate.Count > 0;
 
@@ -394,9 +401,14 @@ public sealed class LibraryViewModel : ObservableObject
             var background = _session.Background;
             var pending = background.Pending;
             var update = new Note(NoteKind.Update, string.Empty, TextKey.UpdateAction);
+            var isUnsent = pending.Any(item => !item.IsHeld);
+            // Also before any reading failed: a sleeping server can hold the requests instead of refusing them.
+            var isWaking = _session.IsWaking;
             return Updates.HasUrgentNote ? update
-                : HasFailure ? new(NoteKind.Failure, FailureText, TextKey.TryAgain)
-                : background.Failure == ApiFailure.Offline && pending.Any(item => !item.IsHeld)
+                // The note of the library already says it, and it is only said once.
+                : isWaking && !HasSiteNote ? new(NoteKind.Waking, _texts[TextKey.WakingNote], TextKey.TryAgain)
+                : HasFailure && !isWaking ? new(NoteKind.Failure, FailureText, TextKey.TryAgain)
+                : !isWaking && isUnsent && background.Failure == ApiFailure.Offline
                     ? new(NoteKind.Offline, _texts[TextKey.NoteOffline], TextKey.TryAgain)
                 : pending.Any(item => item.IsHeld) ? new(NoteKind.Held, _texts[TextKey.NoteHeld], TextKey.Decide)
                 : background.IsPaused ? new(NoteKind.Paused, _texts[TextKey.NotePaused], TextKey.Resume)
@@ -417,7 +429,7 @@ public sealed class LibraryViewModel : ObservableObject
 
     public bool IsNoteWarning => TopNote?.Kind is NoteKind.Failure or NoteKind.Offline or NoteKind.Held or NoteKind.Paused;
 
-    public bool IsNoteInfo => TopNote?.Kind is NoteKind.Ask or NoteKind.Confirm;
+    public bool IsNoteInfo => TopNote?.Kind is NoteKind.Waking or NoteKind.Ask or NoteKind.Confirm;
 
     public bool IsNoteSearch => TopNote?.Kind == NoteKind.Searching;
 
@@ -811,7 +823,7 @@ public sealed class LibraryViewModel : ObservableObject
     {
         switch (TopNote?.Kind)
         {
-            case NoteKind.Failure or NoteKind.Offline:
+            case NoteKind.Failure or NoteKind.Offline or NoteKind.Waking:
                 RetryCommand.Execute(null);
                 break;
             case NoteKind.Held:
@@ -919,6 +931,7 @@ public sealed class LibraryViewModel : ObservableObject
 
     private enum NoteKind
     {
+        Waking,
         Failure,
         Offline,
         Held,

@@ -21,7 +21,7 @@ public sealed class PairingTests : IDisposable
     public void Dispose() => _data.Dispose();
 
     private static string Started(string code = "BCDF-GHJK", int expires = 600, int interval = 5) => JsonSerializer.Serialize(
-        new { deviceCode = DeviceCode, userCode = code, expiresInSeconds = expires, intervalSeconds = interval });
+        new { deviceCode = DeviceCode, userCode = code, expiresInSeconds = expires, intervalSeconds = interval }, TestJson.Plain);
 
     private static HttpResponseMessage Pending() => FakeHandler.Error(400, "pairing_pending");
 

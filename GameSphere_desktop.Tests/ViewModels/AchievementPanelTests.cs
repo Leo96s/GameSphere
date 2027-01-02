@@ -227,7 +227,7 @@ public sealed class AchievementPanelTests
         File.WriteAllText(Path.Combine(data.Folder.FilePath("library-cache"), "library.json"), Kept);
 
         var library = new LibraryCache(data.Folder, new MemoryLog()).Load();
-        var achievement = JsonSerializer.Deserialize<SiteAchievement>(Old, JsonSerializerOptions.Web)!;
+        var achievement = JsonSerializer.Deserialize<SiteAchievement>(Old, TestJson.Web)!;
 
         Assert.NotNull(library);
         Assert.Null(library.Recent);

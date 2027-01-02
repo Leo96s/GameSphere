@@ -15,7 +15,7 @@ public sealed class Pr4HostileTests
     public async Task The_id_of_a_medal_the_app_does_not_know_cannot_reorder_or_break_the_text_shown()
     {
         var json = JsonSerializer.Serialize(
-            new[] { new { id = "new\u202e\nmedal", group = "library", value = 1, tier = 0, goals = new[] { 5 } } });
+            new[] { new { id = "new\u202e\nmedal", group = "library", value = 1, tier = 0, goals = new[] { 5 } } }, TestJson.Plain);
 
         IReadOnlyList<SiteMedal> read;
         try

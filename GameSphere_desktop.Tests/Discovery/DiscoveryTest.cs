@@ -1,6 +1,7 @@
+using GameSphere_desktop.Discovery;
+using GameSphere_desktop.Tests.Sync;
 using System.Text;
 using System.Text.Json;
-using GameSphere_desktop.Discovery;
 
 namespace GameSphere_desktop.Tests.Discovery;
 
@@ -49,7 +50,7 @@ public abstract class DiscoveryTest : IDisposable
         return path;
     }
 
-    protected string Json(string relativePath, object value) => Write(relativePath, JsonSerializer.Serialize(value));
+    protected string Json(string relativePath, object value) => Write(relativePath, JsonSerializer.Serialize(value, TestJson.Plain));
 
     /// <summary>A valid start followed by enough to pass the limit, without using that much memory.</summary>
     protected void Enlarge(string path, long length)

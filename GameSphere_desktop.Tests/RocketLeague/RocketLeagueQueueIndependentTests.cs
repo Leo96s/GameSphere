@@ -24,7 +24,7 @@ public sealed class RocketLeagueQueueIndependentTests
 
         var bytes = File.ReadAllBytes(desk.Data.Folder.FilePath("outbox.json"));
         var old = JsonSerializer.Deserialize<OldFile>(
-            bytes, new JsonSerializerOptions(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true });
+            bytes, new JsonSerializerOptions(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true, TypeInfoResolver = TestJson.Web.TypeInfoResolver });
 
         Assert.Equal(1, old!.Version);
         Assert.NotNull(old.Sessions);

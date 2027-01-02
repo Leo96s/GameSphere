@@ -46,7 +46,7 @@ public sealed record SessionReport(Guid Session, Guid Game, int Minutes)
     /// <summary>The hours of the game in the site, when it said them.</summary>
     public int? GameMinutes { get; init; }
 
-    public IReadOnlyList<UnlockedAchievement> Unlocked { get; init; } = [];
+    public IReadOnlyList<UnlockedAchievement> Unlocked { get; init => field = value ?? []; } = [];
 
     /// <summary>The save of the session is still being looked for.</summary>
     public bool AwaitsSave { get; init; }
@@ -65,7 +65,6 @@ public sealed record QueuedItem(Guid Id, Guid Game, bool IsSave, bool IsHeld);
 public sealed class Outbox
 {
     private const int Version = 1;
-    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true };
     private readonly Lock _gate = new();
     private readonly string _path;
     private readonly string _copies;
@@ -440,7 +439,7 @@ public sealed class Outbox
             change();
             try
             {
-                AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(new OutboxFile(Version, _sessions, _saves, _reports, _matches.Count > 0 ? _matches : null), Format));
+                AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(new OutboxFile(Version, _sessions, _saves, _reports, _matches.Count > 0 ? _matches : null), OutboxJson.Default.OutboxFile));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -506,7 +505,7 @@ public sealed class Outbox
 
         try
         {
-            var saved = JsonSerializer.Deserialize<OutboxFile>(File.ReadAllBytes(_path), Format);
+            var saved = JsonSerializer.Deserialize(File.ReadAllBytes(_path), OutboxJson.Default.OutboxFile);
             if (saved is not { Version: Version, Sessions: { } sessions, Saves: { } saves, Reports: { } reports }
                 || saved.Matches?.Any(match => match is not { Result.Feats: not null }) == true
                 || sessions.Any(session => session is null) || reports.Any(report => report is not { Unlocked: not null })
@@ -540,5 +539,5 @@ public sealed class Outbox
         }
     }
 
-    private sealed record OutboxFile(int Version, List<PendingSession>? Sessions, List<PendingSave>? Saves, List<SessionReport>? Reports, List<PendingMatch>? Matches = null);
+    internal sealed record OutboxFile(int Version, List<PendingSession>? Sessions, List<PendingSave>? Saves, List<SessionReport>? Reports, List<PendingMatch>? Matches = null);
 }

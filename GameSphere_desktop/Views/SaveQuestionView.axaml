@@ -60,7 +60,7 @@
           <Border Classes="note" IsVisible="{Binding IsOffline}">
             <DockPanel HorizontalSpacing="12">
               <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
-              <TextBlock Text="{l:Text ChooseOffline}" />
+              <TextBlock Text="{Binding OfflineText}" />
             </DockPanel>
           </Border>
           <TextBlock Classes="hint" Text="{l:Text SameName}" IsVisible="{Binding HasSameNames}" />

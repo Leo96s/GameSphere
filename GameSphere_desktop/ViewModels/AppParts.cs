@@ -71,6 +71,9 @@ public sealed class AppParts
     /// <summary>Where the records of games are looked for. Nowhere when not said.</summary>
     public RecordFolders Records { get; init; } = new(null, null, null);
 
+    /// <summary>Whether the server is waking up. Null when nothing follows it.</summary>
+    public ServerWake? Wake { get; init; }
+
     public required TimeProvider Clock { get; init; }
 
     public required IErrorLog Log { get; init; }

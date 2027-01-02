@@ -1,4 +1,3 @@
-using System.Reflection;
 using GameSphere_desktop.Sync;
 
 namespace GameSphere_desktop.ViewModels;
@@ -33,58 +32,16 @@ public sealed class WorkInProgress
         return new End(() => Interlocked.Decrement(ref _inWindow));
     }
 
-    /// <summary>The same server, with each of its calls counted, also those of operations still to be written.</summary>
-    public IServerLink Watch(IServerLink server) => (IServerLink)Counting.Of(typeof(IServerLink), server, Exchange);
+    /// <summary>The same server, with each of its calls counted, also those of its parts.</summary>
+    public IServerLink Watch(IServerLink server) => new CountedServerLink(server, Exchange);
 
     /// <summary>The same desktop, with each choice of a file or folder counted while it is open.</summary>
-    public IDesktop Watch(IDesktop desktop) => (IDesktop)Counting.Of(typeof(IDesktop), desktop, InWindow);
+    public IDesktop Watch(IDesktop desktop) => new CountedDesktop(desktop, InWindow);
 
     private sealed class End(Action end) : IDisposable
     {
         private Action? _end = end;
 
         public void Dispose() => Interlocked.Exchange(ref _end, null)?.Invoke();
-    }
-}
-
-/// <summary>Counts each call of an interface that returns a task, until the task ends.</summary>
-public class Counting : DispatchProxy
-{
-    private object _target = null!;
-    private Func<IDisposable> _start = null!;
-
-    internal static object Of(Type contract, object target, Func<IDisposable> start)
-    {
-        var proxy = (Counting)Create(contract, typeof(Counting));
-        (proxy._target, proxy._start) = (target, start);
-        return proxy;
-    }
-
-    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
-    {
-        var method = targetMethod!;
-        if (!typeof(Task).IsAssignableFrom(method.ReturnType))
-        {
-            var value = method.Invoke(_target, BindingFlags.DoNotWrapExceptions, null, args, null);
-            // The parts of the server are watched as well.
-            return value is not null && method.ReturnType.IsInterface && method.ReturnType.Namespace == typeof(ILibrarySite).Namespace
-                ? Of(method.ReturnType, value, _start)
-                : value;
-        }
-
-        var work = _start();
-        try
-        {
-            var task = (Task)method.Invoke(_target, BindingFlags.DoNotWrapExceptions, null, args, null)!;
-            // Registered first, so it has ended when who asked goes on.
-            _ = task.ContinueWith(
-                _ => work.Dispose(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-            return task;
-        }
-        catch
-        {
-            work.Dispose();
-            throw;
-        }
     }
 }

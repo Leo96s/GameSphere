@@ -13,7 +13,16 @@ internal sealed class FakePrograms : IRunningPrograms
 {
     public volatile IReadOnlyList<RunningProgram> Running = [];
 
-    public IReadOnlyList<RunningProgram> Current() => Running;
+    private int _looks;
+
+    /// <summary>How many times they were asked for.</summary>
+    public int Looks => Volatile.Read(ref _looks);
+
+    public IReadOnlyList<RunningProgram> Current()
+    {
+        Interlocked.Increment(ref _looks);
+        return Running;
+    }
 }
 
 /// <summary>The work in the background with false programs, folders, site and clock.</summary>

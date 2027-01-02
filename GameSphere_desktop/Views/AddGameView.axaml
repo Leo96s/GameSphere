@@ -22,7 +22,7 @@
         </StackPanel>
 
         <StackPanel Spacing="8" IsVisible="{Binding IsOffline}">
-          <TextBlock Classes="body" Text="{l:Text AddGameOffline}" />
+          <TextBlock Classes="body" Text="{Binding OfflineText}" />
           <Button c:Look.Icon="{StaticResource IconRefresh}" Content="{l:Text TryAgain}" Command="{Binding RetryCommand}" />
         </StackPanel>
 

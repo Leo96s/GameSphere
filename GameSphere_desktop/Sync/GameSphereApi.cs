@@ -12,7 +12,8 @@ namespace GameSphere_desktop.Sync;
 /// <summary>The requests to the server. Every failure is an <see cref="ApiException"/>.</summary>
 /// <param name="handler">Must not follow redirects, as <see cref="HttpHandlers.ForServer"/>.</param>
 /// <param name="key">The key of this PC for <paramref name="address"/>, or null when it is not linked.</param>
-public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddress address, Func<string?> key, TimeProvider clock)
+public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddress address, Func<string?> key, TimeProvider clock,
+    ServerWake? wake = null)
 {
     public const int MaxMatched = 20;
     public const int MaxImported = 50;
@@ -38,31 +39,31 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
 
     /// <param name="platform"><c>windows</c> or <c>linux</c>.</param>
     public Task<PairingStarted> StartPairingAsync(string name, string platform, CancellationToken cancellationToken) =>
-        SendAsync<PairingStarted>(HttpMethod.Post, "/api/devices/pairings", new { name, platform }, null, Repeat.IfNeverSent,
+        SendAsync<PairingStarted>(HttpMethod.Post, "/api/devices/pairings", new PairingRequest(name, platform), null, Repeat.IfNeverSent,
             answer => IsText(answer.DeviceCode) && answer.UserCode is not null && UserCode().IsMatch(answer.UserCode)
                 && answer.ExpiresInSeconds > 0,
             cancellationToken);
 
     /// <summary>Takes the key of an approved pairing. The server gives it once, so the caller decides when to ask again.</summary>
     public async Task<string> TakeTokenAsync(string deviceCode, CancellationToken cancellationToken) =>
-        (await SendAsync<TokenAnswer>(HttpMethod.Post, "/api/devices/pairings/token", new { deviceCode }, null, Repeat.Never,
+        (await SendAsync<TokenAnswer>(HttpMethod.Post, "/api/devices/pairings/token", new TokenRequest(deviceCode), null, Repeat.Never,
             answer => DeviceKey.IsValid(answer.Token), cancellationToken)).Token;
 
     public async Task<IReadOnlyList<MatchedGame>> MatchAsync(IReadOnlyList<GameToMatch> games, CancellationToken cancellationToken)
     {
-        var answers = await SendAsync<List<MatchedGame>>(HttpMethod.Post, "/api/library/installed/match", new { games }, CurrentKey(),
+        var answers = await SendAsync<List<MatchedGame>>(HttpMethod.Post, "/api/library/installed/match", new MatchRequest(games), CurrentKey(),
             Repeat.Always, answer => answer.Count == games.Count && answer.All(IsValid), cancellationToken);
         return [.. answers.Select(Clean)];
     }
 
     public async Task<IReadOnlyList<ImportedGame>> ImportAsync(IReadOnlyList<GameToImport> games, CancellationToken cancellationToken) =>
-        await SendAsync<List<ImportedGame>>(HttpMethod.Post, "/api/library/installed/import", new { games }, CurrentKey(), Repeat.Always,
+        await SendAsync<List<ImportedGame>>(HttpMethod.Post, "/api/library/installed/import", new ImportRequest(games), CurrentKey(), Repeat.Always,
             answer => answer.Count == games.Count && answer.All(game => game is { GameId: > 0 }), cancellationToken);
 
     /// <summary>The whole time of a session until now. Sending it again changes nothing.</summary>
     public Task<SessionAnswer> ReportSessionAsync(
         int gameId, Guid session, DateTimeOffset startedAt, int minutes, CancellationToken cancellationToken) =>
-        SendAsync<SessionAnswer>(HttpMethod.Put, $"/api/library/{gameId}/sessions/{session}", new { startedAt, minutes }, CurrentKey(),
+        SendAsync<SessionAnswer>(HttpMethod.Put, $"/api/library/{gameId}/sessions/{session}", new SessionRequest(startedAt, minutes), CurrentKey(),
             Repeat.Always, answer => IsValid(answer.Unlocked) && answer.PlayTime?.Minutes is null or >= 0, cancellationToken);
 
     public Task<MatchAnswer> ReportMatchAsync(int gameId, MatchResult match, CancellationToken cancellationToken) =>
@@ -143,7 +144,7 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         var content = await SendAsync(method, path, body, timeLimit, usedKey, repeat, cancellationToken);
         try
         {
-            return JsonSerializer.Deserialize<T>(content, JsonSerializerOptions.Web) is { } answer && isValid(answer)
+            return JsonSerializer.Deserialize(content, WebJson.Of<T>()) is { } answer && isValid(answer)
                 ? answer
                 : throw new ApiException(ApiFailure.Server);
         }
@@ -158,7 +159,7 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         SendAsync(method, path, Json(body), TimeLimit, usedKey, repeat, cancellationToken);
 
     private static Func<HttpContent?> Json(object? body) =>
-        () => body is null ? null : JsonContent.Create(body, options: JsonSerializerOptions.Web);
+        () => body is null ? null : JsonContent.Create(body, WebJson.Of(body.GetType()));
 
     private async Task<byte[]> SendAsync(
         HttpMethod method, string path, Func<HttpContent?> body, TimeSpan timeLimit, string? usedKey, Repeat repeat,
@@ -171,7 +172,7 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
             {
                 return await SendOnceAsync(method, path, body(), timeLimit, usedKey, cancellationToken);
             }
-            catch (ApiException exception) when (repeats < MaxRepeats && CanRepeat(exception, repeat))
+            catch (ApiException exception) when (repeats < MaxRepeats && CanRepeat(exception, repeat) && !IsLeftToWake(exception))
             {
                 wait = exception.RetryAfter ?? TimeSpan.FromSeconds(1 << repeats);
             }
@@ -179,6 +180,13 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
             await Task.Delay(wait < LongestWait ? wait : LongestWait, clock, cancellationToken);
         }
     }
+
+    // While the server wakes, only ServerWake asks: these requests fail at once.
+    private bool IsLeftToWake(ApiException exception) => wake is { IsWaking: true } && FoundNoServer(exception);
+
+    // An error with a code is of the server itself, which is then awake.
+    internal static bool FoundNoServer(ApiException exception) =>
+        exception.Kind == ApiFailure.Offline || exception is { Status: 502 or 503 or 504, Code: null };
 
     private static bool CanRepeat(ApiException exception, Repeat repeat) => repeat switch
     {
@@ -204,7 +212,17 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
             using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token);
             await response.Content.LoadIntoBufferAsync(AnswerLimit(path), either.Token);
             var content = await response.Content.ReadAsByteArrayAsync(either.Token);
-            return response.IsSuccessStatusCode ? content : throw ToFailure(response, content);
+            var failure = response.IsSuccessStatusCode ? null : ToFailure(response, content);
+            if (failure is not null && FoundNoServer(failure))
+            {
+                wake?.Failed($"{method} {path}");
+            }
+            else
+            {
+                wake?.Answered($"{method} {path}");
+            }
+
+            return failure is null ? content : throw failure;
         }
         catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
         {
@@ -213,6 +231,12 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
         catch (Exception exception) when (exception is HttpRequestException or IOException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
+            // A big file can take too long with the server awake.
+            if (!(timeLimit == UploadTimeLimit && limit.IsCancellationRequested))
+            {
+                wake?.Failed($"{method} {path}");
+            }
+
             throw new ApiException(ApiFailure.Offline, innerException: exception)
             {
                 NeverSent = exception is HttpRequestException
@@ -245,7 +269,7 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
     {
         try
         {
-            var code = JsonSerializer.Deserialize<ErrorAnswer>(content, JsonSerializerOptions.Web)?.Code;
+            var code = JsonSerializer.Deserialize(content, WebJson.Default.ErrorAnswer)?.Code;
             return code is not null && ErrorCode().IsMatch(code) ? code : null;
         }
         catch (JsonException)
@@ -284,10 +308,24 @@ public sealed partial class GameSphereApi(HttpMessageHandler handler, ServerAddr
     [GeneratedRegex(@"\A[a-z_]{1,60}\z")]
     private static partial Regex ErrorCode();
 
-    private sealed record TokenAnswer(string Token)
+    // The bodies that are sent. Internal, as the answers, so that their JSON code can be generated.
+    internal sealed record PairingRequest(string Name, string Platform);
+
+    internal sealed record TokenRequest(string DeviceCode)
+    {
+        public override string ToString() => nameof(TokenRequest);
+    }
+
+    internal sealed record MatchRequest(IReadOnlyList<GameToMatch> Games);
+
+    internal sealed record ImportRequest(IReadOnlyList<GameToImport> Games);
+
+    internal sealed record SessionRequest(DateTimeOffset StartedAt, int Minutes);
+
+    internal sealed record TokenAnswer(string Token)
     {
         public override string ToString() => nameof(TokenAnswer);
     }
 
-    private sealed record ErrorAnswer(string? Code);
+    internal sealed record ErrorAnswer(string? Code);
 }

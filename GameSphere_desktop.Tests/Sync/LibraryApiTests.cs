@@ -28,7 +28,7 @@ public sealed class LibraryApiTests
     };
 
     private static string Page(params object[] items) =>
-        JsonSerializer.Serialize(new { items, total = items.Length, page = 1, pageSize = 48 }, JsonSerializerOptions.Web);
+        JsonSerializer.Serialize(new { items, total = items.Length, page = 1, pageSize = 48 }, TestJson.Web);
 
     [Fact]
     public async Task A_page_of_the_library_is_read_with_the_key()
@@ -113,7 +113,7 @@ public sealed class LibraryApiTests
     {
         var handler = new FakeHandler(request => FakeHandler.Json(request.Path switch
         {
-            "/api/library/7" => JsonSerializer.Serialize(Entry(7), JsonSerializerOptions.Web),
+            "/api/library/7" => JsonSerializer.Serialize(Entry(7), TestJson.Web),
             "/api/library/7/achievements" => """
                 {"total":1,"completed":0,"items":[{"id":1,"metric":"hours","tier":1,"target":10,"difficulty":"godGamer","xp":5,
                 "progress":2,"state":"inProgress","earnedAt":null,"steam":{"name":null,"description":null,"iconUrl":null,"percent":1.5,"isHidden":true}}]}

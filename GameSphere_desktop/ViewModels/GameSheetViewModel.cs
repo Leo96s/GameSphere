@@ -146,9 +146,9 @@ public sealed class GameSheetViewModel : ObservableObject
 
     public bool IsBlocked => !HasHero && !IsReading;
 
-    public string BlockTitle => _texts[_session.Library.GameFailure == ApiFailure.Offline ? TextKey.OfflineShort : TextKey.GameFailedTitle];
+    public string BlockTitle => _texts[_session.IsWaking ? TextKey.Waking : _session.Library.GameFailure == ApiFailure.Offline ? TextKey.OfflineShort : TextKey.GameFailedTitle];
 
-    public string BlockBody => _session.Library.GameFailure == ApiFailure.Offline
+    public string BlockBody => _session.IsWaking ? _texts[TextKey.WakingBody] : _session.Library.GameFailure == ApiFailure.Offline
         ? _texts.With(TextKey.NotOpenedBody, Game?.Title ?? string.Empty)
         : _texts[TextKey.GameFailedBody];
 
@@ -226,7 +226,9 @@ public sealed class GameSheetViewModel : ObservableObject
 
     public string NoteText => Note switch
     {
-        NoteKind.Old => IsOffline
+        NoteKind.Old => _session.IsWaking
+            ? _texts.With(TextKey.WakingCopyFrom, _texts.MomentInline(Local(Snapshot!.ReadAt), _session.Clock.GetLocalNow()))
+        : IsOffline
             ? _texts.With(TextKey.CopyFrom, _texts.MomentInline(Local(Snapshot!.ReadAt), _session.Clock.GetLocalNow()))
                 + " " + _texts[TextKey.OfflineNoChanges]
             : _texts[TextKey.GameStale],

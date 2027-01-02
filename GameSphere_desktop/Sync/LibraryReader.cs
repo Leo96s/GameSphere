@@ -38,6 +38,9 @@ public sealed class LibraryReader
         _opening = new SingleFlight(Notify);
     }
 
+    /// <summary>While true, a reading that fails has no time of its own to try again.</summary>
+    internal Func<bool> IsWaking { get; init; } = () => false;
+
     /// <summary>Anything below changed.</summary>
     public event Action? Changed;
 
@@ -325,7 +328,7 @@ public sealed class LibraryReader
             {
                 _lost(link);
             }
-            else if (exception.Kind is ApiFailure.Offline or ApiFailure.Limited or ApiFailure.Server)
+            else if (exception.Kind is ApiFailure.Offline or ApiFailure.Limited or ApiFailure.Server && !IsWaking())
             {
                 var wait = _delay.Next();
                 var asked = exception.RetryAfter > wait ? exception.RetryAfter.Value : wait;

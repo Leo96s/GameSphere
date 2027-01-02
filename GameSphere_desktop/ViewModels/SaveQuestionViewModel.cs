@@ -114,6 +114,8 @@ public sealed class SaveQuestionViewModel : ObservableObject
 
     public string Promise { get; private set; } = string.Empty;
 
+    public string OfflineText => _texts[_session.IsWaking ? TextKey.WakingLong : TextKey.ChooseOffline];
+
     public bool IsOffline => _session.Background.Failure == ApiFailure.Offline;
 
     public bool HasSameNames { get; private set; }

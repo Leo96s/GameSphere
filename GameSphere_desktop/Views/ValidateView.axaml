@@ -32,7 +32,7 @@
         <Border Classes="note" IsVisible="{Binding IsOffline}">
           <DockPanel HorizontalSpacing="12">
             <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
-            <TextBlock Text="{l:Text LooseOffline}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{Binding OfflineText}" AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
         </Border>
         <Border Classes="note" IsVisible="{Binding HasUnsent}">

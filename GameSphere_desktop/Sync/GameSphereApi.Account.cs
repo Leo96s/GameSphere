@@ -9,13 +9,9 @@ public sealed partial class GameSphereApi : IAccountSite
     public async Task<SiteGame> AddGameAsync(NewGame game, CancellationToken cancellationToken) =>
         SiteDataRules.Clean(await SendAsync<SiteGame>(
             HttpMethod.Post, "/api/library",
-            new
-            {
-                game.Title, game.Description, game.Genres, game.ReleaseDate,
-                cardColor = game.CardColor.ToString().ToLowerInvariant(),
-                status = game.Status.ToString().ToLowerInvariant(),
-                game.CatalogId,
-            },
+            new AddGameRequest(
+                game.Title, game.Description, game.Genres, game.ReleaseDate, game.CardColor.ToString().ToLowerInvariant(),
+                game.Status.ToString().ToLowerInvariant(), game.CatalogId),
             CurrentKey(), Repeat.IfNeverSent, answer => SiteDataRules.Clean(answer) is not null, cancellationToken))!;
 
     public Task<SiteSteam> SteamAsync(CancellationToken cancellationToken) =>
@@ -28,20 +24,25 @@ public sealed partial class GameSphereApi : IAccountSite
     // The site may have to ask the catalogue about each game.
     public Task<SteamImported> ImportSteamAsync(IReadOnlyList<int> appIds, CancellationToken cancellationToken) =>
         SendAsync<SteamImported>(
-            HttpMethod.Post, "/api/steam/import", Json(new { appIds }), UploadTimeLimit, CurrentKey(), Repeat.IfNeverSent,
+            HttpMethod.Post, "/api/steam/import", Json(new SteamImportRequest(appIds)), UploadTimeLimit, CurrentKey(), Repeat.IfNeverSent,
             answer => answer is { Added: >= 0, Skipped: >= 0 }, cancellationToken);
 
     // The site may have to send a save with it.
     public async Task SendContactAsync(ContactMessage message, CancellationToken cancellationToken) =>
         await SendAsync(
             HttpMethod.Post, "/api/contact",
-            Json(new
-            {
-                subject = message.Subject.ToString().ToLowerInvariant(), message.GameId, message.SaveId, message.Message,
-                message.IncludeSave,
-            }),
+            Json(new ContactRequest(
+                message.Subject.ToString().ToLowerInvariant(), message.GameId, message.SaveId, message.Message, message.IncludeSave)),
             UploadTimeLimit, CurrentKey(), Repeat.IfNeverSent, cancellationToken);
 
     public Task<IReadOnlyList<SitePc>> PcsAsync(CancellationToken cancellationToken) =>
         ReadAsync<List<SitePc>, IReadOnlyList<SitePc>>("/api/devices", SiteDataRules.CleanPcs, cancellationToken);
+
+    internal sealed record AddGameRequest(
+        string Title, string Description, IReadOnlyList<string> Genres, DateOnly? ReleaseDate, string CardColor, string Status,
+        int? CatalogId);
+
+    internal sealed record SteamImportRequest(IReadOnlyList<int> AppIds);
+
+    internal sealed record ContactRequest(string Subject, int? GameId, int? SaveId, string Message, bool IncludeSave);
 }

@@ -27,7 +27,7 @@
         <Border Classes="note" IsVisible="{Binding IsOffline}">
           <DockPanel HorizontalSpacing="12">
             <c:Icon DockPanel.Dock="Left" Classes="warn" Data="{StaticResource IconWarn}" />
-            <TextBlock Text="{l:Text PlayerOffline}" />
+            <TextBlock Text="{Binding OfflineText}" />
           </DockPanel>
         </Border>
         <ItemsControl ItemsSource="{Binding Options}" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="{l:Text PlayersName}">

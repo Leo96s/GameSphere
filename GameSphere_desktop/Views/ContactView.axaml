@@ -57,7 +57,7 @@
         <TextBlock Classes="hint" Text="{l:Text ContactPrivacy}" />
         <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" AutomationProperties.LiveSetting="Assertive" />
         <Button Content="{l:Text ContactSendWithout}" Command="{Binding SendWithoutCommand}" IsVisible="{Binding IsTooLarge}" />
-        <TextBlock Classes="error" Text="{l:Text ContactOffline}" IsVisible="{Binding IsOffline}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Classes="error" Text="{Binding OfflineText}" IsVisible="{Binding IsOffline}" AutomationProperties.LiveSetting="Polite" />
         <Button Classes="primary" c:Look.Icon="{StaticResource IconSend}" Content="{Binding SendText}" Command="{Binding SendCommand}" />
       </StackPanel>
     </StackPanel>

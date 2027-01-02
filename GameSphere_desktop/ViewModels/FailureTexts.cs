@@ -6,8 +6,9 @@ namespace GameSphere_desktop.ViewModels;
 internal static class FailureTexts
 {
     /// <summary>Why the games were not sent, and what happens now.</summary>
-    public static string Failure(this Texts texts, ApiFailure failure) => texts[failure switch
+    public static string Failure(this Texts texts, ApiFailure failure, bool isWaking = false) => texts[failure switch
     {
+        ApiFailure.Offline or ApiFailure.Server when isWaking => TextKey.WakingLong,
         ApiFailure.Offline => TextKey.FailureOffline,
         ApiFailure.Limited => TextKey.FailureLimited,
         ApiFailure.Rejected => TextKey.FailureRejected,

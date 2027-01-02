@@ -98,7 +98,7 @@ public sealed class ShortcutIndependentTests : IDisposable
     private static string[] SteamSends(TestDesk desk)
         => [.. desk.Server.Hours.Sends.Where(send => send.Contains("steam-", StringComparison.Ordinal))];
 
-    private static string Kept(TestDesk desk) => JsonSerializer.Serialize(desk.State.Games);
+    private static string Kept(TestDesk desk) => JsonSerializer.Serialize(desk.State.Games, TestJson.Plain);
 
     [AvaloniaTheory]
     [InlineData(true)]
@@ -284,14 +284,14 @@ public sealed class ShortcutIndependentTests : IDisposable
             using var data = new TemporaryData();
             var state = new LocalState(data.Folder, _log);
             state.Merge(found);
-            var first = JsonSerializer.Serialize(state.Games);
+            var first = JsonSerializer.Serialize(state.Games, TestJson.Plain);
             if (state.Games.Where(game => game.Shortcut is not null).GroupBy(game => game.Shortcut!.Program).Any(group => group.Count() > 1))
             {
                 failures.Add($"{seed}: one shortcut in two games");
             }
 
             state.Merge(found);
-            if (first != JsonSerializer.Serialize(state.Games))
+            if (first != JsonSerializer.Serialize(state.Games, TestJson.Plain))
             {
                 failures.Add($"{seed}: the second search changed the state");
             }

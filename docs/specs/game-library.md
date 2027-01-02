@@ -280,6 +280,17 @@ Jogadores que gostam de desafios e de acompanhar o progresso dos jogos que já j
 211. A lista deve ter estados próprios enquanto carrega, vazia, em erro (com nova tentativa) e sem ligação, com os últimos dados lidos.
 212. A app mostra as últimas conquistas de todos os jogos, também sem ligação. O aviso diz o nome, a descrição, o XP e o símbolo de uma conquista; com várias, diz a mais difícil, quantas mais foram e o XP de todas.
 
+### App leve e servidor a acordar
+
+213. Com 70 jogos, a app na bandeja deve ocupar até 120 MB, somando o que o sistema pôs em disco, e menos de 0,5% de um núcleo; com a janela aberta, até 250 MB. Um minuto depois de fechar a janela volta à meta da bandeja.
+214. Com a janela fechada, a janela e as imagens são libertadas e não só escondidas. Aberta com o sistema, a app não cria nenhuma. Ao reabrir mostra o mesmo ecrã, com o que estava escrito, no mesmo sítio e tamanho.
+215. A memória não deve crescer sem parar ao longo de 8 horas com a app aberta.
+216. Os ficheiros guardados pela versão 0.2.0 continuam a ser lidos, sem perder sessões nem saves por enviar.
+217. Ao abrir, a app pede ao servidor que acorde antes de ler o resto, e pede outra vez quando volta a haver rede. O site faz o mesmo na primeira linha da página, também sem sessão. O pedido não leva chave nem sessão e não lê a base de dados.
+218. Quando o servidor demora, não responde ou dá 502, 503 ou 504 sem código próprio, a app diz "O servidor está a acordar" e tenta aos 5, 10, 20 e 30 segundos e depois de 30 em 30, até 2 minutos. Só então diz que não há ligação e passa ao ritmo normal.
+219. Enquanto o servidor acorda, só um pedido pergunta por ele; quando responde, o que esperava segue uma só vez. Uma falha que se repita com o servidor acordado segue o ritmo normal.
+220. Nada espera pelo servidor: a biblioteca guardada aparece logo e um jogo aberto conta desde o primeiro segundo.
+
 ## Funções do site e da app
 
 | Função do site | Na app |
@@ -421,3 +432,4 @@ O site não tem um botão para exportar os dados; a cópia pede-se como diz a po
 - 31/12/2026: aprovado pelo dono que a app volta a pôr a linha do Rocket League sozinha depois de cada atualização do jogo, sem a pessoa fazer nada (critérios 196 e 197).
 - 31/12/2026: decidido pelo dono, depois de jogar com a app de teste, que sair de uma partida antes do fim conta como derrota (critério 199).
 - 31/12/2026: aprovado pelo dono o novo visual das conquistas de um jogo, no site e na app (critérios 206 a 212, com ajustes aos critérios 35, 36 e 42). Os símbolos são da Phosphor (licença MIT, junto do ficheiro). As conquistas gerais e as medalhas não mudam. O aviso por cima do jogo fica para a versão 0.3.0 da app.
+- 02/01/2027: aprovado pelo dono, a 31/12/2026, o contrato da app leve e do servidor a acordar (critérios 213 a 220). Para cumprir as metas, a app passa a ser compilada para código nativo e, no Linux, é desenhada pelo processador. O modo sem ligação completo e o aviso por cima do jogo ficam para as entregas seguintes.

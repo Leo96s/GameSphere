@@ -96,6 +96,8 @@ public sealed class AddGameViewModel : ObservableObject
 
     public AsyncCommand RetryCommand { get; }
 
+    public string OfflineText => _texts[_session.IsWaking ? TextKey.WakingLong : TextKey.AddGameOffline];
+
     public bool IsOffline => _session.Library.Failure == ApiFailure.Offline;
 
     public bool IsOnline => !IsOffline;

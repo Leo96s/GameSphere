@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using GameSphere_desktop.Storage;
 
 namespace GameSphere_desktop.Copies;
@@ -10,13 +9,6 @@ namespace GameSphere_desktop.Copies;
 internal sealed class CopyIndex
 {
     private const int Version = 1;
-    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        RespectNullableAnnotations = true,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
-    };
-
     private readonly string _path;
     private readonly IErrorLog _log;
 
@@ -31,7 +23,7 @@ internal sealed class CopyIndex
 
         try
         {
-            var saved = JsonSerializer.Deserialize<IndexFile>(File.ReadAllBytes(_path), Format);
+            var saved = JsonSerializer.Deserialize(File.ReadAllBytes(_path), FileJson.Default.IndexFile);
             if (saved is not { Version: Version, Copies: { } copies, Waiting: { } waiting }
                 || copies.Any(copy => copy is not { Subject: not null, Name: not null, Folder: not null, FileName: { Length: > 0 } name }
                     // Only a name, so that a file edited by hand cannot make another one be deleted.
@@ -59,7 +51,7 @@ internal sealed class CopyIndex
     {
         try
         {
-            AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(new IndexFile(Version, Copies, Waiting), Format));
+            AtomicFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes(new IndexFile(Version, Copies, Waiting), FileJson.Default.IndexFile));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -68,5 +60,5 @@ internal sealed class CopyIndex
         }
     }
 
-    private sealed record IndexFile(int Version, List<CopyEntry>? Copies, List<WaitingCopy>? Waiting);
+    internal sealed record IndexFile(int Version, List<CopyEntry>? Copies, List<WaitingCopy>? Waiting);
 }

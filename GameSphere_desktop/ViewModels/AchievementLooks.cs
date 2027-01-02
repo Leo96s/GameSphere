@@ -131,12 +131,12 @@ public static class AchievementLooks
     private static Data Load()
     {
         using var file = typeof(AchievementLooks).Assembly.GetManifestResourceStream("achievement-looks.json")!;
-        return JsonSerializer.Deserialize<Data>(file, JsonSerializerOptions.Web)!;
+        return JsonSerializer.Deserialize(file, WebJson.Default.Data)!;
     }
 
-    private sealed record Data(
+    internal sealed record Data(
         Dictionary<string, string> Glyphs, Dictionary<string, string> Families, Dictionary<string, Entry> Metrics,
         Dictionary<string, string> Parts);
 
-    private sealed record Entry(string Symbol, string[] Pt, string[] En);
+    internal sealed record Entry(string Symbol, string[] Pt, string[] En);
 }

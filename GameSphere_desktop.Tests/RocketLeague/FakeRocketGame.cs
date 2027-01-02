@@ -1,8 +1,9 @@
+using GameSphere_desktop.Tests.Sync;
+using GameSphere_desktop.Tests.ViewModels;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
-using GameSphere_desktop.Tests.ViewModels;
 
 namespace GameSphere_desktop.Tests.RocketLeague;
 
@@ -42,9 +43,9 @@ internal sealed class FakeRocketGame : IDisposable
                 Game = new { PlaylistId = 11 },
             },
         };
-        var text = JsonSerializer.Serialize(state)
-            + JsonSerializer.Serialize(new { Event = "MatchEnded", Data = new { MatchGuid = guid, WinnerTeamNum = 0 } })
-            + JsonSerializer.Serialize(new { Event = "MatchDestroyed", Data = new { MatchGuid = guid } });
+        var text = JsonSerializer.Serialize(state, TestJson.Plain)
+            + JsonSerializer.Serialize(new { Event = "MatchEnded", Data = new { MatchGuid = guid, WinnerTeamNum = 0 } }, TestJson.Plain)
+            + JsonSerializer.Serialize(new { Event = "MatchDestroyed", Data = new { MatchGuid = guid } }, TestJson.Plain);
         await _client!.GetStream().WriteAsync(Encoding.UTF8.GetBytes(text), _limit.Token);
     }
 

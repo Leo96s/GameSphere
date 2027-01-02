@@ -57,10 +57,11 @@ public sealed class AccountViewModel : ObservableObject
         ? _texts.With(TextKey.AccountOf, Name, progress.Level, Number(progress.XpInLevel), Number(progress.XpForNextLevel))
         : _texts[TextKey.Account];
 
-    public bool IsOld => _session.Library is { Library: not null, Failure: ApiFailure.Offline };
+    public bool IsOld => _session.Library is { Library: not null, Failure: { } failure }
+        && (failure == ApiFailure.Offline || _session.IsWaking);
 
     public string OldText => IsOld
-        ? _texts.With(TextKey.LevelFrom, _texts.Moment(
+        ? _texts.With(_session.IsWaking ? TextKey.WakingLevelFrom : TextKey.LevelFrom, _texts.Moment(
             TimeZoneInfo.ConvertTime(_session.Library.Library!.ReadAt, _session.Clock.LocalTimeZone), _session.Clock.GetLocalNow()))
         : string.Empty;
 

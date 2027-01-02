@@ -80,7 +80,7 @@ public sealed class LibraryCache(DataFolder data, IErrorLog log)
     private static string GameFile(int gameId) => $"game-{gameId}.json";
 
     private static void WriteFile<T>(DataFolder root, string name, T value) =>
-        AtomicFile.Write(root.FilePath(name), JsonSerializer.SerializeToUtf8Bytes(new Kept<T>(Version, value), JsonSerializerOptions.Web));
+        AtomicFile.Write(root.FilePath(name), JsonSerializer.SerializeToUtf8Bytes(new Kept<T>(Version, value), WebJson.Of<Kept<T>>()));
 
     private void Write(int generation, Action<DataFolder> write)
     {
@@ -138,7 +138,7 @@ public sealed class LibraryCache(DataFolder data, IErrorLog log)
                 }
 
                 if (file.Length <= MaxFileBytes
-                    && JsonSerializer.Deserialize<Kept<T>>(File.ReadAllBytes(path), JsonSerializerOptions.Web) is { Version: Version } kept
+                    && JsonSerializer.Deserialize(File.ReadAllBytes(path), WebJson.Of<Kept<T>>()) is { Version: Version } kept
                     && clean(kept.Value) is { } value)
                 {
                     return value;
@@ -173,5 +173,5 @@ public sealed class LibraryCache(DataFolder data, IErrorLog log)
         }
     }
 
-    private sealed record Kept<T>(int Version, T Value);
+    internal sealed record Kept<T>(int Version, T Value);
 }

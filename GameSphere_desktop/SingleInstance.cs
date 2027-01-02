@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.Versioning;
 
 namespace GameSphere_desktop;
 
@@ -16,13 +17,27 @@ internal sealed class SingleInstance : IDisposable
     private static readonly TimeSpan AnswerLimit = TimeSpan.FromSeconds(5);
     private readonly CancellationTokenSource _closing = new();
     private readonly string _name;
-    private readonly Mutex _mutex;
+    // At most one of the two: what is held while the app is open.
+    private readonly Mutex? _mutex;
+    private readonly FileStream? _lock;
+
+    // EWOULDBLOCK of Linux, which is what .NET gives for a lock that another holds.
+    private const int AlreadyHeld = 11;
+
+    private SingleInstance(string name) => _name = name;
 
     private SingleInstance(string name, Mutex mutex) => (_name, _mutex) = (name, mutex);
+
+    private SingleInstance(string name, FileStream held) => (_name, _lock) = (name, held);
 
     /// <summary>Null when the app is already open. Has to be disposed in the same thread.</summary>
     public static SingleInstance? TryTake(string name)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return TryLock(name);
+        }
+
         // The person may have more than one session.
         var mutex = new Mutex(false, name, new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false });
         try
@@ -83,8 +98,49 @@ internal sealed class SingleInstance : IDisposable
     public void Dispose()
     {
         _closing.Cancel();
-        _mutex.ReleaseMutex();
-        _mutex.Dispose();
+        _mutex?.ReleaseMutex();
+        _mutex?.Dispose();
+        _lock?.Dispose();
+    }
+
+    // Compiled to native code, each process on Linux has named mutexes of its own. A locked file is held by the system, and
+    // let go when the process ends in any way.
+    [UnsupportedOSPlatform("windows")]
+    private static SingleInstance? TryLock(string name)
+    {
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.OpenOrCreate, Access = FileAccess.ReadWrite, Share = FileShare.None,
+            UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+        };
+        // One for each person, whatever the session. Without it, as outside a desktop, the folder of the person.
+        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        var own = Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+        foreach (var folder in new[] { Directory.Exists(runtime) ? runtime : null, own })
+        {
+            if (string.IsNullOrEmpty(folder))
+            {
+                continue;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(folder);
+                return new SingleInstance(name, new FileStream(Path.Combine(folder, name + ".lock"), options));
+            }
+            catch (IOException exception) when (exception.HResult == AlreadyHeld)
+            {
+                return null;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"GameSphere cannot lock in one folder: {exception.GetType().Name}");
+            }
+        }
+
+        // Better two apps than none.
+        return new SingleInstance(name);
     }
 
     private static async Task AskUntilAnsweredAsync(string name, CancellationToken cancellationToken)

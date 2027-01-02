@@ -28,7 +28,7 @@ internal sealed class TestDesk : IDisposable
     private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
 
     public TestDesk(TemporaryData? data = null, Texts? texts = null, bool isLinked = true, Action<LocalState>? prepare = null,
-        MinecraftFiles? minecraft = null)
+        MinecraftFiles? minecraft = null, bool wakes = false)
     {
         Minecraft = minecraft ?? new MinecraftFiles();
         (Data, _ownsData) = (data ?? new TemporaryData(), data is null);
@@ -39,8 +39,11 @@ internal sealed class TestDesk : IDisposable
         Outbox = new Outbox(Data.Folder, Log);
         Server = new FakeServer(Library.Importer(State, Log)) { HasKey = isLinked };
         Server.Site.Added = Library.Owned;
+        Probes = new FakeHandler(_ => FakeHandler.Error(ServerStatus));
+        Wake = wakes ? new ServerWake(() => ServerAddress.Default, _ => Probes, () => true, Clock, Log) : null;
         Session = new AppSession(new AppParts
         {
+            Wake = Wake,
             State = State,
             Outbox = Outbox,
             Programs = Programs,
@@ -62,7 +65,7 @@ internal sealed class TestDesk : IDisposable
             GetCover = (address, _) =>
             {
                 CoversAsked.Add(address);
-                return Task.FromResult<string?>(null);
+                return Task.FromResult(CoverFile);
             },
             GetIcon = (address, _) =>
             {
@@ -85,6 +88,14 @@ internal sealed class TestDesk : IDisposable
         Main = new MainViewModel(Session, Texts, Desktop, Clock, Log, OnUi, "Sala");
     }
 
+    /// <summary>Null unless the test asks for it.</summary>
+    public ServerWake? Wake { get; }
+
+    /// <summary>The warm-up requests, and what they are answered.</summary>
+    public FakeHandler Probes { get; }
+
+    public int ServerStatus { get; set; } = 503;
+
     public FakeUpdater Updater { get; } = new();
 
     public FakeAutostart Autostart { get; } = new();
@@ -96,6 +107,9 @@ internal sealed class TestDesk : IDisposable
     public Func<HttpResponseMessage> EpicAnswer { get; set; } = () => FakeHandler.Json("[]");
 
     public FakeHandler EpicHandler { get; }
+
+    /// <summary>The file given for every cover, when there is one.</summary>
+    public string? CoverFile { get; set; }
 
     /// <summary>The covers asked for, from any thread.</summary>
     public ConcurrentBag<string> CoversAsked { get; } = [];
@@ -279,7 +293,10 @@ internal sealed class FakeServer(LibraryImporter importer) : IServerLink
 
     public FakeSite Site { get; } = new();
 
-    public ILibrarySite Library => Site;
+    /// <summary>In place of <see cref="Site"/>, for a test that needs the real requests.</summary>
+    public ILibrarySite? OtherLibrary { get; set; }
+
+    public ILibrarySite Library => OtherLibrary ?? Site;
 
     private FakeEditSite? _edit;
 

@@ -166,6 +166,8 @@ public sealed class ValidateViewModel : ObservableObject
         _session.Failure == ApiFailure.Offline ? TextKey.LooseUnsentOffline : TextKey.LooseUnsent,
         string.Join(", ", Unsent.Select(game => game.Title)));
 
+    public string OfflineText => _texts[_session.IsWaking ? TextKey.WakingLong : TextKey.LooseOffline];
+
     public bool IsOffline => HasRows && !HasUnsent
         && (_session.Failure == ApiFailure.Offline || _session.Library.Failure == ApiFailure.Offline);
 

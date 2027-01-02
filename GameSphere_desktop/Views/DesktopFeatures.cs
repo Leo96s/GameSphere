@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Avalonia.Controls;
 using Tmds.DBus.Protocol;
 
 namespace GameSphere_desktop.Views;
@@ -19,28 +18,22 @@ internal static class DesktopFeatures
         || await AskAsync(log, "Desktop.Tray", async bus => (await bus.ListServicesAsync()).Contains(TrayService));
 
     /// <summary>
-    /// Opened with the system, the window is not shown. The tray can appear some time after login; without one, the window
-    /// is opened minimised, so that the app can still be reached.
+    /// Waits a little for the tray, which can appear some time after login. False when there is none.
     /// </summary>
-    public static async Task StayInTrayAsync(Window window, IErrorLog log, TimeProvider clock)
+    public static async Task<bool> TrayArrivesAsync(IErrorLog log, TimeProvider clock)
     {
         var since = clock.GetTimestamp();
         while (!await HasTrayAsync(log))
         {
             if (clock.GetElapsedTime(since) >= TrayWait)
             {
-                // Unless it was opened meanwhile.
-                if (!window.IsVisible)
-                {
-                    window.WindowState = WindowState.Minimized;
-                    window.Show();
-                }
-
-                return;
+                return false;
             }
 
             await Task.Delay(BetweenTrayLooks, clock);
         }
+
+        return true;
     }
 
     public static async Task<bool> WantsLessMotionAsync(IErrorLog log)
