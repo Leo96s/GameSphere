@@ -44,10 +44,18 @@ public sealed class PlaySessionService(
         }
 
         var before = await EarnedHours(gameId).Select(earned => earned.GameAchievementId).ToListAsync(cancellationToken);
+        var chosen = entry.SelectedPlayTimeSource;
+        // Played before the hours were typed or chosen, but only now known: the choice stays.
+        var isBeforeChange = session is null && entry.HoursChangedAt is { } changedAt && start < changedAt
+            && AppHours.Total(0, changedAt, [new PlaySession { StartedAt = start, Minutes = minutes }]) == 0;
         var app = entry.PlayTimes.FirstOrDefault(record => record.Source == PlayTimeSource.Pc) ?? StartAppTime(entry, now);
         var isNewTime = minutes > (session?.Minutes ?? 0);
         // The hours that the person typed stay chosen until the app sees new time.
-        if (isNewTime && entry.SelectedPlayTimeSource is PlayTimeSource.Manual or PlayTimeSource.File)
+        if (chosen is not null && isBeforeChange)
+        {
+            entry.SelectedPlayTimeSource = chosen;
+        }
+        else if (chosen is PlayTimeSource.Manual or PlayTimeSource.File && isNewTime)
         {
             entry.SelectedPlayTimeSource = PlayTimeSource.Pc;
         }
@@ -101,7 +109,14 @@ public sealed class PlaySessionService(
     private static PlayTimeRecord StartAppTime(LibraryEntry entry, DateTime now)
     {
         var selected = entry.PlayTimes.FirstOrDefault(record => record.Source == entry.SelectedPlayTimeSource);
-        var app = entry.AnchorAppTime(selected?.Minutes ?? 0, selected?.RecordedAt, now);
+        var anchorAt = selected?.RecordedAt;
+        // Hours that were chosen already had what was played until the choice.
+        if (selected?.Source is PlayTimeSource.Manual or PlayTimeSource.File && entry.HoursChangedAt > anchorAt)
+        {
+            anchorAt = entry.HoursChangedAt;
+        }
+
+        var app = entry.AnchorAppTime(selected?.Minutes ?? 0, anchorAt, now);
         app.FollowsSteam = selected is null ? entry.SteamAppId is not null : selected.Source == PlayTimeSource.Steam;
         app.FollowsEpic = selected?.Source == PlayTimeSource.Epic;
         entry.SelectedPlayTimeSource = PlayTimeSource.Pc;

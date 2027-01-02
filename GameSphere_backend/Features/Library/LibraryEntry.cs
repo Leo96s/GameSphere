@@ -73,6 +73,19 @@ public sealed class LibraryEntry
 
     public DateTime? ReviewedAt { get; set; }
 
+    /// <summary>
+    /// When each of these was last changed by hand, so that a change made offline does not replace a newer one.
+    /// Null while it never was, which any change beats.
+    /// </summary>
+    public DateTime? StatusChangedAt { get; set; }
+
+    public DateTime? ColorChangedAt { get; set; }
+
+    public DateTime? ReviewChangedAt { get; set; }
+
+    /// <summary>Typed, imported or chosen. Stores and sessions do not count.</summary>
+    public DateTime? HoursChangedAt { get; set; }
+
     /// <summary>The image of the user in the save storage, which wins over the catalogue. Null without one.</summary>
     public Guid? CoverKey { get; set; }
 

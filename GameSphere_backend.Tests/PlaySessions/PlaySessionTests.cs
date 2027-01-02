@@ -226,6 +226,32 @@ public sealed class PlaySessionTests(PostgreSqlFixture database) : DeviceTestBas
         AssertPlayTime(answer, 50, "pc", ("manual", 50), ("pc", 50));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_session_of_before_does_not_undo_the_choice_of_steam(bool choiceFirst)
+    {
+        var (owner, game, key) = await ArrangeAsync();
+        await SyncSteamAsync(owner, 1000);
+        await TypeAsync(owner, game, 60);
+        Wait(10);
+        var start = Now;
+        Wait(120);
+        if (!choiceFirst)
+        {
+            await ReportAsync(key, game, Guid.NewGuid(), start, 60);
+        }
+
+        await SendAsync(owner, HttpMethod.Put, $"/api/library/{game}/hours/source", new { source = "steam" });
+        if (choiceFirst)
+        {
+            await ReportAsync(key, game, Guid.NewGuid(), start, 60);
+        }
+
+        var time = (await GameAsync(owner, game)).GetProperty("playTime");
+        Assert.Equal((1000, "steam"), (time.GetProperty("minutes").GetInt32(), time.GetProperty("selectedSource").GetString()));
+    }
+
     [Fact]
     public async Task Choosing_steam_by_hand_is_respected_and_the_app_goes_on()
     {

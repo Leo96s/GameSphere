@@ -258,7 +258,7 @@ public sealed class PlaySessionIndependentTests(PostgreSqlFixture database) : De
                 playedAtTyping = played;
                 Wait(1);
                 Assert.True(await ServiceAsync<PlayTimeService, bool>(async service =>
-                    (await service.SetAsync(owner.Id, game, typedBase, Token)).Success));
+                    (await service.SetAsync(owner.Id, game, typedBase, null, Token)).Success));
                 hasTyped = true;
                 Wait(1);
                 trace.Add($"typed {typedBase} (truth {truth})");
