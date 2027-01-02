@@ -41,33 +41,39 @@ public sealed class LibraryController(LibraryService library, PlayTimeService pl
 
     [HttpPut("{id:int}/status")]
     [AllowDevice]
-    public async Task<IActionResult> SetStatus(int id, [FromBody] SetStatusRequest request, CancellationToken cancellationToken) =>
-        ToActionResult(await library.SetStatusAsync(CurrentUserId, id, request.Status!.Value, cancellationToken));
+    public async Task<IActionResult> SetStatus(int id, [FromBody] SetStatusRequest request,
+        [ModelBinder(typeof(ChangedAtBinder))] DateTime? changedAt, CancellationToken cancellationToken) =>
+        ToActionResult(await library.SetStatusAsync(CurrentUserId, id, request.Status!.Value, changedAt, cancellationToken));
 
     [HttpPut("{id:int}/color")]
     [AllowDevice]
-    public async Task<IActionResult> SetColor(int id, [FromBody] SetColorRequest request, CancellationToken cancellationToken) =>
-        ToActionResult(await library.SetColorAsync(CurrentUserId, id, request.Color!.Value, cancellationToken));
+    public async Task<IActionResult> SetColor(int id, [FromBody] SetColorRequest request,
+        [ModelBinder(typeof(ChangedAtBinder))] DateTime? changedAt, CancellationToken cancellationToken) =>
+        ToActionResult(await library.SetColorAsync(CurrentUserId, id, request.Color!.Value, changedAt, cancellationToken));
 
     [HttpPut("{id:int}/review")]
     [AllowDevice]
-    public async Task<IActionResult> SetReview(int id, [FromBody] ReviewRequest request, CancellationToken cancellationToken) =>
-        ToActionResult(await library.SetReviewAsync(CurrentUserId, id, request.Score!.Value, request.Text, cancellationToken));
+    public async Task<IActionResult> SetReview(int id, [FromBody] ReviewRequest request,
+        [ModelBinder(typeof(ChangedAtBinder))] DateTime? changedAt, CancellationToken cancellationToken) =>
+        ToActionResult(await library.SetReviewAsync(CurrentUserId, id, request.Score!.Value, request.Text, changedAt, cancellationToken));
 
     [HttpDelete("{id:int}/review")]
     [AllowDevice]
-    public async Task<IActionResult> DeleteReview(int id, CancellationToken cancellationToken) =>
-        ToActionResult(await library.DeleteReviewAsync(CurrentUserId, id, cancellationToken));
+    public async Task<IActionResult> DeleteReview(int id,
+        [ModelBinder(typeof(ChangedAtBinder))] DateTime? changedAt, CancellationToken cancellationToken) =>
+        ToActionResult(await library.DeleteReviewAsync(CurrentUserId, id, changedAt, cancellationToken));
 
     [HttpPut("{id:int}/hours")]
     [AllowDevice]
-    public async Task<IActionResult> SetHours(int id, [FromBody] SetPlayTimeRequest request, CancellationToken cancellationToken) =>
-        ToActionResult(await playTime.SetAsync(CurrentUserId, id, request.Minutes!.Value, cancellationToken));
+    public async Task<IActionResult> SetHours(int id, [FromBody] SetPlayTimeRequest request,
+        [ModelBinder(typeof(ChangedAtBinder))] DateTime? changedAt, CancellationToken cancellationToken) =>
+        ToActionResult(await playTime.SetAsync(CurrentUserId, id, request.Minutes!.Value, changedAt, cancellationToken));
 
     [HttpPut("{id:int}/hours/source")]
     [AllowDevice]
-    public async Task<IActionResult> SelectHours(int id, [FromBody] SelectPlayTimeRequest request, CancellationToken cancellationToken) =>
-        ToActionResult(await playTime.SelectAsync(CurrentUserId, id, request.Source!.Value, cancellationToken));
+    public async Task<IActionResult> SelectHours(int id, [FromBody] SelectPlayTimeRequest request,
+        [ModelBinder(typeof(ChangedAtBinder))] DateTime? changedAt, CancellationToken cancellationToken) =>
+        ToActionResult(await playTime.SelectAsync(CurrentUserId, id, request.Source!.Value, changedAt, cancellationToken));
 
     [HttpPost("{id:int}/hours/import")]
     [AllowDevice]

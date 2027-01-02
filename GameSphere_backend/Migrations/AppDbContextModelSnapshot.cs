@@ -289,6 +289,9 @@ namespace GameSphere_backend.Migrations
                     b.Property<int?>("CatalogGameId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("ColorChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("CoverContentType")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -318,6 +321,9 @@ namespace GameSphere_backend.Migrations
                     b.Property<bool>("HasSteamRecord")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("HoursChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool?>("IsInSteamAccount")
                         .HasColumnType("boolean");
 
@@ -326,6 +332,9 @@ namespace GameSphere_backend.Migrations
 
                     b.Property<DateOnly?>("ReleaseDate")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("ReviewChangedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("ReviewScore")
                         .HasColumnType("integer");
@@ -345,6 +354,9 @@ namespace GameSphere_backend.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("SteamAchievementsDueAt")
                         .HasColumnType("timestamp with time zone");

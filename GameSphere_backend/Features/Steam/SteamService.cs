@@ -105,6 +105,8 @@ public sealed class SteamService(
             entry.SteamAchievementsDueAt = Now;
             entry.SetSteamTime(chosen.Minutes, Now);
             entry.SelectedPlayTimeSource = PlayTimeSource.Steam;
+            // The person chose these hours, so older ones that arrive later do not replace them.
+            entry.HoursChangedAt = Now;
             await context.SaveChangesAsync(cancellationToken);
             // The achievements of the game that was there before leave with it.
             var key = SteamAchievementSets.KeyOf(appId);

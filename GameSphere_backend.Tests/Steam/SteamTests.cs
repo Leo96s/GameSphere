@@ -150,6 +150,22 @@ public sealed partial class SteamTests : UserAccountTestBase, IClassFixture<Post
     }
 
     [Fact]
+    public async Task Older_hours_that_arrive_late_do_not_replace_the_chosen_game()
+    {
+        var (owner, _) = await SeedUsersAsync();
+        var game = await CreateGameAsync(owner, "RDR2");
+        _steam.Games = [(1174180, "Red Dead Redemption 2", 7000)];
+        await LinkAsync(owner);
+        var typedAt = DateTime.UtcNow.AddHours(-1).ToString("O");
+        await ReadAsync(await ChooseGameAsync(owner, game, 1174180));
+
+        var response = await SendAsync(owner, HttpMethod.Put, $"/api/library/{game}/hours?changedAt={Uri.EscapeDataString(typedAt)}", new { minutes = 500 });
+
+        await AssertProblemAsync(response, HttpStatusCode.Conflict, "change_outdated");
+        AssertPlayTime(await GameAsync(owner, game), 7000, "steam", ("steam", 7000));
+    }
+
+    [Fact]
     public async Task Game_with_another_title_can_be_chosen_and_stays_chosen()
     {
         var (owner, other) = await SeedUsersAsync();

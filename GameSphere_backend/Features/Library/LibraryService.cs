@@ -55,47 +55,81 @@ public sealed class LibraryService(AppDbContext context, CatalogService catalog,
         return await SaveAsync(entry, cancellationToken);
     }
 
-    // Each change writes only its own columns, in one command, so simultaneous changes keep each other.
-    public Task<ServiceResponse<LibraryEntryDto>> SetStatusAsync(int userId, int id, GameStatus status, CancellationToken cancellationToken)
+    // Each change writes only its own columns, in one command, so simultaneous changes keep each other. A change
+    // with its own date is refused by that same command when the field already has a newer one.
+    public Task<ServiceResponse<LibraryEntryDto>> SetStatusAsync(
+        int userId, int id, GameStatus status, DateTime? changedAt, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        return ChangeAsync(userId, id, entries => entries.ExecuteUpdateAsync(set => set
-            .SetProperty(entry => entry.Status, status)
-            .SetProperty(entry => entry.UpdatedAt, now), cancellationToken), cancellationToken);
+        var at = MadeAt(changedAt, now);
+        return ChangeAsync(userId, id, entries => entries
+            .Where(entry => changedAt == null || entry.StatusChangedAt == null || entry.StatusChangedAt <= at)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(entry => entry.Status, status)
+                .SetProperty(entry => entry.StatusChangedAt, at)
+                .SetProperty(entry => entry.UpdatedAt, now), cancellationToken),
+            entry => entry.Status == status, cancellationToken);
     }
 
-    public Task<ServiceResponse<LibraryEntryDto>> SetColorAsync(int userId, int id, CardColor color, CancellationToken cancellationToken)
+    public Task<ServiceResponse<LibraryEntryDto>> SetColorAsync(
+        int userId, int id, CardColor color, DateTime? changedAt, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        return ChangeAsync(userId, id, entries => entries.ExecuteUpdateAsync(set => set
-            .SetProperty(entry => entry.CardColor, color)
-            .SetProperty(entry => entry.UpdatedAt, now), cancellationToken), cancellationToken);
+        var at = MadeAt(changedAt, now);
+        return ChangeAsync(userId, id, entries => entries
+            .Where(entry => changedAt == null || entry.ColorChangedAt == null || entry.ColorChangedAt <= at)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(entry => entry.CardColor, color)
+                .SetProperty(entry => entry.ColorChangedAt, at)
+                .SetProperty(entry => entry.UpdatedAt, now), cancellationToken),
+            entry => entry.CardColor == color, cancellationToken);
     }
 
-    public Task<ServiceResponse<LibraryEntryDto>> SetReviewAsync(int userId, int id, int score, string? text, CancellationToken cancellationToken)
-    {
-        var now = clock.GetUtcNow().UtcDateTime;
-        return WriteReviewAsync(userId, id, score, text?.Trim() ?? string.Empty, now, now, cancellationToken);
-    }
+    public Task<ServiceResponse<LibraryEntryDto>> SetReviewAsync(
+        int userId, int id, int score, string? text, DateTime? changedAt, CancellationToken cancellationToken) =>
+        WriteReviewAsync(userId, id, score, text?.Trim() ?? string.Empty, changedAt, cancellationToken);
 
-    public Task<ServiceResponse<LibraryEntryDto>> DeleteReviewAsync(int userId, int id, CancellationToken cancellationToken) =>
-        WriteReviewAsync(userId, id, null, null, null, clock.GetUtcNow().UtcDateTime, cancellationToken);
+    public Task<ServiceResponse<LibraryEntryDto>> DeleteReviewAsync(
+        int userId, int id, DateTime? changedAt, CancellationToken cancellationToken) =>
+        WriteReviewAsync(userId, id, null, null, changedAt, cancellationToken);
 
     private Task<ServiceResponse<LibraryEntryDto>> WriteReviewAsync(
-        int userId, int id, int? score, string? text, DateTime? reviewedAt, DateTime now, CancellationToken cancellationToken) =>
-        ChangeAsync(userId, id, entries => entries.ExecuteUpdateAsync(set => set
-            .SetProperty(entry => entry.ReviewScore, score)
-            .SetProperty(entry => entry.ReviewText, text)
-            .SetProperty(entry => entry.ReviewedAt, reviewedAt)
-            .SetProperty(entry => entry.UpdatedAt, now), cancellationToken), cancellationToken);
-
-    private async Task<ServiceResponse<LibraryEntryDto>> ChangeAsync(
-        int userId, int id, Func<IQueryable<LibraryEntry>, Task<int>> change, CancellationToken cancellationToken)
+        int userId, int id, int? score, string? text, DateTime? changedAt, CancellationToken cancellationToken)
     {
-        await change(context.LibraryEntries.Where(entry => entry.Id == id && entry.UserId == userId));
-        var entry = await FindOwnedAsync(userId, id, cancellationToken);
-        return entry is null ? NotFound() : FeatureResponse.Ok(LibraryEntryDto.From(entry));
+        var now = clock.GetUtcNow().UtcDateTime;
+        var at = MadeAt(changedAt, now);
+        DateTime? reviewedAt = score is null ? null : at;
+        return ChangeAsync(userId, id, entries => entries
+            .Where(entry => changedAt == null || entry.ReviewChangedAt == null || entry.ReviewChangedAt <= at)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(entry => entry.ReviewScore, score)
+                .SetProperty(entry => entry.ReviewText, text)
+                .SetProperty(entry => entry.ReviewedAt, reviewedAt)
+                .SetProperty(entry => entry.ReviewChangedAt, at)
+                .SetProperty(entry => entry.UpdatedAt, now), cancellationToken),
+            entry => entry.ReviewScore == score && entry.ReviewText == text, cancellationToken);
     }
+
+    /// <param name="isAlreadyThere">An outdated change that asks for what is there is not a conflict.</param>
+    private async Task<ServiceResponse<LibraryEntryDto>> ChangeAsync(
+        int userId, int id, Func<IQueryable<LibraryEntry>, Task<int>> change, Func<LibraryEntry, bool> isAlreadyThere,
+        CancellationToken cancellationToken)
+    {
+        var changed = await change(context.LibraryEntries.Where(entry => entry.Id == id && entry.UserId == userId));
+        var entry = await FindOwnedAsync(userId, id, cancellationToken);
+        if (entry is null)
+        {
+            return NotFound();
+        }
+
+        return changed > 0 || isAlreadyThere(entry) ? FeatureResponse.Ok(LibraryEntryDto.From(entry)) : Outdated();
+    }
+
+    /// <summary>When a change was made: now, unless it says an earlier moment. A later one is a wrong clock.</summary>
+    internal static DateTime MadeAt(DateTime? changedAt, DateTime now) => changedAt < now ? changedAt.Value : now;
+
+    internal static ServiceResponse<LibraryEntryDto> Outdated() =>
+        FeatureResponse.Fail<LibraryEntryDto>("Conflict", "change_outdated");
 
     /// <summary>Loads a game only if it belongs to the user, so another user's game looks missing.</summary>
     internal Task<LibraryEntry?> FindOwnedAsync(int userId, int id, CancellationToken cancellationToken) =>
