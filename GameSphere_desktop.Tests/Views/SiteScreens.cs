@@ -26,6 +26,28 @@ internal static class SiteScreens
             desk.Server.Site.Before = _ => Task.FromException(new ApiException(ApiFailure.Offline));
             await desk.Session.Library.RefreshAsync();
         });
+        all["site, library, offline with changes"] = () => SceneAsync(async desk =>
+        {
+            desk.Session.KeepChange(PendingChange.Hours(1, "Hades", 90, desk.Clock.GetUtcNow()));
+            desk.Server.Site.Before = _ => Task.FromException(new ApiException(ApiFailure.Offline));
+            await desk.Session.Library.RefreshAsync();
+        });
+        all["site, library, changes lost"] = () => SceneAsync(desk =>
+        {
+            var now = desk.Clock.GetUtcNow();
+            foreach (var change in new[]
+            {
+                PendingChange.Status(1, "Dave the Diver", SiteGameStatus.Paused, now),
+                PendingChange.Hours(1, "Dave the Diver", 90, now),
+                PendingChange.Source(1, "Dave the Diver", SitePlayTimeSource.Manual, now),
+            })
+            {
+                desk.Outbox.QueueChange(change);
+                desk.Outbox.ChangeRefused(desk.Outbox.Changes[^1], LostChange.Outdated, isTold: true);
+            }
+
+            return Task.CompletedTask;
+        });
         all["site, library, stale"] = () => SceneAsync(async desk =>
         {
             desk.Server.Site.Before = _ => Task.FromException(new ApiException(ApiFailure.Server));

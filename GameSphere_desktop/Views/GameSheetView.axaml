@@ -120,7 +120,7 @@
                             DisplayMemberBinding="{Binding Text, DataType=vm:FilterOption}" IsEnabled="{Binding Sheet.Edit.CanChange}"
                             VerticalAlignment="Center" AutomationProperties.Name="{l:Text Status}" />
                   <Button Classes="onColour" c:Look.Icon="{StaticResource IconUpload}" Content="{l:Text SendSave}" Command="{Binding Sheet.SendSaveCommand}"
-                          IsEnabled="{Binding Sheet.Edit.CanChange}" />
+                          IsEnabled="{Binding Sheet.Edit.CanReachSite}" />
                 </WrapPanel>
               </StackPanel>
             </DockPanel>
@@ -184,7 +184,7 @@
               <TextBlock Classes="h2" Text="{l:Text NoAchievementsTitle}" />
               <TextBlock Classes="body" Text="{l:Text NoAchievementsBody}" />
               <Button Classes="ach act" Content="{l:Text SendSave}" Command="{Binding Sheet.SendSaveCommand}"
-                      IsEnabled="{Binding Sheet.Edit.CanChange}" />
+                      IsEnabled="{Binding Sheet.Edit.CanReachSite}" />
             </StackPanel>
           </Border>
 

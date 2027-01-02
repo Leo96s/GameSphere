@@ -70,7 +70,7 @@ public sealed class SteamRecordWiringIndependentTests : IDisposable
         string.Concat(names.Split(',').Select(name => $"[{name}]\nAchieved=1\n")));
 
     private async Task<Pc> Create(bool isLinked = true, Func<string, Task>? before = null, Func<IServerLink, IServerLink>? wrap = null,
-        Language language = Language.Portuguese)
+        Language language = Language.Portuguese, ServerWake? wake = null)
     {
         var log = new MemoryLog();
         var state = new LocalState(_data.Folder, log);
@@ -117,6 +117,7 @@ public sealed class SteamRecordWiringIndependentTests : IDisposable
 
         var session = new AppSession(new AppParts
         {
+            Wake = wake,
             State = state,
             Outbox = outbox,
             Programs = programs,
@@ -220,6 +221,41 @@ public sealed class SteamRecordWiringIndependentTests : IDisposable
         await Close(pc);
         await Settle(pc, 5);
         Assert.Single(_notices);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_record_that_could_not_go_follows_when_the_server_answers_or_the_app_opens_again(bool restarts)
+    {
+        Install();
+        var isOffline = true;
+        var log = new MemoryLog();
+        var waking = new ManualClock { SkipsWaits = false };
+        using var probes = new FakeHandler(_ => FakeHandler.Error(204));
+        using var wake = new ServerWake(() => ServerAddress.Default, _ => probes, () => true, waking, log);
+        Task Fails(string what) => isOffline && what.StartsWith("record ")
+            ? Task.FromException(new ApiException(ApiFailure.Offline))
+            : Task.CompletedTask;
+        var pc = await Create(before: Fails, wake: wake);
+        await pc.Main.StartAsync();
+        await TestDesk.Until(() => pc.Records.Count == 1);
+        await Settle(pc, 3);
+
+        isOffline = false;
+        if (restarts)
+        {
+            pc = await Create(before: Fails);
+            await pc.Main.StartAsync();
+        }
+        else
+        {
+            // As the request that failed tells it.
+            wake.Failed();
+            waking.Advance(TimeSpan.FromSeconds(5));
+        }
+
+        await TestDesk.Until(() => pc.Records.Count == (restarts ? 1 : 2) && pc.State.Stores.Records.Count == 1);
     }
 
     [Fact]

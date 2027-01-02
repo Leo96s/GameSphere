@@ -384,7 +384,7 @@ internal static class PortugueseTexts
         [TextKey.HeldPartialTitle] = "Seguiu quase tudo",
         [TextKey.HeldOfflineTitle] = "Fica para quando houver ligação",
         [TextKey.HeldDoneTitle] = "Está resolvido",
-        [TextKey.HeldBody] = "Este PC já esteve ligado antes e ficaram horas e saves por enviar. Como podiam ser de outra conta, nada segue sem a tua resposta.",
+        [TextKey.HeldBody] = "Este PC já esteve ligado antes e ficaram coisas por enviar (horas, saves, partidas ou mudanças). Como podiam ser de outra conta, nada segue sem a tua resposta.",
         [TextKey.HeldWho] = "Se foste tu que jogaste, envia. Se foi outra pessoa, apaga. O que jogares a partir de agora segue normalmente.",
         [TextKey.HeldProgress] = "{0} de {1} jogos. Podes fechar a janela, o envio continua.",
         [TextKey.TimeAndSaves] = "{0} e {1}",
@@ -404,7 +404,7 @@ internal static class PortugueseTexts
         [TextKey.Delete] = "Apagar",
         [TextKey.SendToAccount] = "Enviar para esta conta",
         [TextKey.DeleteHeldTitle] = "Apagar o que ficou por enviar?",
-        [TextKey.DeleteHeldBody] = "Estas horas e estes saves nunca chegam ao site. Os ficheiros dos jogos continuam neste PC.",
+        [TextKey.DeleteHeldBody] = "O que está à espera (horas, saves, partidas ou mudanças) nunca chega ao site. Os ficheiros dos jogos continuam neste PC.",
 
         // Unlink with items waiting
         [TextKey.Disconnect] = "Desligar",
@@ -412,7 +412,7 @@ internal static class PortugueseTexts
         [TextKey.PendingBoth] = "Ainda há {0} de jogo e {1} por enviar.",
         [TextKey.PendingPlay] = "Ainda há {0} de jogo por enviar.",
         [TextKey.PendingSavesOnly] = "Ainda há {0} por enviar.",
-        [TextKey.UnlinkPendingBody] = "Se desligares agora, o que está por enviar (horas, saves e partidas) é apagado da app e nunca chega ao site. Os ficheiros do jogo não mudam. Para não o perderes, cancela e espera que siga.",
+        [TextKey.UnlinkPendingBody] = "Se desligares agora, o que está por enviar (mudanças, horas, saves e partidas) é apagado da app e nunca chega ao site. Os ficheiros do jogo não mudam. Para não o perderes, cancela e espera que siga.",
 
         // Tray in the background
         [TextKey.TrayPaused] = "Em pausa",
@@ -922,7 +922,7 @@ internal static class PortugueseTexts
 
         // Changing a game
         [TextKey.SendSave] = "Enviar save",
-        [TextKey.OfflineNoChanges] = "Para mudar alguma coisa é preciso ligação ao site.",
+        [TextKey.OfflineNoChanges] = "O estado, a cor, as horas e a review podem mudar-se: ficam guardados neste PC. O resto precisa do site.",
         [TextKey.StatusSaved] = "Estado guardado.",
         [TextKey.CardColour] = "Cor do cartão",
         [TextKey.ColourSea] = "Azul-mar",
@@ -945,7 +945,6 @@ internal static class PortugueseTexts
         [TextKey.SaveReview] = "Guardar review",
         [TextKey.SavingNow] = "A guardar",
         [TextKey.ReviewSaved] = "Review guardada.",
-        [TextKey.ReviewFailed] = "O site não respondeu. Não conseguimos confirmar se a review ficou guardada; o texto continua aqui.",
         [TextKey.ReviewDelete] = "Apagar review",
         [TextKey.ReviewDeleteTitle] = "Apagar a review?",
         [TextKey.ReviewDeleteBody] = "A nota e o texto são apagados do site. Não dá para voltar atrás.",
@@ -1323,5 +1322,22 @@ internal static class PortugueseTexts
         [TextKey.AchRecentMissing] = "As últimas conquistas não chegaram.",
         [TextKey.AchNoticeKind] = "Conquista desbloqueada",
         [TextKey.AchNoticeMore] = "e mais {0}",
+        [TextKey.ChangeKept] = "Guardado neste PC. Segue sozinho quando houver ligação.",
+        [TextKey.ChangeNotKept] = "Não ficou guardado: o site não respondeu e não foi possível escrever neste PC.",
+        [TextKey.ChangeOutdated] = "Foi mudado noutro sítio mais recentemente, e ficou esse valor.",
+        [TextKey.ChangesOne] = "{0} mudança",
+        [TextKey.ChangesMany] = "{0} mudanças",
+        [TextKey.WaitingOne] = "Por enviar: {0} coisa, desde {1}.",
+        [TextKey.WaitingMany] = "Por enviar: {0} coisas, desde {1}.",
+        [TextKey.WaitingTitle] = "Por enviar",
+        [TextKey.NothingWaits] = "Não há nada por enviar.",
+        [TextKey.LostOutdated] = "{0}, {1}: ficou o valor mais recente, mudado noutro sítio.",
+        [TextKey.LostRefused] = "{0}, {1}: o site recusou a mudança.",
+        [TextKey.LostGameGone] = "{0}: o jogo já não está na biblioteca e a mudança não seguiu.",
+        [TextKey.FieldStatus] = "estado",
+        [TextKey.FieldColour] = "cor",
+        [TextKey.FieldReview] = "review",
+        [TextKey.FieldHours] = "horas",
+        [TextKey.FieldHoursSource] = "fonte das horas",
     };
 }

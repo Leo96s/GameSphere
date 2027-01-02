@@ -60,10 +60,10 @@ public sealed class SheetIndependentTests
         await edit.SendSaveCommand.RunAsync();
         edit.RemoveCommand.Execute(null);
         edit.Versions[0].DeleteCommand.Execute(null);
-        edit.DeleteReviewCommand.Execute(null);
 
-        // The view disables the status list and the radios with this.
-        Assert.False(edit.CanChange);
+        // The view disables with this what only the site does. The status, the review and the hours are kept.
+        Assert.False(edit.CanReachSite);
+        Assert.True(edit.CanChange);
         Assert.False(edit.CanSend);
         Assert.False(desk.Main.Library.CanAddGame);
         Assert.False(desk.Main.HasDialog);
@@ -192,12 +192,12 @@ public sealed class SheetIndependentTests
     {
         var (desk, edit) = await OpenAsync(GameTab.Hours);
         using var _ = desk;
-        desk.Server.Changes.Before = _ => Fail(ApiFailure.Server);
+        desk.Server.Changes.Before = _ => Fail(ApiFailure.Rejected);
         var manual = edit.Sources.Single(source => source.Source == SitePlayTimeSource.Manual);
         var pc = edit.Sources.Single(source => source.Source == SitePlayTimeSource.Pc);
 
         (pc.IsChosen, manual.IsChosen) = (false, true);
-        await TestDesk.Until(() => desk.Main.Announcer.Text == "Não conseguimos confirmar a mudança. Vê se ficou como querias.");
+        await TestDesk.Until(() => desk.Main.Announcer.Text == "O site não respondeu e nada mudou.");
 
         Assert.True(pc.IsChosen);
         Assert.False(manual.IsChosen);

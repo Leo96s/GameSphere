@@ -15,23 +15,23 @@ internal sealed class FakeEditSite(FakeSite site) : IEditSite
 
     public byte[] Content { get; set; } = [1, 2, 3, 4];
 
-    public Task<SiteGame> SetStatusAsync(int gameId, SiteGameStatus status, CancellationToken cancellationToken) =>
+    public Task<SiteGame> SetStatusAsync(int gameId, SiteGameStatus status, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
         ChangeAsync($"status {gameId} {status}", gameId, game => game with { Status = status });
 
-    public Task<SiteGame> SetColourAsync(int gameId, SiteCardColor colour, CancellationToken cancellationToken) =>
+    public Task<SiteGame> SetColourAsync(int gameId, SiteCardColor colour, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
         ChangeAsync($"colour {gameId} {colour}", gameId, game => game with { CardColor = colour });
 
-    public Task<SiteGame> SaveReviewAsync(int gameId, int score, string text, CancellationToken cancellationToken) =>
+    public Task<SiteGame> SaveReviewAsync(int gameId, int score, string text, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
         ChangeAsync($"review {gameId} {score} {text}", gameId,
             game => game with { Review = new SiteReview(score, text, DateTimeOffset.UnixEpoch) });
 
-    public Task<SiteGame> DeleteReviewAsync(int gameId, CancellationToken cancellationToken) =>
+    public Task<SiteGame> DeleteReviewAsync(int gameId, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
         ChangeAsync($"delete review {gameId}", gameId, game => game with { Review = null });
 
-    public Task<SiteGame> SetHoursAsync(int gameId, int minutes, CancellationToken cancellationToken) =>
+    public Task<SiteGame> SetHoursAsync(int gameId, int minutes, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
         ChangeAsync($"hours {gameId} {minutes}", gameId, game => Hours(game, SitePlayTimeSource.Manual, minutes));
 
-    public Task<SiteGame> SelectHoursAsync(int gameId, SitePlayTimeSource source, CancellationToken cancellationToken) =>
+    public Task<SiteGame> SelectHoursAsync(int gameId, SitePlayTimeSource source, CancellationToken cancellationToken, DateTimeOffset? changedAt = null, TimeSpan? correction = null) =>
         ChangeAsync($"source {gameId} {source}", gameId, game => game with
         {
             PlayTime = game.PlayTime with

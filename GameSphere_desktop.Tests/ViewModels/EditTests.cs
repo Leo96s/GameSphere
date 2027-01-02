@@ -62,10 +62,16 @@ public sealed class EditTests
         Assert.Equal("Finished", edit.Status!.Value);
         Assert.Equal("2/5", desk.Main.Library.Sheet.Achievements);
 
+        desk.Server.Changes.Before = _ => Task.FromException(new ApiException(ApiFailure.Rejected));
+        edit.Status = edit.Statuses.Single(status => status.Value == "Paused");
+        await TestDesk.Until(() => desk.Main.Announcer.Text == desk.Texts[TextKey.ChangeFailed]);
+        Assert.Equal("Finished", edit.Status!.Value);
+
+        // Without an answer it is kept, and stays on the screen.
         desk.Server.Changes.Before = _ => Task.FromException(new ApiException(ApiFailure.Server));
         edit.Status = edit.Statuses.Single(status => status.Value == "Paused");
-        await TestDesk.Until(() => desk.Main.Announcer.Text == Unconfirmed);
-        Assert.Equal("Finished", edit.Status!.Value);
+        await TestDesk.Until(() => desk.Main.Announcer.Text == desk.Texts[TextKey.ChangeKept]);
+        Assert.Equal("Paused", edit.Status!.Value);
     }
 
     [AvaloniaFact]
@@ -74,13 +80,13 @@ public sealed class EditTests
         var (desk, edit) = await OpenAsync(GameTab.Details);
         using var _ = desk;
         edit.Review = "Mine";
-        desk.Server.Changes.Before = _ => Task.FromException(new ApiException(ApiFailure.Server));
+        desk.Server.Changes.Before = _ => Task.FromException(new ApiException(ApiFailure.Rejected));
 
         await edit.SaveReviewCommand.RunAsync();
         await desk.Session.Library.RefreshAsync();
 
         Assert.Equal("Mine", edit.Review);
-        Assert.StartsWith("O site não respondeu.", edit.ReviewError);
+        Assert.Equal(desk.Texts[TextKey.ChangeFailed], edit.ReviewError);
     }
 
     [AvaloniaFact]
@@ -202,7 +208,7 @@ public sealed class EditTests
         await TestDesk.Until(() => Asked(desk, isHours ? "hours" : "review") == 1);
         await GoToAsync(desk, "Dave the Diver", GameTab.Details);
 
-        held.SetException(new ApiException(ApiFailure.Server));
+        held.SetException(new ApiException(ApiFailure.Rejected));
         await saving;
 
         Assert.False(edit.HasReviewError || edit.HasHoursError);

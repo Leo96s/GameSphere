@@ -14,6 +14,16 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
     private readonly SemaphoreSlim _turn = new(1);
     // Of the round that has the turn.
     private bool _delivered;
+    // A failure of one change that did not stop the round.
+    private ApiException? _passed;
+    // A change made from here on keeps what the clock needed then.
+    private readonly bool _isWired = Wire(api, outbox);
+
+    private static bool Wire(GameSphereApi api, Outbox outbox)
+    {
+        outbox.KnownCorrection = () => api.KnownCorrection;
+        return true;
+    }
 
     public async Task<SendSummary> RunAsync(CancellationToken cancellationToken)
     {
@@ -21,10 +31,13 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
         try
         {
             _delivered = false;
+            _passed = null;
             foreach (var game in state.Games.Where(game => game.Status is LocalGameStatus.Skipped or LocalGameStatus.ToValidate))
             {
                 outbox.DropGame(game.Id);
             }
+
+            await SendChangesAsync(cancellationToken);
 
             foreach (var session in outbox.Sessions.Where(session => !session.IsHeld && session.Minutes > session.SentMinutes))
             {
@@ -41,7 +54,7 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
                 await SendAsync(match, cancellationToken);
             }
 
-            return new SendSummary(Delivered: _delivered);
+            return new SendSummary(_passed?.Kind, _passed?.RetryAfter, _delivered);
         }
         catch (ApiException exception)
         {
@@ -56,6 +69,35 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
         finally
         {
             _turn.Release();
+        }
+    }
+
+    // Before the rest, in the order they were made, which is that of the queue and not of the clock.
+    private async Task SendChangesAsync(CancellationToken cancellationToken)
+    {
+        var changes = outbox.Changes.Where(change => !change.IsHeld).ToList();
+        foreach (var change in changes)
+        {
+            try
+            {
+                if (await ChangeSending.SendAsync(api, outbox, change.GameId, change.Field, notesRefusal: true, cancellationToken) is { } answer)
+                {
+                    _delivered = true;
+                    outbox.Tell(answer);
+                }
+            }
+            catch (ApiException exception) when (IsAboutItem(exception))
+            {
+                log.Write("OutboxSender.Change", exception);
+                // The site has something else: it is read again.
+                _delivered = true;
+            }
+            // The server is awake and fails at this one: the others still go.
+            catch (ApiException exception) when (exception.Kind == ApiFailure.Server && exception.Status is not (502 or 503 or 504))
+            {
+                log.Write("OutboxSender.Change", exception);
+                _passed = exception;
+            }
         }
     }
 
@@ -74,7 +116,15 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
 
         try
         {
-            var answer = await api.ReportSessionAsync(gameId, session.Key, session.StartedAt, session.Minutes, cancellationToken);
+            // The same for every report of the session.
+            if (session.Correction is not { } correction)
+            {
+                correction = await api.ClockAsync(session.StartedAt, cancellationToken);
+                outbox.StampSession(session.Key, correction);
+            }
+
+            var answer = await api.ReportSessionAsync(
+                gameId, session.Key, session.StartedAt + correction, session.Minutes, cancellationToken);
             _delivered = true;
             outbox.Accept(session.Key, session.Minutes, answer.Unlocked, answer.PlayTime?.Minutes);
             Note(session.Game, game => game.SessionRefusal is null ? game : game with { SessionRefusal = null });
@@ -86,6 +136,12 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
             {
                 // Removed on the site.
                 outbox.DropGame(session.Game);
+                foreach (var change in outbox.Changes.Where(change => !change.IsHeld && change.GameId == gameId))
+                {
+                    outbox.ChangeRefused(change, GameNotFound, isTold: true);
+                }
+
+                outbox.DropChanges(gameId, keepsLost: true);
                 Note(session.Game, game => game with { SessionRefusal = GameNotFound });
             }
             else if (exception.Code == "session_invalid")
@@ -204,7 +260,9 @@ public sealed class OutboxSender(GameSphereApi api, LocalState state, Outbox out
         var versions = await api.SavesAsync(gameId, cancellationToken);
         // The worlds of a game share its versions, so that of one can be anywhere.
         return (isOfWorld ? versions : versions.OrderByDescending(version => version.Version).Take(1))
-            .Any(version => version.FileName == name && version.SizeBytes == size && version.UploadedAt > takenAt);
+            // The date of a version is of the clock of the site.
+            .Any(version => version.FileName == name && version.SizeBytes == size
+                && version.UploadedAt > takenAt + (api.KnownCorrection ?? TimeSpan.Zero));
     }
 
     private void Accepted(PendingSave save, IReadOnlyList<UnlockedAchievement> unlocked)

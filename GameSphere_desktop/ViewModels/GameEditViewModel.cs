@@ -94,7 +94,7 @@ public sealed partial class GameEditViewModel : ObservableObject
         RemoveCommand = new Command(AskToRemove);
         ChooseSteamGameCommand = new Command(() =>
         {
-            if (CanChange)
+            if (CanReachSite)
             {
                 chooseSteamGame(GameId);
             }
@@ -111,8 +111,11 @@ public sealed partial class GameEditViewModel : ObservableObject
 
     public int GameId { get; private set; }
 
-    /// <summary>Nothing is changed without a connection.</summary>
-    public bool CanChange => !_isOffline && _game is not null;
+    /// <summary>The status, the colour, the review and the hours are kept in this PC when there is no connection.</summary>
+    public bool CanChange => _game is not null;
+
+    /// <summary>Everything else is only done in the site, so nothing of it is changed without a connection.</summary>
+    public bool CanReachSite => !_isOffline && _game is not null;
 
     public IReadOnlyList<FilterOption> Statuses { get; }
 
@@ -131,8 +134,9 @@ public sealed partial class GameEditViewModel : ObservableObject
             var work = Current;
             if (work.Status is not null)
             {
-                // Sent when the one before ends.
+                // Sent when the one before ends, and kept already.
                 work.Status = status;
+                _session.KeepChange(PendingChange.Status(GameId, game.Title, status, Now));
             }
             else if (status != game.Status)
             {
@@ -142,9 +146,9 @@ public sealed partial class GameEditViewModel : ObservableObject
                     return;
                 }
 
+                work.Status = status;
                 _ = SendLatestAsync(
-                    status, static found => found.Status, static (found, sent) => found.Status = sent,
-                    (site, gameId, sent, token) => site.SetStatusAsync(gameId, sent, token), TextKey.StatusSaved);
+                    PendingChange.Status(GameId, game.Title, status, Now), static found => found.Status = null, TextKey.StatusSaved);
             }
         }
     }
@@ -416,27 +420,25 @@ public sealed partial class GameEditViewModel : ObservableObject
         }
     }
 
+    private DateTimeOffset Now => _session.Clock.GetUtcNow();
+
     // Saves at once. What is chosen while one is sent is sent after it: the last choice wins.
-    private async Task SendLatestAsync<T>(
-        T chosen, Func<GameWork, T?> wanted, Action<GameWork, T?> keep,
-        Func<IEditSite, int, T, CancellationToken, Task<SiteGame>> send, TextKey done)
-        where T : struct
+    private async Task SendLatestAsync(PendingChange change, Action<GameWork> forget, TextKey done)
     {
-        var (gameId, title, work) = (GameId, _game!.Title, Current);
-        keep(work, chosen);
-        ChangeOutcome<SiteGame>? outcome;
-        T sent;
+        var (gameId, title, field, work) = (change.GameId, change.Title, change.Field, Current);
+        _session.KeepChange(change);
+        ChangeOutcome<SiteGame?>? outcome;
         do
         {
-            var next = sent = wanted(work)!.Value;
-            outcome = await _session.Changes.RunAsync(gameId, (site, token) => send(site, gameId, next, token));
+            outcome = await _session.SendChangeAsync(gameId, field);
             if (outcome is { Failure: null, Answer: { } answer })
             {
                 Accept(answer);
             }
         }
-        while (outcome is not null && !EqualityComparer<T>.Default.Equals(wanted(work)!.Value, sent));
-        keep(work, null);
+        // Without an answer, what waits goes later by itself.
+        while (outcome is { Failure: null or { Kind: ApiFailure.Rejected } } && _session.HasChange(gameId, field));
+        forget(work);
         Settle(gameId, title, outcome, done);
     }
 
@@ -448,12 +450,13 @@ public sealed partial class GameEditViewModel : ObservableObject
             if (work.Colour is not null)
             {
                 work.Colour = colour;
+                _session.KeepChange(PendingChange.Colour(GameId, game.Title, colour, Now));
             }
             else if (colour != game.CardColor && !IsRefused(GameId))
             {
+                work.Colour = colour;
                 _ = SendLatestAsync(
-                    colour, static found => found.Colour, static (found, sent) => found.Colour = sent,
-                    (site, gameId, sent, token) => site.SetColourAsync(gameId, sent, token), TextKey.ColourSaved);
+                    PendingChange.Colour(GameId, game.Title, colour, Now), static found => found.Colour = null, TextKey.ColourSaved);
             }
         }
 
@@ -470,7 +473,8 @@ public sealed partial class GameEditViewModel : ObservableObject
 
         var (gameId, title, work) = (GameId, _game!.Title, Current);
         work.Source = source;
-        var outcome = await _session.Changes.RunAsync(gameId, (site, token) => site.SelectHoursAsync(gameId, source, token));
+        _session.KeepChange(PendingChange.Source(gameId, title, source, Now));
+        var outcome = await _session.SendChangeAsync(gameId, ChangeField.HoursSource);
         work.Source = null;
         if (outcome is { Failure: null, Answer: { } answer })
         {
@@ -489,12 +493,19 @@ public sealed partial class GameEditViewModel : ObservableObject
         }
     }
 
-    // A change that saves at once: what failed goes back to what was shown, and why is said.
-    private void Settle(int gameId, string title, ChangeOutcome<SiteGame>? outcome, TextKey done)
+    // No answer, a failure of the server or too many requests: it stays in this PC and goes by itself.
+    private static bool IsKept(ApiException failure) => failure.Kind is ApiFailure.Offline or ApiFailure.Server or ApiFailure.Limited;
+
+    // A change that saves at once: what was refused goes back to what was shown, and why is said.
+    private void Settle(int gameId, string title, ChangeOutcome<SiteGame?>? outcome, TextKey done)
     {
         if (outcome is { Failure: null })
         {
             Tell(gameId, title, _texts[done]);
+        }
+        else if (outcome is { Failure: { } kept } && IsKept(kept))
+        {
+            Tell(gameId, title, _texts[_session.IsWritten ? TextKey.ChangeKept : TextKey.ChangeNotKept]);
         }
         else if (outcome is { Failure: { } failure })
         {
@@ -515,7 +526,7 @@ public sealed partial class GameEditViewModel : ObservableObject
     private Func<string> Why(ApiException failure, bool isChange = true)
     {
         var isUnconfirmed = isChange && failure.Code is null && failure.Kind is ApiFailure.Offline or ApiFailure.Server;
-        if (failure.Code == GameDetailViewModel.GameNotFound || isUnconfirmed)
+        if (failure.Code is GameDetailViewModel.GameNotFound or LostChange.Outdated || isUnconfirmed)
         {
             // The reading that follows shows what the site has.
             _session.Library.Invalidate();
@@ -534,6 +545,7 @@ public sealed partial class GameEditViewModel : ObservableObject
             "hours_file_type" => TextKey.HoursFileType,
             "hours_file_invalid" => TextKey.HoursFileInvalid,
             "hours_game_not_found" => TextKey.HoursFileNoGame,
+            LostChange.Outdated => TextKey.ChangeOutdated,
             _ => failure.Kind switch
             {
                 ApiFailure.Offline => TextKey.ChangeOffline,
@@ -561,9 +573,10 @@ public sealed partial class GameEditViewModel : ObservableObject
         var (gameId, title, text, work) = (GameId, _game!.Title, _review, Current);
         var sent = new ReviewDraft(score, text, null);
         (_reviewError, work.Review, work.IsSavingReview) = (null, sent, true);
-        var outcome = await _session.Changes.RunAsync(gameId, (site, token) => site.SaveReviewAsync(gameId, score, text, token));
+        _session.KeepChange(PendingChange.Review(gameId, title, score, text, Now));
+        var outcome = await _session.SendChangeAsync(gameId, ChangeField.Review);
         work.IsSavingReview = false;
-        if (outcome is { Failure: null, Answer: { } answer })
+        if (outcome is { Failure: null } || outcome is { Failure: { } unsent } && IsKept(unsent) && _session.IsWritten)
         {
             work.Review = null;
             // What was typed meanwhile stays.
@@ -572,16 +585,17 @@ public sealed partial class GameEditViewModel : ObservableObject
                 _isReviewTyped = false;
             }
 
-            Accept(answer);
-            Tell(gameId, title, _texts[TextKey.ReviewSaved]);
+            if (outcome.Answer is { } answer)
+            {
+                Accept(answer);
+            }
+
+            Tell(gameId, title, _texts[outcome.Failure is null ? TextKey.ReviewSaved : TextKey.ChangeKept]);
         }
         else if (outcome is { Failure: { } failure })
         {
-            var why = Why(failure);
             // The error is read where it is written.
-            var error = failure is { Code: null, Kind: ApiFailure.Server or ApiFailure.Offline }
-                ? () => _texts[TextKey.ReviewFailed]
-                : why;
+            var error = IsKept(failure) ? () => _texts[TextKey.ChangeNotKept] : Why(failure);
             work.Review = (work.Review ?? sent) with { Error = error };
             if (gameId == GameId)
             {
@@ -625,13 +639,19 @@ public sealed partial class GameEditViewModel : ObservableObject
                     return () => _texts[TextKey.ChangeBusy];
                 }
 
-                var outcome = await _session.Changes.RunAsync(gameId, (site, token) => site.DeleteReviewAsync(gameId, token));
-                if (outcome is { Failure: { } failure })
+                _session.KeepChange(PendingChange.Review(gameId, title, null, null, Now));
+                var outcome = await _session.SendChangeAsync(gameId, ChangeField.Review);
+                if (outcome is { Failure: { } failure } && !IsKept(failure))
                 {
                     return Why(failure);
                 }
 
-                if (outcome is { Answer: { } answer })
+                if (outcome is { Failure: not null } && !_session.IsWritten)
+                {
+                    return () => _texts[TextKey.ChangeNotKept];
+                }
+
+                if (outcome is not null)
                 {
                     if (gameId == GameId)
                     {
@@ -643,8 +663,12 @@ public sealed partial class GameEditViewModel : ObservableObject
                         work.Review = null;
                     }
 
-                    Accept(answer);
-                    Tell(gameId, title, _texts[TextKey.ReviewDeleted]);
+                    if (outcome.Answer is { } answer)
+                    {
+                        Accept(answer);
+                    }
+
+                    Tell(gameId, title, _texts[outcome.Failure is null ? TextKey.ReviewDeleted : TextKey.ChangeKept]);
                 }
 
                 return null;
@@ -669,9 +693,10 @@ public sealed partial class GameEditViewModel : ObservableObject
         var (gameId, title, work) = (GameId, _game!.Title, Current);
         var sent = new TimeDraft(_hours, _minutes, null);
         (_hoursError, work.Time, work.IsSavingHours) = (null, sent, true);
-        var outcome = await _session.Changes.RunAsync(gameId, (site, token) => site.SetHoursAsync(gameId, total, token));
+        _session.KeepChange(PendingChange.Hours(gameId, title, total, Now));
+        var outcome = await _session.SendChangeAsync(gameId, ChangeField.Hours);
         work.IsSavingHours = false;
-        if (outcome is { Failure: null, Answer: { } answer })
+        if (outcome is { Failure: null } || outcome is { Failure: { } unsent } && IsKept(unsent) && _session.IsWritten)
         {
             work.Time = null;
             if (gameId == GameId && Total() == total)
@@ -679,12 +704,16 @@ public sealed partial class GameEditViewModel : ObservableObject
                 _isTimeTyped = false;
             }
 
-            Accept(answer);
-            Tell(gameId, title, _texts[TextKey.HoursSaved]);
+            if (outcome.Answer is { } answer)
+            {
+                Accept(answer);
+            }
+
+            Tell(gameId, title, _texts[outcome.Failure is null ? TextKey.HoursSaved : TextKey.ChangeKept]);
         }
         else if (outcome is { Failure: { } failure })
         {
-            var error = Why(failure);
+            var error = IsKept(failure) ? () => _texts[TextKey.ChangeNotKept] : Why(failure);
             work.Time = (work.Time ?? sent) with { Error = error };
             if (gameId == GameId)
             {
@@ -727,7 +756,7 @@ public sealed partial class GameEditViewModel : ObservableObject
     {
         const int MaxBytes = 256 * 1024;
         var gameId = GameId;
-        if (!CanChange || IsRefused(gameId))
+        if (!CanReachSite || IsRefused(gameId))
         {
             return;
         }
@@ -784,6 +813,7 @@ public sealed partial class GameEditViewModel : ObservableObject
         }
         else if (outcome is { Answer: { } answer })
         {
+            _session.DropHoursChanges(gameId);
             Accept(answer);
             var read = answer.PlayTime.Sources.FirstOrDefault(found => found.Source == SitePlayTimeSource.File)?.Minutes;
             Tell(gameId, title, _texts.With(TextKey.HoursRead, SiteTexts.Hours(_texts, read ?? answer.PlayTime.Minutes)));
@@ -817,7 +847,7 @@ public sealed partial class GameEditViewModel : ObservableObject
     {
         const int MaxBytes = 5 * 1024 * 1024;
         var gameId = GameId;
-        if (!CanChange || IsRefused(gameId))
+        if (!CanReachSite || IsRefused(gameId))
         {
             return;
         }
@@ -886,7 +916,7 @@ public sealed partial class GameEditViewModel : ObservableObject
 
     private void AskToRemove()
     {
-        if (!CanChange || _game is not { } game)
+        if (!CanReachSite || _game is not { } game)
         {
             return;
         }

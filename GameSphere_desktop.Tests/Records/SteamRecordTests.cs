@@ -158,6 +158,44 @@ public sealed class SteamRecordTests : IDisposable
         Assert.Equal(3, site.Asked.Count);
     }
 
+    [Theory]
+    [InlineData(500, null, 300)]
+    [InlineData(429, 420, 420)]
+    public async Task A_record_that_the_site_failed_goes_again_at_the_normal_pace(int status, int? asked, int seconds)
+    {
+        Write("game/steam_appid.txt", $"{App}");
+        Write($"roaming/Some/{App}/achievements.ini", "[ONE]\nAchieved=1\n");
+        var (state, _) = await LibraryAsync();
+        var site = new FakeStoreSite();
+        var fails = true;
+        site.Before = _ => fails
+            ? Task.FromException(new ApiException(
+                status == 429 ? ApiFailure.Limited : ApiFailure.Server, status: status,
+                retryAfter: asked is { } wait ? TimeSpan.FromSeconds(wait) : null))
+            : Task.CompletedTask;
+        var clock = new Sync.ManualClock { SkipsWaits = false };
+        using var link = new CancellationTokenSource();
+        var records = new SteamRecords(
+            new FakePlaces(), () => [], new RecordFolders(null, Path.Combine(_root, "roaming"), null), _log);
+        var sync = new SteamRecordSync(
+            () => site, records, () => state.Games, state, _log, () => false, _ => { }, (_, _) => { }, () => { }, new WorkInProgress(),
+            clock);
+        sync.Activate(link.Token);
+        await sync.UpdateAsync();
+        fails = false;
+
+        clock.Advance(TimeSpan.FromSeconds(seconds - 1));
+        Assert.Single(site.Asked);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (site.Asked.Count < 2)
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10));
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
     [Fact]
     public async Task A_state_file_with_what_was_sent_before_still_opens()
     {

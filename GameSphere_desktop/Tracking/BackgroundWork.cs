@@ -30,6 +30,14 @@ public sealed record PendingGame(Guid Game, int Minutes, int Saves, bool IsHeld,
 {
     /// <summary>How many matches of Rocket League.</summary>
     public int Matches { get; init; }
+
+    /// <summary>How many changes made by hand.</summary>
+    public int Changes { get; init; }
+
+    /// <summary>The game of the site, of changes made by hand, which may have nothing in this PC.</summary>
+    public int? SiteGame { get; init; }
+
+    public string? Title { get; init; }
 }
 
 public enum SaveAnswer
@@ -198,11 +206,18 @@ public sealed class BackgroundWork : IDisposable
                 session.Game, session.Minutes - Math.Max(0, session.SentMinutes), 0, session.IsHeld, session.StartedAt))
             .Concat(_outbox.Saves.Select(save => new PendingGame(save.Game, 0, 1, save.IsHeld, save.TakenAt)))
             .Concat(_outbox.Matches.Select(match => new PendingGame(match.Game, 0, 0, match.IsHeld, match.Result.EndedAt) { Matches = 1 }))
-            .GroupBy(item => (item.Game, item.IsHeld))
+            .Concat(_outbox.Changes.Select(change => new PendingGame(Guid.Empty, 0, 0, change.IsHeld, change.MadeAt)
+            {
+                Changes = 1, SiteGame = change.GameId, Title = change.Title,
+            }))
+            .GroupBy(item => (item.Game, item.SiteGame, item.IsHeld))
             .Select(group => new PendingGame(
                 group.Key.Game, group.Sum(item => item.Minutes), group.Sum(item => item.Saves), group.Key.IsHeld,
                 group.Min(item => item.Since))
-            { Matches = group.Sum(item => item.Matches) }),
+            {
+                Matches = group.Sum(item => item.Matches), Changes = group.Sum(item => item.Changes), SiteGame = group.Key.SiteGame,
+                Title = group.First().Title,
+            }),
     ];
 
     /// <summary>The closed games whose save is still being looked for.</summary>
@@ -293,6 +308,8 @@ public sealed class BackgroundWork : IDisposable
 
     private void Tick()
     {
+        // A write of the queue that failed does not wait for the next change.
+        _outbox.WriteAgain();
         if (Link() is not { } link || _isPaused)
         {
             return;
@@ -479,6 +496,19 @@ public sealed class BackgroundWork : IDisposable
     public void DeleteHeld()
     {
         _outbox.DropHeld();
+        Notify();
+    }
+
+    /// <summary>A request made outside the sending found no server: what it left goes later.</summary>
+    public void RetryLater(TimeSpan? asked)
+    {
+        if (Link() is { } link && !IsWaking() && _retry is not { IsCancellationRequested: false })
+        {
+            var wait = _delay.Next();
+            var waited = asked > wait ? asked.Value : wait;
+            _ = SendLaterAsync(waited < LongestWait ? waited : LongestWait, link);
+        }
+
         Notify();
     }
 
@@ -1315,7 +1345,8 @@ public sealed class BackgroundWork : IDisposable
         var ready = _state.Games.Where(game => game.GameId is not null || game.Status is LocalGameStatus.Skipped or LocalGameStatus.ToValidate)
             .Select(game => game.Id)
             .ToHashSet();
-        return _outbox.Sessions.Any(session => !session.IsHeld && session.Minutes > session.SentMinutes && ready.Contains(session.Game))
+        return _outbox.Changes.Any(change => !change.IsHeld)
+            || _outbox.Sessions.Any(session => !session.IsHeld && session.Minutes > session.SentMinutes && ready.Contains(session.Game))
             || _outbox.Saves.Any(save => !save.IsHeld && ready.Contains(save.Game))
             || _outbox.Matches.Any(match => !match.IsHeld && ready.Contains(match.Game));
     }

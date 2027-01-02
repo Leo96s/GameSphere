@@ -56,6 +56,8 @@ public sealed class StoreHoursSync
     // The most that the server accepts.
     private const int MaxMinutes = 6_000_000;
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan ShortestWait = TimeSpan.FromSeconds(30);
     private readonly Func<IStoreSite> _site;
     private readonly HeroicSession _heroic;
     private readonly EpicPlayTimeClient _epic;
@@ -87,6 +89,9 @@ public sealed class StoreHoursSync
     // One timer for the reading that waits for its time.
     private ITimer? _later;
     private bool _isLater;
+    // A total failed with the site awake: how long until it goes again, whenever the last reading was.
+    private TimeSpan? _again;
+    private bool _isRetry;
     private bool _isAsked;
     private int _runs;
 
@@ -613,23 +618,33 @@ public sealed class StoreHoursSync
             return;
         }
 
-        _later ??= _clock.CreateTimer(_ => _onUi(Due), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _isLater = true;
+        _later?.Dispose();
+        _later = _clock.CreateTimer(_ => _onUi(Due), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _later.Change(wait, Timeout.InfiniteTimeSpan);
+        _isLater = true;
     }
 
     private void Due()
     {
-        if (_isLater)
+        if (!_isLater)
         {
-            _isLater = false;
+            return;
+        }
+
+        _isLater = false;
+        if (_isRetry && !_link.IsCancellationRequested && _runs == 0)
+        {
+            _ = RunNowAsync(_link, totals: null);
+        }
+        else
+        {
             Request();
         }
     }
 
     private void StopWaiting()
     {
-        _isLater = false;
+        (_isLater, _isRetry) = (false, false);
         _later?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
@@ -639,6 +654,7 @@ public sealed class StoreHoursSync
         StopWaiting();
         _runs++;
         _hasFailed = false;
+        _again = null;
         Notify();
         var isFailed = false;
         try
@@ -668,7 +684,8 @@ public sealed class StoreHoursSync
         if (isFailed && !link.IsCancellationRequested)
         {
             _hasFailed = true;
-            Later(Interval);
+            Later(_again ?? Interval);
+            _isRetry = _again is not null;
         }
 
         Notify();
@@ -764,6 +781,14 @@ public sealed class StoreHoursSync
                 else
                 {
                     isFailed = true;
+                    if (exception.Kind is ApiFailure.Server or ApiFailure.Limited)
+                    {
+                        var wait = exception.RetryAfter is { } asked && asked > TimeSpan.Zero
+                            ? (asked > ShortestWait ? asked : ShortestWait)
+                            : RetryAfterFailure;
+                        _again = _again > wait ? _again : wait;
+                    }
+
                     isCatalogDown |= hours.Store == SteamOfficial && exception.Code == CatalogUnavailable;
                     // The times of Steam go last, and nothing of them is a failure of Epic. The catalogue can be down alone.
                     var isOfSteam = hours.Store is SteamShortcut or SteamOfficial;

@@ -175,6 +175,17 @@ A app muda uma linha em ficheiros do jogo, volta a pô-la sozinha depois de uma 
 
 Limite conhecido: atrás de um intermediário, o limite por endereço é partilhado por todos. Para este pedido não faz mal, porque um pedido recusado também acorda o servidor. Fica resolvido com a publicação do servidor.
 
+### L. Mudanças feitas sem ligação (02/01/2027)
+
+| Ameaça | Mitigação | Verificação |
+|---|---|---|
+| Uma mudança antiga apaga outra mais recente feita noutro sítio | O site compara as horas e escreve num só passo; a mais antiga é recusada com `change_outdated` | Testes do servidor com pedidos ao mesmo tempo |
+| Uma hora inventada para ganhar sempre | No futuro conta como agora; só mexe nos jogos da própria conta, onde quem a manda já pode mudar tudo | Testes do servidor |
+| O que esperava por uma conta segue para outra | Ligar outra vez retém a fila até a pessoa decidir; o número do jogo é de uma só conta e o site recusa os dos outros | Testes da app e do servidor |
+| O texto de uma review fica no PC de quem partilha o computador | Na pasta da app, que só a própria pessoa lê; desligar o PC apaga-o | Testes da app |
+| Um ficheiro estragado faz perder a fila | Escrita completa ou nenhuma; uma mudança estragada não leva as sessões nem os saves | Testes da app |
+| Repetições sem fim cansam o servidor | Uma mudança por jogo e por campo, e o ritmo que já existe | Testes da app |
+
 ## Privacidade
 
 | Dado pessoal | Finalidade | Fundamento | Quem acede | Retenção | Sai para terceiros? |
